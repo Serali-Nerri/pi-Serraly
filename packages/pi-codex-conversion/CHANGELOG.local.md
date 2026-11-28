@@ -1,6 +1,13 @@
 # Local changelog
 
-Local changes and their background, relative to upstream **5.1.2** (`5b641f0a7c7c93c53f9e9cda6abef498fc1441ef`). [UPSTREAM.md](./UPSTREAM.md) lists current local differences; [CHANGELOG.md](./CHANGELOG.md) retains upstream release history. The package version tracks the upstream baseline, not local revisions.
+Local changes and their background, relative to upstream **5.1.3** (`13fedde29c3e29744a4285bcdd6c6eed83d15610`). [UPSTREAM.md](./UPSTREAM.md) lists current local differences; [CHANGELOG.md](./CHANGELOG.md) retains upstream release history. The package version tracks the upstream baseline, not local revisions.
+
+## Upstream 5.1.3 sync
+
+- Move the host dependency line to Pi 1.7.0 and adopt upstream 5.1.3: retire Structured mode in favour of VM Code default, adopt per-model scopes (`scope.mode` / `scope.modelOverrides`) with stock Codex delegation, route nested PCC tools through Pi admission/allowlists with callable fallback, adopt persisted active and idle shell completion delivery, partial `apply_patch` failure reporting, VM missing-brace hints, headless diagnostics guards and Codex response-stream exclusions.
+- Drop obsolete local workarounds superseded by upstream 5.1.3: duplicate `defaultActive: false` properties on core tool factories (now owned by `src/extension/tools.ts`), local context-tracking/force-refresh loadouts and the separate turn-end-only shell delivery helper.
+- Keep local `find`, `grep` and `ls` hiding gated on `exec_command` callability across nested tools, request declarations, replay and compaction so they fall back inside `exec` when `exec_command` is unavailable.
+- Retain `ctx.signal?.aborted` safeguards on persisted shell delivery and briefings, summary-mode `apply_patch` helper invocation, local native helper provenance, Codex Live gateway settings without `pi-browser`, click-to-expand nested trace rendering, MCP/`ALL_TOOLS` guidance, TS runtime/checkpoint adaptations, Pi-aligned request timeouts and offline startup without the omitted image benchmark.
 
 ## Upstream 5.1.2 sync
 

@@ -2,7 +2,7 @@
 
 ## 工具链与命令
 
-Node ≥22.19、Bun 1.4.2、Pi 1.6.1。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；JavaScript 与类型声明的构建输出仍使用 tsc。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
+Node ≥22.19、Bun 1.4.2、Pi 1.7.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；JavaScript 与类型声明的构建输出仍使用 tsc。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -81,16 +81,18 @@ Pi 对本地包只登记并原地加载，不复制、不构建、不安装依�
 
 更新前保留完整安装工作区的可恢复副本；若原目录仍带 `.git`，先核对未提交文件和未发布提交已在开发仓库保存，再移除安装目录的 Git 元数据。将已验证源码快照导出到新暂存目录，准备依赖、产物并离线验收，再整体替换安装工作区，保留本地数据。整个工作区作为一个 workspace 更新，可能影响多个已登记包；不按包冻结旧产物。路径不变时无需重写设置，下一次完整启动加载更新。回滚恢复完整安装工作区；如果改过登记路径，还需恢复 settings 备份。
 
+从 PCC 5.1.2 升级时，首次启动前也应备份已有的全局和受信项目的 `pi-codex-conversion.json`。PCC 5.1.3 会迁移旧 Structured 配置，并可能在首次启用旧 provider 下的模型时写入模型规则。需要回退到旧配置时，同时恢复相应备份；作用域和迁移细节见 [PCC README](../packages/pi-codex-conversion/README.md)。
+
 Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。目录改名后，在最终安装目录重新执行上述生产依赖安装命令，让 Bun 重建链接；不要手工改包导入或保留指回暂存目录的链接。所有平台都必须在最终路径按实际登记的入口及资源过滤做离线加载验证；逐包直接加载通过，不能代替整合包入口的验证。
 
 真实设置切换必须验证备份可原样恢复；迁移时替换原 source，保留资源启停过滤及无关配置。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
 
 ## 可选整合包
 
-`pi-extensions` 为仓库全部十个扩展提供独立入口，包括 Agent Comms、Suggestions、GitHub Watch、pi-ui 和 pi-session-recap。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出这十个文件，可分别开关。Agent Comms 的会话裁剪和 Suggestions 的预测请求仍默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](../packages/pi-github-watch/README.md)。
+`pi-extensions` 为仓库全部十一个扩展提供独立入口。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出文件，可分别开关。Reactions 首次加载会创建 `reactions.json`；不需要回复反馈时可关闭其入口。Agent Comms 的会话裁剪和 Suggestions 的预测请求默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](../packages/pi-github-watch/README.md)。
 
 ```sh
-# 先移除全部成员的单包登记（包括 Agent Comms、Suggestions、GitHub Watch、pi-ui、pi-session-recap），备份并保留所需配置：
+# 先备份设置，再移除全部成员的单包登记，保留所需的资源过滤：
 pi install ~/.pi/pi-Serraly/packages/pi-extensions
 ```
 

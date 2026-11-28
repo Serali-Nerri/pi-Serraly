@@ -8,21 +8,24 @@ import {
 import { root } from "../../../scripts/lib/workspace.mjs";
 import { model } from "./codex-tools-extension.mjs";
 
+const nestedAdapterTools = ["apply_patch", "change_reasoning", "exec_command", "view_image", "write_stdin"];
 const mode = process.argv[2];
 const options = JSON.parse(process.argv[3] ?? "{}");
 const expected = options.expected ?? ["exec", "wait"];
 const selectedPiTools = options.selectedPiTools ?? ["read", "bash", "edit", "write"];
-// Pi keeps these tools admitted; PCC omits their declarations from the model request.
-const expectedActive = [...expected, ...selectedPiTools].sort();
+const deselectNestedTools = options.deselectNestedTools ?? [];
+const expectedFallbackTools = options.expectedFallbackTools ?? [];
+// Pi keeps nested adapter tools and selected Pi tools admitted; PCC hides their declarations from model requests.
+const expectedActive = [...expected, ...nestedAdapterTools, ...selectedPiTools].sort();
 const expectedAfter = options.expectedAfter ?? expected;
-const expectedActiveAfter = [...expectedAfter, ...selectedPiTools].sort();
+const expectedActiveAfter = [...expectedAfter, ...nestedAdapterTools.filter((name) => !deselectNestedTools.includes(name)), ...selectedPiTools].sort();
 const cwd = join(process.env.HOME, "work");
 const agentDir = process.env.PI_CODING_AGENT_DIR;
 await mkdir(cwd, { recursive: true });
 const configPath = join(agentDir, "pi-codex-conversion.json");
 let config = JSON.stringify({
 	executionMode: mode,
-	scope: { allProviders: "on" },
+	scope: { mode: "all", modelOverrides: {} },
 	tools: { autoReasoning: false },
 	...options.config,
 });
@@ -43,6 +46,11 @@ const modelRuntime = await ModelRuntime.create({
 	allowModelNetwork: false, refreshOnCreate: false,
 });
 const settingsManager = SettingsManager.inMemory({ defaultTools: selectedPiTools });
+const latestToolkitTools = () => {
+	const updates = sessionManager.getBranch().filter((entry) =>
+		entry.type === "custom" && entry.customType === "codex-toolkit-update");
+	return (updates.at(-1)?.data?.tools ?? []).map((tool) => tool.name).sort();
+};
 let runtime;
 try {
 	runtime = await createAgentSessionRuntime(async (options) => {
@@ -67,28 +75,52 @@ try {
 	await session.bindExtensions({ onError: (error) => errors.push(error) });
 	await session.setModel(model);
 	await session.prompt("First synthetic point");
-	const target = sessionManager.getBranch().find((entry) =>
+	// While exec_command and apply_patch are callable, replaced Pi tools (including find/grep/ls) stay hidden from nested tools.
+	assert.deepEqual(latestToolkitTools(), []);
+	const firstTarget = sessionManager.getBranch().find((entry) =>
 		entry.type === "message" && entry.message.role === "assistant").id;
+	if (deselectNestedTools.length > 0) {
+		session.setActiveToolsByName(
+			session.getActiveToolNames().filter((name) => !deselectNestedTools.includes(name)),
+		);
+	}
 	await session.prompt("Second synthetic point");
 	assert.deepEqual(requests.at(-1), expected);
-	assert.deepEqual(session.getActiveToolNames().sort(), expectedActive);
+	assert.deepEqual(
+		session.getActiveToolNames().sort(),
+		deselectNestedTools.length > 0 ? expectedActiveAfter : expectedActive,
+	);
+	if (expectedFallbackTools.length > 0) {
+		assert.deepEqual(latestToolkitTools(), [...expectedFallbackTools].sort());
+	}
+	const secondTarget = sessionManager.getBranch().findLast((entry) =>
+		entry.type === "message" && entry.message.role === "assistant").id;
 	if (options.switchConfig) {
 		config = JSON.stringify({ ...JSON.parse(config), ...options.switchConfig });
 		await writeFile(configPath, config);
 		await session.reload();
 		await session.setModel(model);
 		assert.deepEqual(session.getActiveToolNames().sort(), expectedActiveAfter);
+	} else if (deselectNestedTools.length > 0) {
+		await session.reload();
+		await session.setModel(model);
+		assert.deepEqual(session.getActiveToolNames().sort(), expectedActiveAfter);
 	}
-	await session.navigateTree(target, { summarize: false });
+	await session.navigateTree(deselectNestedTools.length > 0 ? secondTarget : firstTarget, { summarize: false });
 	await session.prompt("Continue after loadout synchronization");
 	assert.deepEqual(session.getActiveToolNames().sort(), expectedActiveAfter);
 	assert.deepEqual(requests.at(-1), expectedAfter);
+	if (expectedFallbackTools.length > 0) {
+		assert.deepEqual(latestToolkitTools(), [...expectedFallbackTools].sort());
+	} else {
+		assert.deepEqual(latestToolkitTools(), []);
+	}
 	assert.equal(requests.length, 3);
 	assert.deepEqual(errors, []);
-	assert.deepEqual(JSON.parse(await readFile(configPath, "utf8")), {
-		...JSON.parse(config),
-		settingsVersion: 1,
-	});
+	assert.deepEqual(
+		JSON.parse(await readFile(configPath, "utf8")),
+		options.expectedConfig ?? { ...JSON.parse(config), settingsVersion: 1 },
+	);
 } finally {
 	await runtime?.dispose();
 }

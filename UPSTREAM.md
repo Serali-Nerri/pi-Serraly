@@ -1,21 +1,22 @@
 # 上游来源索引
 
-仓库保留的八个 Howaboua 包来自
+仓库保留的九个 Howaboua 包来自
 [IgorWarzocha/howaboua-pi-stuff](https://github.com/IgorWarzocha/howaboua-pi-stuff)，另有本仓维护的
-`pi-ui` 和 `pi-session-recap`。七个仍由上游维护的包固定到
-`5b641f0a7c7c93c53f9e9cda6abef498fc1441ef`，开发与集成验证使用 Pi `1.6.1`。
+`pi-ui` 和 `pi-session-recap`。八个仍由上游维护的包固定到
+`13fedde29c3e29744a4285bcdd6c6eed83d15610`，开发与集成验证使用 Pi `1.7.0`。
 各包的 UPSTREAM 文档记录仍然存在的本地适配；Agent Comms 统一提供 Notes、History、共享上下文和 Board。
 
 | 包 | 当前基线版本 | 来源与当前差异 |
 | --- | --- | --- |
-| pi-codex-conversion | 5.1.2 | [UPSTREAM](packages/pi-codex-conversion/UPSTREAM.md) |
+| pi-codex-conversion | 5.1.3 | [UPSTREAM](packages/pi-codex-conversion/UPSTREAM.md) |
 | pi-ask | 0.0.23 | [UPSTREAM](packages/pi-ask/UPSTREAM.md) |
 | pi-codex-imagegen | 0.0.18 | [UPSTREAM](packages/pi-codex-imagegen/UPSTREAM.md) |
-| pi-agent-comms | 0.0.7 | [UPSTREAM](packages/pi-agent-comms/UPSTREAM.md) |
-| pi-shepherdr | 1.0.5 | [UPSTREAM](packages/pi-shepherdr/UPSTREAM.md) |
+| pi-agent-comms | 0.0.8 | [UPSTREAM](packages/pi-agent-comms/UPSTREAM.md) |
+| pi-shepherdr | 1.0.6 | [UPSTREAM](packages/pi-shepherdr/UPSTREAM.md) |
 | pi-auto-trees | 0.1.19 | [UPSTREAM](packages/pi-auto-trees/UPSTREAM.md) |
 | pi-suggestions | 0.0.4 | [UPSTREAM](packages/pi-suggestions/UPSTREAM.md) |
 | pi-github-watch | 0.0.10 | [UPSTREAM](packages/pi-github-watch/UPSTREAM.md) |
+| pi-reactions | 0.0.3 | [UPSTREAM](packages/pi-reactions/UPSTREAM.md) |
 | pi-ui | 0.3.0 | [UPSTREAM](packages/pi-ui/UPSTREAM.md) |
 | pi-session-recap | 0.1.0 | [UPSTREAM](packages/pi-session-recap/UPSTREAM.md) |
 
@@ -25,9 +26,9 @@
 
 根目录 `.oxfmtrc.json`、`.oxlintrc.json` 改编自上游同步基线，按本仓包范围调整；对应上游 MIT 原文完整保存在 [LICENSE](packages/pi-codex-conversion/LICENSE)。
 
-独立的 [pi-ui](packages/pi-ui/UPSTREAM.md) 从本仓精简 UI 分支抽取 Thinking/Footer/活动完成提示/置顶消息的最小展示契约，并适配 pi-open-tui 的 Git Footer 段；保留相关 MIT 来源与许可，不属于上述八个上游包。
+独立的 [pi-ui](packages/pi-ui/UPSTREAM.md) 从本仓精简 UI 分支抽取 Thinking/Footer/活动完成提示/置顶消息的最小展示契约，并适配 pi-open-tui 的 Git Footer 段；保留相关 MIT 来源与许可，不属于上述九个上游包。
 
-[pi-extensions](packages/pi-extensions/UPSTREAM.md) 是本仓可选整合包，包含上述八个包、pi-ui 和 pi-session-recap，参照早期上游的包依赖模式，使用可独立开关的多个转发入口；成员清单和版本由本仓维护。
+[pi-extensions](packages/pi-extensions/UPSTREAM.md) 是本仓可选整合包，包含上述九个包、pi-ui 和 pi-session-recap，参照早期上游的包依赖模式，使用可独立开关的多个转发入口；成员清单和版本由本仓维护。
 
 [pi-session-recap](packages/pi-session-recap/UPSTREAM.md) 是独立扩展，提示词与历史选择参考 OpenAI Codex 的固定提交 `69231e119bfca0b14453515e97d99688ce1c47c9`，包内保留 Apache-2.0 来源与条款；其余原创实现使用 MIT。
 

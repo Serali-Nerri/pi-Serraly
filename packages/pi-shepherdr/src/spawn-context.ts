@@ -3,8 +3,8 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-conversion/agent-relationship";
 import type { ContextSharingService } from "@howaboua/pi-agent-comms/context-sharing";
+import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-conversion/agent-relationship";
 import { nativeAgentName } from "./agent-identity.js";
 import { sessionPath } from "./core/agents.js";
 import type { ConnectedMachine } from "./fleet/index.js";
@@ -118,7 +118,7 @@ export class SpawnContext {
 			)
 		)
 			throw new Error(
-				"Shared context needs a fresh session. Use assign for existing agents",
+				"Shared context needs a fresh session. Use send with task for existing agents",
 			);
 		const parentFile = ctx.sessionManager.getSessionFile();
 		if (!parentFile)

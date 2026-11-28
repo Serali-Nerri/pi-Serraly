@@ -1,26 +1,49 @@
 import test from "node:test";
 import { runIsolated } from "../../scripts/lib/workspace.mjs";
 
-const normalTools = ["apply_patch", "exec_command", "view_image", "write_stdin"];
-
-for (const mode of ["normal", "code", "ts", "vm"]) {
+for (const mode of ["code", "ts", "vm"]) {
 	test(`${mode} tree navigation keeps never-enabled tools inactive`, {
 		timeout: 120_000,
 	}, async () => {
-		const expected = mode === "normal" ? normalTools : mode === "ts" ? ["exec", "notebook", "wait"] : ["exec", "wait"];
+		const expected = mode === "ts" ? ["exec", "notebook", "wait"] : ["exec", "wait"];
 		await runIsolated(process.execPath, ["test/integration/fixtures/codex-tools.mjs", mode,
 			JSON.stringify({ expected })], { timeoutMs: 90_000 });
 	});
 }
 
-test("tree navigation reapplies the current tool configuration instead of the historical loadout", {
+test("legacy normal settings migrate to vm mode and model scope", {
 	timeout: 120_000,
 }, async () => {
 	await runIsolated(process.execPath, ["test/integration/fixtures/codex-tools.mjs", "normal", JSON.stringify({
-		config: { tools: { autoReasoning: true } },
-		expected: ["apply_patch", "change_reasoning", "exec_command", "view_image", "write_stdin"],
+		config: { scope: { allProviders: "on" } },
+		expected: ["exec", "wait"],
+		expectedConfig: {
+			executionMode: "vm",
+			scope: { mode: "all" },
+			tools: { autoReasoning: false },
+			settingsVersion: 1,
+		},
+	})], { timeoutMs: 90_000 });
+});
+
+test("tree navigation reapplies the current execution mode instead of the historical loadout", {
+	timeout: 120_000,
+}, async () => {
+	await runIsolated(process.execPath, ["test/integration/fixtures/codex-tools.mjs", "ts", JSON.stringify({
+		expected: ["exec", "notebook", "wait"],
 		selectedPiTools: ["bash", "find", "grep", "ls", "write"],
-		switchConfig: { tools: { autoReasoning: false } },
-		expectedAfter: normalTools,
+		switchConfig: { executionMode: "vm" },
+		expectedAfter: ["exec", "wait"],
+	})], { timeoutMs: 90_000 });
+});
+
+test("deselecting exec_command survives reload and tree navigation and restores find/grep/ls fallback inside exec", {
+	timeout: 120_000,
+}, async () => {
+	await runIsolated(process.execPath, ["test/integration/fixtures/codex-tools.mjs", "vm", JSON.stringify({
+		expected: ["exec", "wait"],
+		selectedPiTools: ["bash", "edit", "find", "grep", "ls", "read", "write"],
+		deselectNestedTools: ["exec_command"],
+		expectedFallbackTools: ["bash", "find", "grep", "ls", "read"],
 	})], { timeoutMs: 90_000 });
 });

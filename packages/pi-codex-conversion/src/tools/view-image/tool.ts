@@ -246,7 +246,6 @@ export function createViewImageTool(
 
 	return {
 		name: "view_image",
-		defaultActive: false,
 		label: "view_image",
 		description: "View image",
 		...(options.promptSnippet === false ? {} : { promptSnippet: "View image" }),

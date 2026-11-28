@@ -2,7 +2,7 @@
 
 ## 源码与职责
 
-`packages/*` 包含八个保留的 howaboua-pi-stuff 功能包、独立的 pi-ui 与 pi-session-recap，以及可选的 pi-extensions 整合包。保留包沿用上游包名、源码组织和公开导出；根目录协调开发与构建，不再次注册能力。
+`packages/*` 包含九个保留的 howaboua-pi-stuff 功能包、独立的 pi-ui 与 pi-session-recap，以及可选的 pi-extensions 整合包。保留包沿用上游包名、源码组织和公开导出；根目录协调开发与构建，不再次注册能力。
 
 | 包 | 拥有 | 依赖边界 |
 | --- | --- | --- |
@@ -14,13 +14,14 @@
 | pi-auto-trees | marker/prime/end 会话流程 | 可选接入 conversion 公共协议 |
 | pi-suggestions | 下一步用户请求草稿、空编辑器展示与预测请求清理 | 只依赖 Pi host；可选接入 Notes 窗口投影和 Shepherdr worker 识别 |
 | pi-github-watch | 当前会话的 GitHub Issue、PR 反馈与 Actions 运行监控、通知和清理 | 已认证的 gh CLI；可选接入 conversion 公共协议 |
+| pi-reactions | 已完成回复的反馈行、选择记录与投递 | Pi 会话条目；可选接入 PCC 开发者消息和 Notes 换窗准备协议 |
 | pi-ui | Thinking、Footer、活动完成提示、置顶用户消息、展示设置与清理 | 只依赖 Pi host，不接管工具或执行 |
 | pi-session-recap | TUI 手动/空闲 recap、历史裁剪、临时卡片与请求清理 | 只依赖公开 Pi host API；模型注册表发起独立摘要请求 |
-| pi-extensions | 显式组合仓库全部十个扩展的注册入口 | workspace 运行依赖；调用成员公开导出 |
+| pi-extensions | 显式组合仓库全部十一个扩展的注册入口 | workspace 运行依赖；调用成员公开导出 |
 
-跨包依赖使用公开导出，不读取兄弟私有源码。宿主包是 peer，不随正式运行树安装；开发使用精确 Pi 1.6.1。工具 schema 使用 Pi 原生 schema 包，外部运行依赖由 workspace 安装。
+跨包依赖使用公开导出，不读取兄弟私有源码。宿主包是 peer，不随正式运行树安装；开发使用精确 Pi 1.7.0。工具 schema 使用 Pi 原生 schema 包，外部运行依赖由 workspace 安装。
 
-pi-extensions 显式维护成员依赖和 manifest 入口顺序。十个成员各有一个 TS 转发入口，默认全部启用，可由 `pi config` 分别开关。更新提示的边界见 [整合包 README](../packages/pi-extensions/README.md)。默认仍逐包登记，整合包不能与其成员重复加载。
+pi-extensions 显式维护成员依赖和 manifest 入口顺序。十一个成员各有一个 TS 转发入口，默认全部启用，可由 `pi config` 分别开关。更新提示的边界见 [整合包 README](../packages/pi-extensions/README.md)。默认仍逐包登记，整合包不能与其成员重复加载。
 
 Agent Comms 独占 Notes/History、共享上下文与 Board，公开 `@howaboua/pi-agent-comms/context-sharing`、`runtime` 和 `integration`；conversion 公开 `./compaction` 和 `./agent-relationship`，不再导出旧 `./context-sharing`。Agent Comms 使用 conversion 的压缩协议；Shepherdr 接入 Agent Comms 的共享上下文与 Board，并接入 conversion 的代理关系。依赖存在不会自动加载 Agent Comms；旧 PCC Notes 配置由 Agent Comms 按迁移规则读取，不静默改写用户设置。
 
@@ -66,7 +67,7 @@ build 只生成产物，支持按包及其 workspace 构建依赖选择；check/
 
 安装工作区独立于开发树，保留完整仓库文件但不含 `.git`；Git 历史只保留在开发仓库。所有包共用这一工作区，包括独立登记的 pi-ui 和 pi-session-recap。依赖安装和构建通过普通 Bun workspace 命令完成，登记、资源过滤、加载与移除属于原生 Pi。生产依赖树不携带物理宿主包；准备和整仓更新命令由 development 持有。
 
-所有成员存在并可导入，不代表被启用。默认逐包 pi install；Shepherdr 不会自动登记 Agent Comms 入口。根 manifest 不注册资源。可选整合包只有被显式登记才提供全部十个扩展的入口，成员的加载由 Pi 资源开关控制。
+所有成员存在并可导入，不代表被启用。默认逐包 pi install；Shepherdr 不会自动登记 Agent Comms 入口。根 manifest 不注册资源。可选整合包只有被显式登记才提供全部十一个扩展的入口，成员的加载由 Pi 资源开关控制。
 
 更新整个工作区可能同时改变多个已登记包，下次完整启动统一加载。备份与回滚以完整安装工作区和必要的 settings 为单位；安装目录不负责保存 Git 历史。
 

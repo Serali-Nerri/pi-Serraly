@@ -1,6 +1,6 @@
 # pi-Serraly
 
-自用的 Pi 扩展源码工作区：Bun workspaces，**Pi 1.6.1 / Node ≥22.19 / Bun 1.4.2**，不发布 npm。
+自用的 Pi 扩展源码工作区：Bun workspaces，**Pi 1.7.0 / Node ≥22.19 / Bun 1.4.2**，不发布 npm。
 
 ## 扩展
 
@@ -14,10 +14,11 @@
 | [pi-auto-trees](packages/pi-auto-trees/README.md) | 会话 marker、prime 与 end |
 | [pi-suggestions](packages/pi-suggestions/README.md) | 空输入框中的下一步请求草稿；独立模型，默认关闭 |
 | [pi-github-watch](packages/pi-github-watch/README.md) | 按需监控 GitHub Issue、PR 反馈 和 Actions 运行，通知当前会话 |
+| [pi-reactions](packages/pi-reactions/README.md) | 给已完成的回复点选反馈，默认随下一条普通输入交给代理 |
 | [pi-ui](packages/pi-ui/README.md) | Thinking、Footer、活动完成提示、置顶用户消息和可配置模型的自动会话命名 |
 | [pi-session-recap](packages/pi-session-recap/README.md) | TUI 的 `/recap` 与默认开启的空闲任务摘要；临时展示，不写入模型上下文 |
 
-默认逐包注册，只启用需要的包。可选的 [pi-extensions](packages/pi-extensions/README.md) 一次登记上述全部十个扩展的独立入口，可在 `pi config` 中分别开关；不要与其中成员重复登记。context-view 从其独立上游安装。
+默认逐包注册，只启用需要的包。可选的 [pi-extensions](packages/pi-extensions/README.md) 一次登记上述全部十一个扩展的独立入口，可在 `pi config` 中分别开关；不要与其中成员重复登记。context-view 从其独立上游安装。
 
 Notes/History 由 Agent Comms 提供，不内置于 conversion。需要时单独登记 Agent Comms，或启用整合包中的 Agent Comms 入口；旧 Notes 与 Board 设置会按迁移规则保留，详见 [Agent Comms README](packages/pi-agent-comms/README.md)。
 

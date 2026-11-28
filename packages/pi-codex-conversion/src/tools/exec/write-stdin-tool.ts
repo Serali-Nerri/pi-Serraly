@@ -136,7 +136,6 @@ export function createWriteStdinTool(
 ): Parameters<ExtensionAPI["registerTool"]>[0] {
 	const tool: Parameters<ExtensionAPI["registerTool"]>[0] = {
 		name: "write_stdin",
-		defaultActive: false,
 		label: "write_stdin",
 		description: "Send input or read output from an exec session",
 		...(options.promptSnippet === false

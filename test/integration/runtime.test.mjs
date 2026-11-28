@@ -10,13 +10,14 @@ const extensionEntries = [
 	"packages/pi-codex-conversion/dist/index.js",
 	"packages/pi-codex-imagegen/index.ts",
 	"packages/pi-github-watch/index.ts",
+	"packages/pi-reactions/src/index.ts",
 	"packages/pi-session-recap/index.ts",
 	"packages/pi-shepherdr/index.ts",
 	"packages/pi-suggestions/index.ts",
 	"packages/pi-ui/dist/index.ts",
 ].sort();
 
-test("released Pi 1.6 loads every imported package and completes session cleanup", {
+test("released Pi loads every imported package and completes session cleanup", {
 	timeout: 120_000,
 }, async () => {
 	const report = await runRuntimeAcceptance();
@@ -35,6 +36,7 @@ test("released Pi 1.6 loads every imported package and completes session cleanup
 		"packages/pi-codex-conversion",
 		"packages/pi-codex-imagegen",
 		"packages/pi-github-watch",
+		"packages/pi-reactions",
 		"packages/pi-session-recap",
 		"packages/pi-shepherdr",
 		"packages/pi-suggestions",

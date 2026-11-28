@@ -2,6 +2,10 @@
 
 The current upstream release notes are in [CHANGELOG.md](CHANGELOG.md). [UPSTREAM.md](UPSTREAM.md) owns the current split.
 
+## Pi 1.7.0 / PCC 5.1.3 alignment (`13fedde`)
+
+- Align Pi 1.7.0 and optional Pi Codex Conversion 5.1.3 pins, peers, docs and the outdated-PCC Code Mode error message in `index.ts` while retaining the local gateway settings, validation, custom-model schema and text-only tool card rendering.
+
 ## Upstream 0.0.18 alignment
 
 - Adopt upstream 0.0.18's shortened validation, Codex login/provider and configured-provider access errors alongside Pi 1.6.1 and optional Pi Codex Conversion 5.1.2 alignment (including the outdated-PCC Code Mode error message in `index.ts`), while retaining configurable Images API base URL, Pi credential provider, custom image model, gateway-aware missing-credential and access-rejection errors in `src/execute.ts`, local input/size validation and text-only tool card rendering.
