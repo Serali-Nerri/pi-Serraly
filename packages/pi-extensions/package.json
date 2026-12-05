@@ -34,7 +34,8 @@
       "./extensions/pi-github-watch.ts",
       "./extensions/pi-reactions.ts",
       "./extensions/pi-ui.ts",
-      "./extensions/pi-session-recap.ts"
+      "./extensions/pi-session-recap.ts",
+      "./extensions/pi-schedule.ts"
     ]
   },
   "scripts": {
@@ -54,6 +55,7 @@
     "@howaboua/pi-reactions": "workspace:*",
     "@howaboua/pi-shepherdr": "workspace:*",
     "@howaboua/pi-suggestions": "workspace:*",
+    "pi-schedule": "workspace:*",
     "pi-session-recap": "workspace:*",
     "pi-ui": "workspace:*"
   },

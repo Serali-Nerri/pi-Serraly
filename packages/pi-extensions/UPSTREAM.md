@@ -25,10 +25,11 @@ Each member declares one Pi extension entry; the aggregate has no standalone cha
 | `pi-reactions`        | 0.0.3         | [UPSTREAM](../pi-reactions/UPSTREAM.md)        |
 | `pi-ui`               | 0.3.0         | [UPSTREAM](../pi-ui/UPSTREAM.md)               |
 | `pi-session-recap`    | 0.1.0         | [UPSTREAM](../pi-session-recap/UPSTREAM.md)    |
+| `pi-schedule`         | 0.1.0         | [UPSTREAM](../pi-schedule/UPSTREAM.md)         |
 
-The retained Howaboua members come from the synchronized upstream packages. Agent Comms replaces the former standalone Board and Notes packages. UI and Recap have independent provenance. Each member retains its own license and applicable changelogs and third-party notices.
+The retained Howaboua members come from the synchronized upstream packages. Agent Comms replaces the former standalone Board and Notes packages. UI, Recap and Schedule have independent provenance. Each member retains its own license and applicable changelogs and third-party notices.
 
-All eleven extensions are dependencies and have explicit forwarding entries. Each entry can be disabled through Pi's package resource filters. Members remain independently installable, but must not be registered alongside this aggregate.
+All members are dependencies and have explicit forwarding entries. Each entry can be disabled through Pi's package resource filters. Members remain independently installable, but must not be registered alongside this aggregate.
 
 ## License
 

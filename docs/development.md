@@ -89,7 +89,7 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 
 ## 可选整合包
 
-`pi-extensions` 为仓库全部十一个扩展提供独立入口。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出文件，可分别开关。Reactions 首次加载会创建 `reactions.json`；不需要回复反馈时可关闭其入口。Agent Comms 的会话裁剪和 Suggestions 的预测请求默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](../packages/pi-github-watch/README.md)。
+`pi-extensions` 为仓库全部十二个扩展提供独立入口。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出文件，可分别开关。Reactions 首次加载会创建 `reactions.json`；不需要回复反馈时可关闭其入口。Agent Comms 的会话裁剪和 Suggestions 的预测请求默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](../packages/pi-github-watch/README.md)。[Schedule](../packages/pi-schedule/README.md) 仅在创建任务后计时，也可单独登记。
 
 ```sh
 # 先备份设置，再移除全部成员的单包登记，保留所需的资源过滤：

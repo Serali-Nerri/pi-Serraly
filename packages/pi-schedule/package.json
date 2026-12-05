@@ -1,0 +1,55 @@
+{
+  "name": "pi-schedule",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Session-scoped timers and cron notifications for Pi",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "schedule"
+  ],
+  "files": [
+    "index.ts",
+    "src",
+    "README.md",
+    "UPSTREAM.md",
+    "CHANGELOG.local.md",
+    "LICENSE",
+    "tsconfig.json"
+  ],
+  "main": "index.ts",
+  "exports": "./index.ts",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "changelogPath": "./CHANGELOG.local.md"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.7.0",
+    "@earendil-works/pi-tui": ">=1.7.0"
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "1.7.0",
+    "croner": "11.0.1"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-tui": "1.7.0",
+    "@types/node": "26.6.6",
+    "oxfmt": "0.78.0",
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "check": "bun run lint && bun run typecheck",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit",
+    "format": "oxfmt --write '**/*.{ts,json}'",
+    "format:check": "oxfmt --check '**/*.{ts,json}'"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

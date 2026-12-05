@@ -11,6 +11,7 @@ const extensionEntries = [
 	"packages/pi-codex-imagegen/index.ts",
 	"packages/pi-github-watch/index.ts",
 	"packages/pi-reactions/src/index.ts",
+	"packages/pi-schedule/index.ts",
 	"packages/pi-session-recap/index.ts",
 	"packages/pi-shepherdr/index.ts",
 	"packages/pi-suggestions/index.ts",
@@ -37,6 +38,7 @@ test("released Pi loads every imported package and completes session cleanup", {
 		"packages/pi-codex-imagegen",
 		"packages/pi-github-watch",
 		"packages/pi-reactions",
+		"packages/pi-schedule",
 		"packages/pi-session-recap",
 		"packages/pi-shepherdr",
 		"packages/pi-suggestions",
@@ -60,6 +62,7 @@ test("released Pi loads every imported package and completes session cleanup", {
 		"github_watch",
 		"imagegen",
 		"notes",
+		"schedule",
 		"view_image",
 		"wait",
 		"write_stdin",
@@ -76,7 +79,9 @@ test("released Pi loads every imported package and completes session cleanup", {
 		"notes",
 		"prime",
 		"recap",
+		"schedule",
 		"suggestions",
+		"tasks",
 	]) {
 		assert.ok(
 			report.commands.includes(command),

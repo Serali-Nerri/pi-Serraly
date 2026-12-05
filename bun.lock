@@ -155,6 +155,7 @@
         "@howaboua/pi-reactions": "workspace:*",
         "@howaboua/pi-shepherdr": "workspace:*",
         "@howaboua/pi-suggestions": "workspace:*",
+        "pi-schedule": "workspace:*",
         "pi-session-recap": "workspace:*",
         "pi-ui": "workspace:*",
       },
@@ -210,6 +211,25 @@
       "optionalPeers": [
         "@howaboua/pi-codex-conversion",
       ],
+    },
+    "packages/pi-schedule": {
+      "name": "pi-schedule",
+      "version": "0.1.0",
+      "dependencies": {
+        "@earendil-works/pi-schema": "1.7.0",
+        "croner": "11.0.1",
+      },
+      "devDependencies": {
+        "@earendil-works/pi-coding-agent": "1.7.0",
+        "@earendil-works/pi-tui": "1.7.0",
+        "@types/node": "26.6.6",
+        "oxfmt": "0.78.0",
+        "typescript": "7.0.2",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-coding-agent": ">=1.7.0",
+        "@earendil-works/pi-tui": ">=1.7.0",
+      },
     },
     "packages/pi-session-recap": {
       "name": "pi-session-recap",
@@ -629,6 +649,8 @@
 
     "chalk": ["chalk@6.0.0", "", {}, "sha512-2uNTXIuTTxk7ciZgAU1BQcgnchcG0xXnrs6jzkQfj9SsRa9M2s5zE8WT96hS6KmG4MzWHSrvH43DF1m4XRkrFg=="],
 
+    "croner": ["croner@11.0.1", "", {}, "sha512-/fmHcoczPy5cMcmJ6ex7J7LAwb545V1dNmRrdDGP3hwStg/06IYP56YgBySCSdWGDz2PJYQyDukaR8b8R5o2HA=="],
+
     "cross-spawn": ["cross-spawn@7.0.6", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="],
 
     "data-uri-to-buffer": ["data-uri-to-buffer@4.0.1", "", {}, "sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A=="],
@@ -720,6 +742,8 @@
     "path-key": ["path-key@3.1.1", "", {}, "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q=="],
 
     "pi-extensions": ["pi-extensions@workspace:packages/pi-extensions"],
+
+    "pi-schedule": ["pi-schedule@workspace:packages/pi-schedule"],
 
     "pi-session-recap": ["pi-session-recap@workspace:packages/pi-session-recap"],
 
