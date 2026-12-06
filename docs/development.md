@@ -2,7 +2,7 @@
 
 ## 工具链与命令
 
-Node ≥22.19、Bun 1.4.2、Pi 1.7.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；JavaScript 与类型声明的构建输出仍使用 tsc。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
+Node ≥22.19、Bun 1.4.2、Pi 1.8.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 与 Codex Provider 使用 tsc 生成 JavaScript 和类型声明。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -17,7 +17,7 @@ bun run test -- --package pi-codex-conversion
 bun run release -- --output /absolute/path/to/new-release
 ```
 
-build 构建 conversion、Agent Comms、pi-ui，其余扩展保留 TS 入口，pi-pstack 是无需构建的原生技能包；`--package` 只构建选定包及其 workspace 构建依赖。check 执行各包静态检查和根脚本语法检查。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
+build 构建 `pi-codex-conversion`、`pi-codex-provider`、`pi-live-voice`（`host-settings` 导出）、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 是无需构建的原生技能包。check 执行各包静态检查和根脚本语法检查。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
 
 单包修改先运行对应 build/check/test；跨包依赖、安装或 release 工具改变时运行完整 verify。包版本跟随各自上游基线，本地差异使用 Git 提交和包内本地 changelog 记录，不要求同步抬升所有包版本；根版本仅标识可选的整仓快照。
 
@@ -81,7 +81,7 @@ Pi 对本地包只登记并原地加载，不复制、不构建、不安装依�
 
 更新前保留完整安装工作区的可恢复副本；若原目录仍带 `.git`，先核对未提交文件和未发布提交已在开发仓库保存，再移除安装目录的 Git 元数据。将已验证源码快照导出到新暂存目录，准备依赖、产物并离线验收，再整体替换安装工作区，保留本地数据。整个工作区作为一个 workspace 更新，可能影响多个已登记包；不按包冻结旧产物。路径不变时无需重写设置，下一次完整启动加载更新。回滚恢复完整安装工作区；如果改过登记路径，还需恢复 settings 备份。
 
-从 PCC 5.1.2 升级时，首次启动前也应备份已有的全局和受信项目的 `pi-codex-conversion.json`。PCC 5.1.3 会迁移旧 Structured 配置，并可能在首次启用旧 provider 下的模型时写入模型规则。需要回退到旧配置时，同时恢复相应备份；作用域和迁移细节见 [PCC README](../packages/pi-codex-conversion/README.md)。
+从合并版 PCC 升级到 5.2.0 前，备份全局和受信项目已有的 `pi-codex-conversion.json`、`pi-codex-provider.json` 和 `pi-live-voice.json`。Conversion 保留工具设置，并把旧 Structured 模式迁移到 VM Code。Provider 在各作用域优先读自己的设置，也能读取旧文件中的 Provider 设置；Live Voice 在没有独立配置时读取旧语音配置，首次显式保存才写入自己的文件。要保留原生 Codex 压缩或语音，分别启用 [Codex Provider](../packages/pi-codex-provider/README.md#upgrading-from-combined-pi-codex-conversion) 或 [Live Voice](../packages/pi-live-voice/README.md#configuration--migration)，无需手动复制旧 PCC 配置。回滚时一并恢复对应配置备份。
 
 Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。目录改名后，在最终安装目录重新执行上述生产依赖安装命令，让 Bun 重建链接；不要手工改包导入或保留指回暂存目录的链接。所有平台都必须在最终路径按实际登记的入口及资源过滤做离线加载验证；逐包直接加载通过，不能代替整合包入口的验证。
 
@@ -89,7 +89,7 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 
 ## 可选整合包
 
-`pi-extensions` 为仓库全部十二个扩展提供独立入口。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出文件，可分别开关。Reactions 首次加载会创建 `reactions.json`；不需要回复反馈时可关闭其入口。Agent Comms 的会话裁剪和 Suggestions 的预测请求默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](../packages/pi-github-watch/README.md)。[Schedule](../packages/pi-schedule/README.md) 仅在创建任务后计时，也可单独登记。
+`pi-extensions` 为仓库全部十四个扩展提供独立入口。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出文件，可分别开关。Reactions 首次加载会创建 `reactions.json`；不需要回复反馈时可关闭其入口。Agent Comms 的会话裁剪和 Suggestions 的预测请求默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](../packages/pi-github-watch/README.md)。[Schedule](../packages/pi-schedule/README.md) 仅在创建任务后计时，也可单独登记。
 
 ```sh
 # 先备份设置，再移除全部成员的单包登记，保留所需的资源过滤：
@@ -124,7 +124,7 @@ release 不构建、不联网、不改真实设置。按各包 files 清单交�
 
 ## 手动同步上游
 
-1. 选固定提交，阅读根和各保留包 UPSTREAM，逐包三方对比，不能直接覆盖目录。
+1. 从 [来源索引](../UPSTREAM.md) 核对 Howaboua 上游与当前提交，选定新提交后阅读各保留包 UPSTREAM，逐包三方对比。
 2. 核对 peer/运行依赖、Pi/Node 基线、原生程序、WASM、profiles、远端脚本、许可和新增跨包引用。
 3. 手动合入所需变更，上游已覆盖的修复优先采用上游；保留未覆盖的修复、局部点击展开和生命周期约束。渲染主体及 Display 默认值跟随上游，不恢复未迁入包工作流。
 4. 更新来源和当前差异，文档只说明当前契约，不累积工作日志。

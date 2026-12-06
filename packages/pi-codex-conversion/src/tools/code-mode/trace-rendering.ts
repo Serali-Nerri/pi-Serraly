@@ -39,6 +39,7 @@ export function renderTraceAndOutput(
 	tools: CodeModeToolDefinition[],
 	renderOutput: (
 		visibleTraceText: ReadonlySet<string>,
+		visibleTraceErrors: ReadonlySet<string>,
 	) => Component | undefined,
 	options: { expanded: boolean; isPartial: boolean },
 	theme: CodeModeRenderTheme,
@@ -56,8 +57,11 @@ export function renderTraceAndOutput(
 		}
 	}
 	const visibleTraceText = new Set<string>();
+	const visibleTraceErrors = new Set<string>();
 	if (!traces?.length && droppedTraceCount === 0)
-		return renderOutput(visibleTraceText) ?? new Container();
+		return (
+			renderOutput(visibleTraceText, visibleTraceErrors) ?? new Container()
+		);
 	const byName = new Map(tools.map((tool) => [tool.name, tool]));
 	const container = new Container();
 	const match = matchEmittedImages(images);
@@ -86,12 +90,13 @@ export function renderTraceAndOutput(
 			renderStore,
 			traceStates,
 			visibleTraceText,
+			visibleTraceErrors,
 		);
 		const block = new Container();
 		for (const component of rendered) block.addChild(component);
 		container.addChild(clickToExpand(block, view, region));
 	}
-	const output = renderOutput(visibleTraceText);
+	const output = renderOutput(visibleTraceText, visibleTraceErrors);
 	if (output) {
 		container.addChild(new Spacer(1));
 		container.addChild(output);
@@ -110,6 +115,7 @@ function renderTrace(
 	renderStore: CodeModeNestedRenderStore,
 	traceStates: Map<string, NestedRenderState>,
 	visibleTraceText: Set<string>,
+	visibleTraceErrors: Set<string>,
 ): Component[] {
 	// Pi owns script-emitted images; nested view_image calls are title/path only.
 	const showResult = trace.name !== "view_image";
@@ -156,7 +162,16 @@ function renderTrace(
 	const fullResult =
 		options.expanded && !options.isPartial && trace.status === "done";
 	let customResultRendered = false;
-	if (showResult && rendererResult && programmatic?.renderResult) {
+	if (trace.status === "error") {
+		// A custom result renderer may omit the error or show a success summary.
+		renderState.resultComponent = undefined;
+		const error =
+			trace.error ||
+			(rendererResult && traceResultText(rendererResult)) ||
+			`${trace.name} failed`;
+		components.push(new Text(theme.fg("error", error), 4, 0));
+		visibleTraceErrors.add(error);
+	} else if (showResult && rendererResult && programmatic?.renderResult) {
 		try {
 			const resultComponent = programmatic.renderResult(
 				rendererResult,
@@ -189,10 +204,12 @@ function renderTrace(
 			// An extension renderer must not break the whole transcript.
 		}
 	}
-	if (trace.status === "error" && trace.error) {
-		if (!customResultRendered)
-			components.push(new Text(theme.fg("error", trace.error), 4, 0));
-	} else if (showResult && rendererResult && !customResultRendered) {
+	if (
+		showResult &&
+		trace.status !== "error" &&
+		rendererResult &&
+		!customResultRendered
+	) {
 		const text = traceResultText(rendererResult);
 		// Custom renderers can omit or transform text; only the full generic
 		// renderer proves which bytes are visible.
@@ -211,7 +228,12 @@ function renderTrace(
 			),
 		);
 	}
-	if (customResultRendered && rendererResult && context?.showImages !== false) {
+	if (
+		showResult &&
+		(customResultRendered || trace.status === "error") &&
+		rendererResult &&
+		context?.showImages !== false
+	) {
 		const images = rendererResult.content.filter(
 			(item) => item.type === "image",
 		);

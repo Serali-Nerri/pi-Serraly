@@ -1,19 +1,20 @@
 # Upstream provenance
 
-- Source: https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/13fedde29c3e29744a4285bcdd6c6eed83d15610/packages/pi-shepherdr
-- Baseline version: 1.0.6
+- Source: https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/596ca1aa8a11252a0d8ac1025f31362e8a55757f/packages/pi-shepherdr
+- Baseline version: 1.0.7
 - Upstream history and license: CHANGELOG.md and LICENSE are retained.
 - Local history: [CHANGELOG.local.md](./CHANGELOG.local.md) records workspace-specific integration and reliability changes.
 
 ## Selected upstream changes adopted
 
-- 1.0.6 breaking action consolidations are adopted: `send` takes `message` or `task` (with `wait: true` for task waiting, replacing `assign`), `watch` requires `enabled: true | false` (replacing `unwatch`), `sharing` takes `operation: "attach" | "detach"` and `scope: "context" | "board" | "both"` (replacing `attach` and `detach`), `prepareArguments: parseAgentsRequest` validates requests before execution, and help/prompt guidance clarifies `agents`, `hc` and `herdr-app` boundaries.
-- Shepherdr's shared-context and Board integrations consume Agent Comms 0.0.8's public exports and align with Pi 1.7.0 and optional Pi Codex Conversion 5.1.3.
+- Shepherdr 1.0.7 discovers actions with `{}`, accepts explicit `wait: false` for tasks, reattaches after Core reconnects, and transfers large saved history in bounded chunks. See [CHANGELOG.md](./CHANGELOG.md) for the upstream changes.
+- Shared context and Board use Agent Comms 0.0.9. Codex relationship discovery uses the pinned `@howaboua/pi-codex-wire@0.0.1` contract, so Pi Codex Provider can supply linkage without Pi Codex Conversion.
 
 ## Current local differences
 
-- package.json, README.md and index.ts use the prepared installation workspace, provenance files, local changelog, Pi 1.7.0 / PCC 5.1.3 floors (including the outdated-PCC Code Mode error message), Core 0.1.21 floor, Agent Comms-only sharing documentation and the explicit watch-restore documentation (`watch` with `enabled: true` clears a saved opt-out while sending a `task` restores live reporting without clearing the saved opt-out) rather than the upstream npm publication workflow.
-- The local Core 0.1.21 compatibility floor, native turn baseline, bounded parent-read retry, Windows close handling, attachment startup/cleanup, affected-session monitor refresh, status pre-filtering in discovery (`src/agents-discovery.ts`), Agent Comms-only saved-notes module resolution (`src/remote/notes-reader.mjs`), Agent Comms-oriented remote-attachment errors (`src/attachment-notes.ts`) and bounded saved-session cache remain in place.
+- Installation uses the prepared workspace, without publish hooks. Provenance and the local changelog ship with the package. The Code Mode compatibility message names PCC 5.2.0, and the Core floor remains 0.1.21.
+- Native turn settlement, bounded parent-read retries and notice severity, Windows acknowledged-close handling, helper attachment startup and cleanup, affected-session monitor refresh, status pre-filtering, and bounded saved-session caching remain in place. Core transport-loss reporting preserves the local notice severity and intentional-close behavior.
+- Saved Notes resolve only through Agent Comms. Retained attachment failures point to Agent Comms; upstream's legacy remote-storage attachment API is gone. The [watch-restore documentation](./README.md#agent-calls) distinguishes restoring live reporting from clearing a saved opt-out.
 - Local regression tests cover attachment startup/cleanup, settlement and parent supervision. They are retained as package-owned offline checks.
 
-Other runtime sources, Core-native resources and bundled profiles match the selected 1.0.6 baseline apart from the explicit Agent Comms integration and reliability boundaries above.
+Core-native resources and bundled profiles follow the selected 1.0.7 baseline.

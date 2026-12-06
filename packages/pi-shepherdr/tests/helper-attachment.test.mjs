@@ -6,6 +6,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { CoreConnection } from "../src/core/backend.ts";
 import { CoreClient } from "../src/core/client.ts";
 import { openCoreFocusChannel } from "../src/core/focus-channel.ts";
 import { focusWire } from "../src/core/focus-channel-wire.mjs";
@@ -39,6 +40,7 @@ async function fixture(t, { holdLaunch = false } = {}) {
 	const attached = Promise.withResolvers();
 	const launched = Promise.withResolvers();
 	const killed = Promise.withResolvers();
+	const requestReceived = Promise.withResolvers();
 	const received = [];
 	const failures = [];
 	let nonce;
@@ -46,6 +48,7 @@ async function fixture(t, { holdLaunch = false } = {}) {
 	let peer;
 	let releaseLaunch;
 	let admit;
+	let disconnect;
 	let attachmentCount = 0;
 	const server = createServer((socket) => {
 		sockets.add(socket);
@@ -100,6 +103,7 @@ async function fixture(t, { holdLaunch = false } = {}) {
 				if (channel === 0) {
 					assert.equal(JSON.parse(payload).method, "terminal.attach");
 					attachmentCount++;
+					disconnect = () => socket.write(frame(7, 2, Buffer.alloc(0)));
 					admit = ({ exit = false, ping = true } = {}) => {
 						peer = focusWire(
 							nonce,
@@ -112,6 +116,8 @@ async function fixture(t, { holdLaunch = false } = {}) {
 									peer.send({ type: "closed", padding: "x".repeat(70_000) });
 								} else if (voice && message.type === "data") {
 									peer.send(message);
+								} else if (message.op === "core") {
+									requestReceived.resolve();
 								}
 							},
 							(error) => failures.push(error),
@@ -155,13 +161,17 @@ async function fixture(t, { holdLaunch = false } = {}) {
 	server.listen(path);
 	await once(server, "listening");
 	return {
+		path,
 		attached: attached.promise,
 		launched: launched.promise,
 		killed: killed.promise,
+		requestReceived: requestReceived.promise,
 		received,
 		failures,
 		controller,
 		admit: (options) => admit(options),
+		disconnect: () => disconnect(),
+		notice: (message, level) => peer.send({ notice: message, level }),
 		releaseLaunch: () => releaseLaunch(),
 		attachmentCount: () => attachmentCount,
 		open: () =>
@@ -225,6 +235,46 @@ test(
 		);
 		assert.equal(await core.killed, "peer-id/t1");
 		assert.deepEqual(core.failures, []);
+	},
+);
+
+test(
+	"remote notices retain their severity and an unexpected exit reports transport loss",
+	{ timeout: 5000 },
+	async (t) => {
+		const core = await fixture(t);
+		const notice = Promise.withResolvers();
+		const loss = Promise.withResolvers();
+		const losses = [];
+		const connection = new CoreConnection(
+			core.path,
+			machine,
+			(message, level) => notice.resolve({ message, level }),
+			(error) => {
+				losses.push(error);
+				loss.resolve(error);
+			},
+		);
+		t.after(() => connection.close());
+		const outcome = connection.core
+			.request("terminal.list")
+			.catch((error) => error);
+		await core.attached;
+		core.admit();
+		await core.requestReceived;
+		core.notice("Parent access restored", "info");
+		assert.deepEqual(await notice.promise, {
+			message: "Parent access restored",
+			level: "info",
+		});
+
+		core.disconnect();
+		const error = await loss.promise;
+		assert.ok(error instanceof Error);
+		assert.equal(await outcome, error);
+		assert.equal(await core.killed, "peer-id/t1");
+		connection.close();
+		assert.deepEqual(losses, [error]);
 	},
 );
 

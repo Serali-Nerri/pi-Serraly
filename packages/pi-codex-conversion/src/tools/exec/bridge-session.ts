@@ -30,7 +30,6 @@ export interface BridgeExecSession {
 	interactive: boolean;
 	nextEmptyPollYieldMs?: number | undefined;
 	lastSeq: number;
-	pollQueue: Promise<void>;
 	startedAt: number;
 	updatedAt: number;
 	finalized: boolean;
@@ -66,7 +65,7 @@ export interface BridgeSessionRuntime {
 		signal?: AbortSignal,
 	): Promise<void>;
 	write(session: BridgeExecSession, chars: string): Promise<void>;
-	terminate(session: BridgeExecSession): Promise<void>;
+	terminate(session: BridgeExecSession): Promise<boolean>;
 	shutdown(): Promise<void>;
 }
 
@@ -74,6 +73,7 @@ export function createBridgeSessionRuntime(
 	binaryPath?: () => string | undefined,
 ): BridgeSessionRuntime {
 	const bridge = createExecBridgeClient(binaryPath);
+	let pollQueue = Promise.resolve();
 
 	function setClosedExitCode(
 		session: BridgeExecSession,
@@ -81,12 +81,9 @@ export function createBridgeSessionRuntime(
 		signal?: string | null,
 	): void {
 		if (session.exitCode !== undefined && session.exitCode !== null) return;
-		if (session.terminating) {
-			session.exitCode =
-				code && code !== 0 ? code : signal ? 128 + signalNumber(signal) : 143;
-			return;
-		}
-		session.exitCode = code ?? (signal ? 128 + signalNumber(signal) : 1);
+		session.exitCode =
+			code ??
+			(signal ? 128 + signalNumber(signal) : session.terminating ? 143 : 1);
 	}
 
 	async function poll(
@@ -95,38 +92,45 @@ export function createBridgeSessionRuntime(
 		waitMs = 0,
 		maxBytes?: number,
 	): Promise<void> {
-		const previous = session.pollQueue;
+		if (!hooks.isOwned(session) || session.finalized) return;
+		const response = await bridge.request<BridgeReadResponse>({
+			op: "read",
+			process_id: session.processId,
+			after_seq: session.lastSeq,
+			max_bytes: maxBytes,
+			wait_ms: waitMs,
+		});
+		for (const chunk of response.chunks ?? []) {
+			hooks.onOutput(
+				session,
+				session.outputDecoders[chunk.stream].write(chunkToBytes(chunk.chunk)),
+			);
+			session.lastSeq = Math.max(session.lastSeq, chunk.seq);
+		}
+		session.lastSeq = Math.max(session.lastSeq, response.nextSeq - 1);
+		if (response.closed) {
+			if (!session.outputDecodersFlushed) {
+				session.outputDecodersFlushed = true;
+				for (const decoder of Object.values(session.outputDecoders))
+					hooks.onOutput(session, decoder.end());
+			}
+			setClosedExitCode(session, response.exitCode);
+			hooks.onExit(session);
+		}
+	}
+
+	async function pollBackground(
+		session: BridgeExecSession,
+		hooks: BridgeSessionHooks,
+	): Promise<void> {
+		const previous = pollQueue;
 		let release!: () => void;
-		session.pollQueue = new Promise<void>((resolve) => {
+		pollQueue = new Promise<void>((resolve) => {
 			release = resolve;
 		});
 		await previous;
 		try {
-			if (!hooks.isOwned(session) || session.finalized) return;
-			const response = await bridge.request<BridgeReadResponse>({
-				op: "read",
-				process_id: session.processId,
-				after_seq: session.lastSeq,
-				max_bytes: maxBytes,
-				wait_ms: waitMs,
-			});
-			for (const chunk of response.chunks ?? []) {
-				hooks.onOutput(
-					session,
-					session.outputDecoders[chunk.stream].write(chunkToBytes(chunk.chunk)),
-				);
-				session.lastSeq = Math.max(session.lastSeq, chunk.seq);
-			}
-			session.lastSeq = Math.max(session.lastSeq, response.nextSeq - 1);
-			if (response.closed) {
-				if (!session.outputDecodersFlushed) {
-					session.outputDecodersFlushed = true;
-					for (const decoder of Object.values(session.outputDecoders))
-						hooks.onOutput(session, decoder.end());
-				}
-				setClosedExitCode(session, response.exitCode);
-				hooks.onExit(session);
-			}
+			await poll(session, hooks, 250);
 		} finally {
 			release();
 		}
@@ -141,7 +145,7 @@ export function createBridgeSessionRuntime(
 			(session.exitCode === undefined || session.exitCode === null)
 		) {
 			try {
-				await poll(session, hooks, 250);
+				await pollBackground(session, hooks);
 			} catch (error) {
 				hooks.onOutput(
 					session,
@@ -173,7 +177,6 @@ export function createBridgeSessionRuntime(
 			listeners: new Set(),
 			interactive: Boolean(input.tty),
 			lastSeq: 0,
-			pollQueue: Promise.resolve(),
 			startedAt: Date.now(),
 			updatedAt: Date.now(),
 			finalized: false,
@@ -255,7 +258,11 @@ export function createBridgeSessionRuntime(
 			});
 		},
 		terminate: async (session) => {
-			await bridge.request({ op: "terminate", process_id: session.processId });
+			const { running } = await bridge.request<{ running: boolean }>({
+				op: "terminate",
+				process_id: session.processId,
+			});
+			return running;
 		},
 		shutdown: () => bridge.shutdown(),
 	};

@@ -1,12 +1,14 @@
 # pi-Serraly
 
-自用的 Pi 扩展与技能源码工作区：Bun workspaces，**Pi 1.7.0 / Node ≥22.19 / Bun 1.4.2**，不发布 npm。
+自用的 Pi 扩展与技能源码工作区：Bun workspaces，**Pi 1.8.0 / Node ≥22.19 / Bun 1.4.2**，不发布 npm。
 
 ## 扩展
 
 | 包 | 职责 |
 | --- | --- |
-| [pi-codex-conversion](packages/pi-codex-conversion/README.md) | Codex provider、工具执行、Code/Notebook、默认工具卡 |
+| [pi-codex-conversion](packages/pi-codex-conversion/README.md) | Codex 工具执行、Code Mode、TS Notebook 与默认工具卡 |
+| [pi-codex-provider](packages/pi-codex-provider/README.md) | Codex 传输、缓存、原生压缩、用量与 OpenAI 设置 |
+| [pi-live-voice](packages/pi-live-voice/README.md) | OpenAI、Grok 和 Gemini 实时语音、听写与 LAN 遥控 |
 | [pi-ask](packages/pi-ask/README.md) | 交互式提问、steer/handoff/review |
 | [pi-codex-imagegen](packages/pi-codex-imagegen/README.md) | 图像生成与编辑 |
 | [pi-agent-comms](packages/pi-agent-comms/README.md) | Notes、历史检索、上下文窗口、共享任务板与只读查看器 |
@@ -19,7 +21,9 @@
 | [pi-session-recap](packages/pi-session-recap/README.md) | TUI 的 `/recap` 与默认开启的空闲任务摘要；临时展示，不写入模型上下文 |
 | [pi-schedule](packages/pi-schedule/README.md) | 当前会话的计时器、cron 通知与 `/tasks` 管理 |
 
-默认逐包注册，只启用需要的包。可选的 [pi-extensions](packages/pi-extensions/README.md) 一次登记上述全部十二个扩展的独立入口，可在 `pi config` 中分别开关；不要与其中成员重复登记。context-view 从其独立上游安装。
+默认逐包注册，只启用需要的包。可选的 [pi-extensions](packages/pi-extensions/README.md) 0.4.0 一次登记上述十四个扩展的独立入口，可在 `pi config` 中分别开关；不要与其中成员重复登记。context-view 从其独立上游安装。
+
+Codex Conversion、Codex Provider 与 Live Voice 可以独立启用。旧合并版的设置迁移见 [development](docs/development.md#本地安装工作区)。
 
 Schedule 参照 Antigravity CLI 的行为独立实现。静态证据和未确认项见 [Antigravity 1.5.23 逆向记录](docs/research/antigravity-1.5.23.md)。
 
@@ -52,6 +56,6 @@ bun run test -- --package pi-codex-conversion
 
 - [架构与依赖](docs/architecture.md)
 - [命令、隔离、发布与手动更新](docs/development.md)
-- [来源索引](UPSTREAM.md)与各包 UPSTREAM、README、LICENSE
+- [Howaboua 上游固定提交与包版本](UPSTREAM.md)，以及各包 UPSTREAM、README、LICENSE
 
 旧扩展、共享库与旧构建发布框架不参与当前运行或维护；历史保留在 Git 中。

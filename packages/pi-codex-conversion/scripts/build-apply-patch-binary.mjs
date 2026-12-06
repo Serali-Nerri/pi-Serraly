@@ -135,7 +135,9 @@ function main() {
 		process.env.APPLY_PATCH_SOURCE_DIR ?? positionals[0] ?? "src/tools",
 	);
 	const target =
-		values.target ?? applyPatchPlatforms[`${process.platform}-${process.arch}`];
+		values.target ??
+		(process.env.RUST_TARGET?.trim() || undefined) ??
+		applyPatchPlatforms[`${process.platform}-${process.arch}`];
 	const platformArch = Object.keys(applyPatchPlatforms).find(
 		(platform) => applyPatchPlatforms[platform] === target,
 	);

@@ -4,7 +4,7 @@ Suggested next steps in Pi's terminal editor, phrased as requests you can send. 
 
 ## Install
 
-Requires Pi 1.7.0 or later. Prepare the separate installation workspace as described in [development](../../docs/development.md#本地安装工作区), then register this package:
+Requires Pi 1.8.0 or later. Prepare the separate installation workspace as described in [development](../../docs/development.md#本地安装工作区), then register this package:
 
 ```sh
 pi install ~/.pi/pi-Serraly/packages/pi-suggestions
@@ -22,7 +22,7 @@ pi --no-extensions --no-skills -e ./packages/pi-suggestions
 
 Open `/suggestions`, choose a model and switch suggestions on. They start off, with no model selected. The menu also offers supported reasoning levels, model search and an off switch. These settings are global; they do not change the main chat model.
 
-Suggestions use the selected model's quota and may incur API charges. They send that provider bounded excerpts of user messages and completed assistant responses, including a compaction summary when available. Tool results, images and the main chat's hidden reasoning are excluded.
+Suggestions use the selected model's quota and may incur API charges. Pi's session totals include reported usage from suggestion requests, including fallback calls and drafts that were cancelled or never used. Suggestions send the provider bounded excerpts of user messages and completed assistant responses, including a compaction summary when available. Tool results, images and the main chat's hidden reasoning are excluded.
 
 **Use chat model as fallback** is off by default. Switch it on in `/suggestions` to use the current chat model when the chosen suggestion model is unavailable or its request fails. This can cost more and take longer. A warning identifies the fallback model when it starts being used. No other model is chosen if the current chat model is missing or unavailable, and cancelled requests are not retried. The selected reasoning level is reused when supported, otherwise fallback uses the lowest supported level, including off where available.
 
@@ -37,7 +37,7 @@ Suggestions run only in interactive terminal sessions. Shepherdr-launched worker
 - **Escape** dismisses it. Typing replaces it with your own input.
 - **Enter** alone never submits a suggestion.
 
-Input, navigation, new responses and blocking dialogs cancel pending suggestions. Messages, context edits and context-window changes invalidate in-flight drafts; non-model custom state such as completion timing does not. Long suggestions are visually shortened to fit the editor; accepting inserts the complete draft.
+Input, navigation, new responses and blocking dialogs cancel pending suggestions. Messages, context edits and context-window changes invalidate in-flight drafts. Usage entries and non-model custom state such as completion timing do not. Long suggestions are visually shortened to fit the editor; accepting inserts the complete draft.
 
 Suggestions require the standard empty editor layout. Custom editors with a different layout remain usable but may not display suggestions. Settings are stored in `suggestions/config.json` under Pi's agent directory.
 

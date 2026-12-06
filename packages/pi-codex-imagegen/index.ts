@@ -49,10 +49,9 @@ async function registerImagegenInCodeMode(
 			const adapted = adaptToolForCodeMode(tool, {
 				discovery: "help",
 				usage:
-					"tools.image_gen__imagegen(args) // string→text(result); image→generatedImage(result); MUST NOT print/serialize base64",
+					"tools.imagegen(args) // string→text(result); image→generatedImage(result); MUST NOT print/serialize base64",
 				promptMetadata: false,
 				deferLoading: true,
-				toolName: { namespace: "image_gen", name: "imagegen" },
 				resultValue: imagegenCodeModeResult,
 			});
 			return [
@@ -81,7 +80,7 @@ async function registerImagegenInCodeMode(
 			throw new Error(
 				"Update " +
 					CODE_MODE_PACKAGE +
-					" to 5.1.3 or newer to use Codex Imagegen with it",
+					" to 5.2.0 or newer to use Codex Imagegen with it",
 				{ cause: error },
 			);
 		}

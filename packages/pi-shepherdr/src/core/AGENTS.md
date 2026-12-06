@@ -4,6 +4,7 @@
 - `remote-helper.ts`: data URL bundles for peer/session/context readers. Maintain explicit map and rewritten relative imports. Bootstrap under command limit. Send bundle after credited attachment admission. No helper installs or `machine.exec` polling.
 - Create controller focus wires only after attachment readiness or its first data callback; during graceful helper close, stop creating wires while feeding an existing wire until credit and closed acknowledgement drain.
 - Optional saved Notes bundle: public reader, manifest dependency, exact-session lookup. Broken optional bundle → deferred error module, not base failure. Checkpoints lazy-import bundle or unavailable stub, never remote package. Notes owns discovery/parsing. Preserve cancel/frame bounds, reject oversize without truncation.
+- Saved history: one immutable snapshot per request. Pull bounded parts under one bulk admission. Cancel by initial request ID even before the first part arrives. Reassemble before Notes identity and attachment checks.
 - Voice focus private helper, isolated from Notes payloads. App verifies window on target Core, no terminal-ID inference.
 - Close request doesn't cancel accepted work. Preserve uncertainty, bound startup/cleanup, abort callbacks before release. Kill late accepted helper after cancel. Wire lease bounds route-loss cleanup.
 - Fleet teardown sync, helper close async. `remote-transport.ts` context routes: await old owner close before startup, remove only owned route after bounded cleanup. Align transport/wire/helper frame/context limits.

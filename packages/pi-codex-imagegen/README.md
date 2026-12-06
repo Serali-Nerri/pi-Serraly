@@ -8,11 +8,11 @@ Prepare the installation workspace as described in [development](../../docs/deve
 
     pi install ~/.pi/pi-Serraly/packages/pi-codex-imagegen
 
-Requires Pi 1.7.0 or newer and Node.js 22.19 or newer.
+Requires Pi 1.8.0 or newer and Node.js 22.19 or newer.
 
 Run `/login openai-codex` for the normal Codex route, including when chatting with another provider. Compatible active Codex transports keep their own credentials. Pi Codex's resolver is preferred when present, but its conversation-provider scope does not select tool endpoints. Neither Pi Codex nor an install script is required.
 
-Pi Codex Conversion 5.1.3 or newer is optional. With it installed, the normal imagegen tool becomes tools.image_gen__imagegen inside Code and Notebook Mode.
+Pi Codex Conversion 5.2.0 or newer is optional. With it installed, call `tools.imagegen` in Code and Notebook Mode. The ordinary Pi tool remains `imagegen`.
 
 ## Access and preferences
 
@@ -54,6 +54,8 @@ The agent chooses the available output format, size, transparency and animation 
 Images are saved beneath the workspace at `.pi/openai-codex-images` with a format-specific alias such as `latest.png` or `latest.gif`. GIF files retain their animation and provide a still preview when available. SVG is saved as a file without an inline preview.
 
 Pi displays result images; Imagegen's tool card renders only text and paths, without a second preview. Model-visible image content is unchanged.
+
+Reported tokens count toward Pi's session totals, even if the response cannot be saved as an artifact. For the Flare and Sunburst presets on the official OpenAI API, Pi estimates image costs from published token rates. It does not estimate costs for gateways, Codex or separate SVG authoring.
 
 For a proxy that renames Codex providers or models, create `pi-codex-tools.json` in Pi's agent directory:
 

@@ -9,3 +9,4 @@ This package is original; [UPSTREAM.md](UPSTREAM.md) records behavioral referenc
 - Keep timers in memory and unreferenced; clear resources at session and branch boundaries, not at agent reply completion. Explicitly reject unsupported sender identities and `IsDaemon: true`, and disclose the default cron's explicit-cancellation requirement because public Pi has no equivalent task-completion model.
 - Use native Pi schema validation with a provider-compatible root object, bounded prompt/list data, live TUI updates without polling and notification-failure cleanup. Ship no permanent tests or Google implementation assets.
 - Remove the tool's `promptSnippet` and `promptGuidelines` so its existing description and schema are available without adding text to Pi's default system prompt.
+- Align the host and schema dependencies to Pi 1.8.0 so Schedule uses the workspace's Pi baseline.

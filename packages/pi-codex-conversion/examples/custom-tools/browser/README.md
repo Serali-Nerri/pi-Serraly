@@ -1,13 +1,8 @@
 # Browser
 
-This retained upstream legacy command-backed CDP example is disabled by default. To enable it, copy `../browser.toml` and this `browser/` directory together as described in [custom-tool definitions](../../../src/tools/code-mode/CUSTOM-TOOLS.md).
+This legacy command-backed CDP example is disabled by default. To enable it, copy `../browser.toml` and this `browser/` directory together as described in [custom-tool definitions](../../../src/tools/code-mode/CUSTOM-TOOLS.md). Do not load it alongside another browser tool.
 
-```js
-await tools.browser("help");
-await tools.browser(JSON.stringify({ action: "tabs" }));
-```
-
-Use for rendered evidence or interaction in an existing CDP-enabled browser. Start with `tabs`, open one returned `ref_id`, then use the numbered element references from the page result.
+Use for rendered evidence or interaction in an existing CDP-enabled browser. Call `await tools.browser()` to see available operations. Start with `tabs`, open one returned `ref_id`, then use the numbered element references from the page result.
 
 Use `find` before `click` or `type` when the target is not already visible. Keep a browser result's `ref_id` and element IDs together. Read truncated results through the returned continuation rather than reopening the same page blindly.
 

@@ -7,6 +7,7 @@ import {
 	stat,
 	writeFile,
 } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -281,6 +282,26 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 				"tree-sitter-bash.wasm",
 			),
 		);
+		const tokenizerDir = join(
+			directory,
+			"packages",
+			"pi-codex-provider",
+			"vendor",
+			"js-tiktoken",
+		);
+		const [{ Tiktoken }, { default: ranks }] = await Promise.all([
+			import(pathToFileURL(join(tokenizerDir, "lite.js")).href),
+			import(pathToFileURL(join(tokenizerDir, "ranks", "o200k_base.js")).href),
+		]);
+		const tokenizer = new Tiktoken(ranks);
+		const tokens = tokenizer.encode("runtime-probe-ok");
+
+		const voiceDir = join(directory, "packages", "pi-live-voice");
+		const hostSettingsEntry = createRequire(join(voiceDir, "package.json")).resolve(
+			"@howaboua/pi-live-voice/host-settings",
+		);
+		const { hostSettings } = await import(pathToFileURL(hostSettingsEntry).href);
+		const voiceSettings = await hostSettings({ agentDir, models: [] });
 
 		report = {
 			packageDirectories: packageEntries
@@ -341,6 +362,15 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 				bashWasm: {
 					bytes: bashWasm.byteLength,
 					valid: WebAssembly.validate(bashWasm),
+				},
+				codexTokenizer: {
+					tokenCount: tokens.length,
+					text: tokenizer.decode(tokens),
+				},
+				voiceHostSettings: {
+					entry: repoPath(directory, hostSettingsEntry),
+					configFile: repoPath(agentDir, voiceSettings.identity.configPath),
+					scope: voiceSettings.scope,
 				},
 			},
 			authFileExists: await pathExists(authPath),

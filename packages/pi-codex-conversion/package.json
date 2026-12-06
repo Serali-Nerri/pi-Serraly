@@ -1,16 +1,16 @@
 {
   "name": "@howaboua/pi-codex-conversion",
-  "version": "5.1.3",
-  "description": "Codex-oriented tool and prompt adapter for pi coding agent",
+  "version": "5.2.0",
+  "description": "Codex-oriented tools and prompts for Pi",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/IgorWarzocha/howaboua-pi-stuff.git",
+    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
     "directory": "packages/pi-codex-conversion"
   },
-  "homepage": "https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/main/packages/pi-codex-conversion#readme",
+  "homepage": "https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-codex-conversion#readme",
   "bugs": {
-    "url": "https://github.com/IgorWarzocha/howaboua-pi-stuff/issues"
+    "url": "https://github.com/IgorWarzocha/howaboua-agent-stuff/issues"
   },
   "keywords": [
     "pi-package",
@@ -57,12 +57,7 @@
       "types": "./dist/apply-patch-display.d.ts",
       "import": "./dist/apply-patch-display.js"
     },
-    "./realtime-voice": {
-      "types": "./dist/realtime-voice.d.ts",
-      "import": "./dist/realtime-voice.js"
-    },
-    "./*": "./*",
-    "./host-settings": "./dist/host-settings.js"
+    "./*": "./*"
   },
   "pi": {
     "extensions": [
@@ -76,20 +71,16 @@
     "src/**/*.md",
     "src/tools/vm-mode/bunfig.toml",
     "types/**/*.d.ts",
-    "src/voice/lan/assets/**",
     "vendor/tree-sitter-bash/**",
-    "vendor/js-tiktoken/**",
     "examples/code-mode-extension",
     "examples/custom-tools",
     "CHANGELOG.md",
     "CHANGELOG.local.md",
     "README.md",
     "UPSTREAM.md",
-    "UPSTREAM_SYNC.md",
     "LICENSE",
+    "src/tools/code-mode/CARD-LICENSE.md",
     "src/tools/**/bin/**",
-    "src/voice/bin/**",
-    "src/voice/rust/vendor/**",
     "code-mode/UPSTREAM_SYNC.md",
     "code-mode/LICENSE",
     "code-mode/NOTICE",
@@ -98,9 +89,9 @@
     "!src/tools/target/**"
   ],
   "scripts": {
-    "build": "node -e \"const fs=require('node:fs'); fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && bun run build:host-settings",
+    "build": "node -e \"const fs=require('node:fs'); fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsrs --noEmit -p tsconfig.json",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
     "bench:code-modes": "tsx scripts/bench-code-modes.ts",
     "check": "bun run lint && bun run typecheck",
     "build:apply-patch": "node scripts/build-apply-patch-binary.mjs",
@@ -108,39 +99,33 @@
     "verify:codex-tool-binaries": "node scripts/verify-codex-tool-binaries.mjs",
     "build:changed-native-tools": "node scripts/build-changed-native-tool-binaries.mjs",
     "build:native-tool": "node scripts/build-native-tool-binary.mjs",
-    "build:voice-helper": "node scripts/build-voice-helper.mjs",
     "verify:code-mode-host-assets": "node scripts/code-mode/verify-host-assets.mjs",
-    "build:host-settings": "bun build ./src/host-settings.ts --target=node --outfile=./dist/host-settings.js",
     "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
     "lint": "bun run format:check && oxlint --type-aware"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.7.0",
-    "@earendil-works/pi-coding-agent": ">=1.7.0",
-    "@earendil-works/pi-tui": ">=1.7.0"
+    "@earendil-works/pi-ai": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-tui": ">=1.8.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-agent-core": "1.7.0",
-    "@earendil-works/pi-ai": "1.7.0",
-    "@earendil-works/pi-coding-agent": "1.7.0",
-    "@earendil-works/pi-tui": "1.7.0",
-    "@types/node": "26.6.6",
-    "@types/ws": "8.18.2",
-    "tsrs": "7.1.0-beta.tsrs5",
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-tui": "1.8.0",
+    "@types/node": "26.6.11",
+    "tsrs": "7.1.0-beta.tsrs7",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.7.0",
+    "@earendil-works/pi-schema": "1.8.0",
+    "@howaboua/pi-codex-wire": "0.0.1",
     "acorn": "8.19.0",
-    "https-proxy-agent": "9.1.0",
-    "openai": "7.62.0",
     "proxy-from-env": "2.1.0",
-    "selfsigned": "5.5.0",
     "smol-toml": "1.9.1",
-    "undici": "8.13.1",
-    "web-tree-sitter": "0.27.2",
-    "ws": "8.23.0"
+    "undici": "8.14.0",
+    "web-tree-sitter": "0.27.2"
   },
   "engines": {
     "node": ">=22.19.0"

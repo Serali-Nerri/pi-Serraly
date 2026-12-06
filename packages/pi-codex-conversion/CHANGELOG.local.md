@@ -1,6 +1,13 @@
 # Local changelog
 
-Local changes and their background, relative to upstream **5.1.3** (`13fedde29c3e29744a4285bcdd6c6eed83d15610`). [UPSTREAM.md](./UPSTREAM.md) lists current local differences; [CHANGELOG.md](./CHANGELOG.md) retains upstream release history. The package version tracks the upstream baseline, not local revisions.
+Local changes and their background. [UPSTREAM.md](./UPSTREAM.md) pins the current baseline and lists local differences; [CHANGELOG.md](./CHANGELOG.md) retains upstream release history.
+
+## Upstream 5.2.0 sync
+
+- Adopt the toolkit-only release for Pi 1.8.0. Provider transport, usage and native compaction move to Pi Codex Provider, including our timeout and WebSocket route changes. Voice moves to Pi Live Voice without the former custom Codex Live gateway.
+- Adopt the upstream image description fallback, `exec_bridge` binaries and termination, model tools, server-grouped MCP and empty-call discovery. Keep local tool fallback, shell session variables, replay-tail copies, abort safeguards, Notebook runtime fixes and independently expandable trace cards.
+- Retain the six summary-mode `apply_patch` binaries with their original provenance. Verify that provenance against the compatible post-sync inputs; use the upstream thin-LTO profile and `RUST_TARGET` for new builds.
+- Keep the workspace build and tests independent of upstream publishing and browser-CDP synchronization. Keep local MCP output and filtered discovery guidance aligned with server bindings.
 
 ## Upstream 5.1.3 sync
 

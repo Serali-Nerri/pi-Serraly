@@ -16,14 +16,17 @@ import { recentConversationImageUrls } from "./history.js";
 import type { ImagegenOutput } from "./output.js";
 import { buildImageGenerationRequest } from "./request.js";
 import { DEFAULT_API_BASE_URL, readImagegenSettings } from "./settings.js";
+import { imagegenUsage, type ImagegenUsage } from "./usage.js";
 
-function parseImageResponse(text: string): ImageResponse {
-	let parsed: unknown;
+function parseImageResponse(text: string): unknown {
 	try {
-		parsed = JSON.parse(text);
+		return JSON.parse(text);
 	} catch {
 		throw new Error("failed to decode image generation response");
 	}
+}
+
+function requireImageData(parsed: unknown): ImageResponse {
 	if (
 		!parsed ||
 		typeof parsed !== "object" ||
@@ -87,8 +90,8 @@ export async function executeCodexImageGeneration(
 	signal: AbortSignal | undefined,
 	options: ImageGenerationToolOptions = {},
 	turnId?: string,
-): Promise<ImagegenOutput> {
-	const { details } = await generateImageArtifacts(
+): Promise<ImagegenOutput & { usage?: ImagegenUsage }> {
+	const result = await generateImageArtifacts(
 		args,
 		ctx,
 		signal,
@@ -96,7 +99,11 @@ export async function executeCodexImageGeneration(
 		options,
 		turnId,
 	);
-	return details;
+	if ("error" in result) throw result.error;
+	return {
+		...result.details,
+		...(result.usage ? { usage: result.usage } : {}),
+	};
 }
 
 export async function generateImageArtifacts(
@@ -106,7 +113,12 @@ export async function generateImageArtifacts(
 	includeImageContent: boolean,
 	options: ImageGenerationToolOptions,
 	turnId?: string,
-) {
+): Promise<
+	| (Awaited<ReturnType<typeof saveGeneratedImages>> & {
+			usage: ImagegenUsage | undefined;
+	  })
+	| { error: unknown; usage: ImagegenUsage }
+> {
 	if (signal?.aborted) throw new Error("imagegen aborted");
 	const settings = readImagegenSettings();
 	if (
@@ -166,13 +178,12 @@ export async function generateImageArtifacts(
 			"content-type": "application/json",
 		});
 	}
-	const endpoint =
-		(provider?.baseUrl ?? settings.api.baseUrl ?? DEFAULT_API_BASE_URL).replace(
-			/\/+$/,
-			"",
-		) +
-		"/images/" +
-		request.operation;
+	const baseUrl = (
+		provider?.baseUrl ??
+		settings.api.baseUrl ??
+		DEFAULT_API_BASE_URL
+	).replace(/\/+$/, "");
+	const endpoint = baseUrl + "/images/" + request.operation;
 	headers.set("accept", "application/json");
 	if (turnId && provider) headers.set("x-codex-image-turn-id", turnId);
 	const response = await fetchCodexTool(endpoint, {
@@ -201,17 +212,31 @@ export async function generateImageArtifacts(
 				(settings.access === "openai" ? apiErrorMessage(response.text) : ""),
 		);
 	}
-	return saveGeneratedImages(
-		ctx.cwd,
-		parseImageResponse(response.text),
-		response.headers.get("x-codex-imagegen-request-id") ??
-			response.headers.get("x-request-id") ??
-			undefined,
-		settings.access === "openai"
-			? (args.output_format ?? (args.gif ? "gif" : "png"))
-			: "png",
-		includeImageContent,
+	const parsed = parseImageResponse(response.text);
+	const usage = imagegenUsage(
+		parsed,
+		settings.access === "openai" && baseUrl === DEFAULT_API_BASE_URL
+			? request.body.model
+			: undefined,
 	);
+	try {
+		const artifacts = await saveGeneratedImages(
+			ctx.cwd,
+			requireImageData(parsed),
+			response.headers.get("x-codex-imagegen-request-id") ??
+				response.headers.get("x-request-id") ??
+				undefined,
+			settings.access === "openai"
+				? (args.output_format ?? (args.gif ? "gif" : "png"))
+				: "png",
+			includeImageContent,
+		);
+		return { ...artifacts, usage };
+	} catch (error) {
+		// A successful remote request can consume tokens even when no artifact is usable.
+		if (!usage) throw error;
+		return { error, usage };
+	}
 }
 
 function apiErrorMessage(text: string): string {

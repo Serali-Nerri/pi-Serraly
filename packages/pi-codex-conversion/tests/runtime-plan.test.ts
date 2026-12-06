@@ -7,7 +7,7 @@ import { withModelScopeOverride } from "../src/adapter/activation/model-scope.ts
 import { resolveAdapterRuntimePlan } from "../src/adapter/activation/runtime-plan.ts";
 import { NESTED_ADAPTER_TOOL_NAMES } from "../src/adapter/activation/tool-set.ts";
 
-test("Automatic scope keeps default Codex models and explicit On Responses models on the adapter", () => {
+test("Automatic scope enables default Codex models and explicit On Responses models", () => {
 	const config = structuredClone(DEFAULT_CODEX_CONVERSION_CONFIG);
 	config.executionMode = "ts";
 	config.scope.mode = "automatic";
@@ -33,15 +33,11 @@ test("Automatic scope keeps default Codex models and explicit On Responses model
 			toolNames: codexPlan.toolNames,
 			nestedToolNames:
 				codexPlan.kind === "inactive" ? undefined : codexPlan.nestedToolNames,
-			configuredResponsesModel: codexPlan.configuredResponsesModel,
-			codexOrConfiguredResponses: codexPlan.codexOrConfiguredResponses,
 		},
 		{
 			kind: "ts",
 			toolNames: ["exec", "wait", "notebook"],
 			nestedToolNames: NESTED_ADAPTER_TOOL_NAMES,
-			configuredResponsesModel: false,
-			codexOrConfiguredResponses: true,
 		},
 	);
 
@@ -52,18 +48,8 @@ test("Automatic scope keeps default Codex models and explicit On Responses model
 		config,
 	);
 	assert.deepEqual(
-		{
-			kind: proxyPlan.kind,
-			toolNames: proxyPlan.toolNames,
-			configuredResponsesModel: proxyPlan.configuredResponsesModel,
-			codexOrConfiguredResponses: proxyPlan.codexOrConfiguredResponses,
-		},
-		{
-			kind: "ts",
-			toolNames: ["exec", "wait", "notebook"],
-			configuredResponsesModel: true,
-			codexOrConfiguredResponses: true,
-		},
+		{ kind: proxyPlan.kind, toolNames: proxyPlan.toolNames },
+		{ kind: "ts", toolNames: ["exec", "wait", "notebook"] },
 	);
 
 	const ordinaryPlan = resolveAdapterRuntimePlan(

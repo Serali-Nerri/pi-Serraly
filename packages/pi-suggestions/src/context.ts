@@ -21,6 +21,16 @@ interface ConversationTurn {
 	text: string;
 }
 
+// Usage and non-model custom state advance Pi's leaf without changing the conversation.
+export function suggestionContextLeaf(
+	manager: ExtensionContext["sessionManager"],
+) {
+	let entry = manager.getLeafEntry();
+	while (entry?.type === "usage" || entry?.type === "custom")
+		entry = entry.parentId ? manager.getEntry(entry.parentId) : undefined;
+	return entry?.id;
+}
+
 export interface ConversationSnapshot {
 	window: string;
 	turns: ConversationTurn[];

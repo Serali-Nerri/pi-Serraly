@@ -8,13 +8,14 @@ import {
 import { root } from "../../../scripts/lib/workspace.mjs";
 import { model } from "./codex-tools-extension.mjs";
 
-const nestedAdapterTools = ["apply_patch", "change_reasoning", "exec_command", "view_image", "write_stdin"];
+const nestedAdapterTools = ["apply_patch", "change_reasoning", "exec_command", "models", "view_image", "write_stdin"];
 const mode = process.argv[2];
 const options = JSON.parse(process.argv[3] ?? "{}");
 const expected = options.expected ?? ["exec", "wait"];
 const selectedPiTools = options.selectedPiTools ?? ["read", "bash", "edit", "write"];
 const deselectNestedTools = options.deselectNestedTools ?? [];
 const expectedFallbackTools = options.expectedFallbackTools ?? [];
+const expectedToolkitTools = ["models", ...expectedFallbackTools].sort();
 // Pi keeps nested adapter tools and selected Pi tools admitted; PCC hides their declarations from model requests.
 const expectedActive = [...expected, ...nestedAdapterTools, ...selectedPiTools].sort();
 const expectedAfter = options.expectedAfter ?? expected;
@@ -76,7 +77,7 @@ try {
 	await session.setModel(model);
 	await session.prompt("First synthetic point");
 	// While exec_command and apply_patch are callable, replaced Pi tools (including find/grep/ls) stay hidden from nested tools.
-	assert.deepEqual(latestToolkitTools(), []);
+	assert.deepEqual(latestToolkitTools(), ["models"]);
 	const firstTarget = sessionManager.getBranch().find((entry) =>
 		entry.type === "message" && entry.message.role === "assistant").id;
 	if (deselectNestedTools.length > 0) {
@@ -90,9 +91,7 @@ try {
 		session.getActiveToolNames().sort(),
 		deselectNestedTools.length > 0 ? expectedActiveAfter : expectedActive,
 	);
-	if (expectedFallbackTools.length > 0) {
-		assert.deepEqual(latestToolkitTools(), [...expectedFallbackTools].sort());
-	}
+	assert.deepEqual(latestToolkitTools(), expectedToolkitTools);
 	const secondTarget = sessionManager.getBranch().findLast((entry) =>
 		entry.type === "message" && entry.message.role === "assistant").id;
 	if (options.switchConfig) {
@@ -110,16 +109,12 @@ try {
 	await session.prompt("Continue after loadout synchronization");
 	assert.deepEqual(session.getActiveToolNames().sort(), expectedActiveAfter);
 	assert.deepEqual(requests.at(-1), expectedAfter);
-	if (expectedFallbackTools.length > 0) {
-		assert.deepEqual(latestToolkitTools(), [...expectedFallbackTools].sort());
-	} else {
-		assert.deepEqual(latestToolkitTools(), []);
-	}
+	assert.deepEqual(latestToolkitTools(), expectedToolkitTools);
 	assert.equal(requests.length, 3);
 	assert.deepEqual(errors, []);
 	assert.deepEqual(
 		JSON.parse(await readFile(configPath, "utf8")),
-		options.expectedConfig ?? { ...JSON.parse(config), settingsVersion: 1 },
+		options.expectedConfig ?? JSON.parse(config),
 	);
 } finally {
 	await runtime?.dispose();

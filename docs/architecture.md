@@ -2,15 +2,17 @@
 
 ## 源码与职责
 
-`packages/*` 包含九个保留的 howaboua-pi-stuff 功能包，独立扩展 pi-ui、pi-session-recap 与 pi-schedule，原生技能包 pi-pstack，以及可选的 pi-extensions 整合包。保留包沿用上游包名、源码组织和公开导出；根目录协调开发与构建，不再次注册能力。
+`packages/*` 包含十四个独立扩展、原生技能包 pi-pstack，以及可选的 pi-extensions 整合包。保留包沿用上游包名、源码组织和公开导出；固定提交与版本见[来源索引](../UPSTREAM.md)。根目录协调开发与构建，不注册扩展或技能。
 
 | 包 | 拥有 | 依赖边界 |
 | --- | --- | --- |
-| pi-codex-conversion | provider、工具定义/执行、真实 trace、Notebook、默认工具卡、资源清理 | Pi host 与自身运行依赖 |
+| pi-codex-conversion | Codex 工具定义与执行、提示、真实 trace、Notebook、默认工具卡、资源清理 | Pi host 与 Codex Wire；Provider 可独立启用 |
+| pi-codex-provider | Codex 传输、重放、原生压缩、缓存与用量 | Pi host 与 Codex Wire；不要求启用 Conversion |
+| pi-live-voice | 实时语音、听写与 LAN 遥控；独立语音设置 | Pi host 与 npm 运行依赖；不要求启用 Conversion 或 Provider |
 | pi-ask | 问卷与交互状态 | 可选接入 conversion 公共协议 |
 | pi-codex-imagegen | 图像请求、产物与工具 | 可选接入 conversion 公共协议 |
-| pi-agent-comms | Notes、历史检索、上下文窗口、共享任务板与只读 Web 查看器 | better-sqlite3 / Node SQLite；可选接入 conversion 公共协议 |
-| pi-shepherdr | Herdr Core fleet、agent 工具、profiles 与共享上下文 | Herdr Core；可选接入 conversion 与 Agent Comms |
+| pi-agent-comms | Notes、历史检索、上下文窗口、共享任务板与只读 Web 查看器 | Agent Comms Core、better-sqlite3 / Node SQLite；可选接入 Conversion 与 Provider |
+| pi-shepherdr | Herdr Core fleet、agent 工具、profiles 与共享上下文 | Herdr Core 与 Codex Wire；可选接入 Conversion 与 Agent Comms |
 | pi-auto-trees | marker/prime/end 会话流程 | 可选接入 conversion 公共协议 |
 | pi-suggestions | 下一步用户请求草稿、空编辑器展示与预测请求清理 | 只依赖 Pi host；可选接入 Notes 窗口投影和 Shepherdr worker 识别 |
 | pi-github-watch | 当前会话的 GitHub Issue、PR 反馈与 Actions 运行监控、通知和清理 | 已认证的 gh CLI；可选接入 conversion 公共协议 |
@@ -19,13 +21,13 @@
 | pi-session-recap | TUI 手动/空闲 recap、历史裁剪、临时卡片与请求清理 | 只依赖公开 Pi host API；模型注册表发起独立摘要请求 |
 | pi-schedule | 当前会话的计时器、cron 通知、取消与任务面板 | 公开 Pi 消息与会话生命周期；不启动系统调度器 |
 | pi-pstack | pstack 的可显式调用技能、playbook、原则、角色参考和辅助脚本 | 原生 `pi.skills`；所需工具按工作流调用，无扩展入口 |
-| pi-extensions | 显式组合仓库全部十二个扩展的注册入口 | workspace 运行依赖；调用成员公开导出 |
+| pi-extensions | 显式组合仓库全部十四个扩展的注册入口 | workspace 运行依赖；调用成员公开导出 |
 
-跨包依赖使用公开导出，不读取兄弟私有源码。宿主包是 peer，不随正式运行树安装；开发使用精确 Pi 1.7.0。工具 schema 使用 Pi 原生 schema 包，外部运行依赖由 workspace 安装。
+跨包依赖使用公开导出，不读取兄弟私有源码。宿主包是 peer，不随正式运行树安装；开发使用精确 Pi 1.8.0。工具 schema 使用 Pi 原生 schema 包。Bun 安装锁定的 npm 运行依赖：`@howaboua/pi-codex-wire@0.0.1` 提供 Codex 协议，`@howaboua/agent-comms-core@0.0.2` 提供 Comms 核心，`@howaboua/pi-browser@0.0.18` 由 Live Voice 用于浏览器集成。三者都不是 workspace 扩展，不单独向 Pi 登记。
 
 pi-extensions 显式维护成员依赖和 manifest 入口顺序。每个成员各有一个 TS 转发入口，默认全部启用，可由 `pi config` 分别开关。更新提示的边界见 [整合包 README](../packages/pi-extensions/README.md)。默认仍逐包登记，整合包不能与其成员重复加载。
 
-Agent Comms 独占 Notes/History、共享上下文与 Board，公开 `@howaboua/pi-agent-comms/context-sharing`、`runtime` 和 `integration`；conversion 公开 `./compaction` 和 `./agent-relationship`，不再导出旧 `./context-sharing`。Agent Comms 使用 conversion 的压缩协议；Shepherdr 接入 Agent Comms 的共享上下文与 Board，并接入 conversion 的代理关系。依赖存在不会自动加载 Agent Comms；旧 PCC Notes 配置由 Agent Comms 按迁移规则读取，不静默改写用户设置。
+Agent Comms 拥有 Notes/History、共享上下文与 Board；Shepherdr 通过 Agent Comms 的公开接口接入共享上下文与 Board，通过 Codex Wire 传递代理关系。Codex Provider 可直接与 Agent Comms 协调压缩和开发者消息，不要求启用 Conversion。可选依赖存在时不会自动加载其扩展入口。
 
 ## 工具卡
 
@@ -45,8 +47,10 @@ Thinking 以连续 reasoning run 为粒度，支持标题、尾部预览、局�
 
 - pi-session-recap 使用 TS 入口；默认自动摘要在 settled 后空闲 30 分钟、3 个已完成用户 exchange 且距上次摘要新增 2 个 exchange 时请求模型。只展示临时 widget，不持久化 recap、不进入上下文；可独立配置摘要模型和关闭自动请求，详见包 README。许可随包交付。
 - pi-schedule 使用独立 TS 入口，仅在创建任务后计时。Pi 适配及能力边界见 [Schedule README](../packages/pi-schedule/README.md)。
-- conversion 保留原生工具源码/随附二进制、WASM、tokenizer、vendor、Code runtime 资源和许可。
+- conversion 保留原生工具源码/随附二进制、WASM、Code runtime 资源和许可。
 - conversion 的 Code、VM Code 与 TS Notebook 按需准备各自运行时；普通启动不要求提前下载全部可选运行时。
+- Codex Provider 使用构建后的 JS 入口，并随包交付压缩所需的 `vendor/js-tiktoken/` 与许可。
+- Live Voice 使用 TS 入口，随包交付音频助手与构建后的 Node `host-settings` 导出。语音运行时按需加载。
 - Agent Comms 保留 TS 入口、历史检索 worker、Board 查看器与许可；Notes 的 better-sqlite3 和 Board 的 Node SQLite 在开发、生产安装和离线快照中均须验证数据库可加载。会话裁剪默认关闭，只由用户显式启用。
 - Suggestions 使用 TS 入口；Markdown 默认指令和原生 ESM 会话资源清理模块随包交付。预测默认关闭，配置见包 README。
 - ask、imagegen、Shepherdr、auto-trees、github-watch 使用 Pi 支持的 TS 入口；prompts、profiles、远端脚本及包内资源跟随交付。

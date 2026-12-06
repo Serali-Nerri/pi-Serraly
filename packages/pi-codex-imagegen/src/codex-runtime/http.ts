@@ -1,4 +1,6 @@
-// @ts-expect-error proxy-from-env ships no declarations.
+// oxlint-disable-next-line typescript/triple-slash-reference -- Include the ambient declaration when consumers check this source entry.
+/// <reference path="./proxy-from-env.d.ts" />
+
 import { getProxyForUrl } from "proxy-from-env";
 import { fetch, ProxyAgent } from "undici";
 import {

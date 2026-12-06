@@ -1,6 +1,12 @@
-# Local changes relative to upstream 0.0.18
+# Local changes relative to upstream 0.0.19
 
 The current upstream release notes are in [CHANGELOG.md](CHANGELOG.md). [UPSTREAM.md](UPSTREAM.md) owns the current split.
+
+## Upstream 0.0.19 alignment
+
+- Align the outdated Code Mode diagnostic with the optional Pi Codex Conversion 5.2.0 peer floor. Preserve the settings-aware schemas, gateway routing and image input validation.
+- Record gateway tokens without estimating costs from official OpenAI rates, which do not describe gateway billing.
+- Declare the Codex HTTP client's `proxy-from-env` import so standalone and aggregate type checks agree without changing proxy behavior.
 
 ## Pi 1.7.0 / PCC 5.1.3 alignment (`13fedde`)
 

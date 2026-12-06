@@ -14,9 +14,9 @@ import {
 const BUNDLED_TOOLS_HEADING = "Tools available in exec:";
 const CUSTOM_TOOLS_HEADING = "Configured custom tools:";
 const DEFERRED_TOOLS_GUIDANCE =
-	"For tools and contracts listed in ALL_TOOLS, including MCP tools, prefer filtering by name or keyword and printing only matching entries (for a known NAME, use text(ALL_TOOLS.find(t=>t.name==='NAME'))); use the full catalogue only when necessary.";
+	"Filter ALL_TOOLS by binding name or keyword and print only matching entries (for a known NAME, use text(ALL_TOOLS.find(t=>t.name==='NAME'))). MCP servers have one binding each, e.g. tools.mcp__github(). Call it with no arguments to list members, {tool} for a contract, or {tool, args} to invoke.";
 const COMPACT_DEFERRED_TOOLS_GUIDANCE =
-	"Listed/MCP tools in ALL_TOOLS→filter by name/keyword and print matches only (known NAME→text(ALL_TOOLS.find(t=>t.name==='NAME'))); full catalogue only when necessary";
+	"ALL_TOOLS→filter bindings by name/keyword; print matches only (known NAME→text(ALL_TOOLS.find(t=>t.name==='NAME'))). MCP server binding e.g. tools.mcp__github: ()→list, ({tool})→help, ({tool,args})→invoke";
 const CUSTOM_TOOLS_GUIDANCE =
 	"Prefer custom tools for command-backed capabilities";
 export const CODE_MODE_TOOLS_SECTION = "exec_tools";
@@ -72,8 +72,10 @@ export function formatCodeModeToolHelp(tool: CodeModeToolDefinition): string {
 			? `Instructions: ${tool.namespace.instructions}`
 			: undefined,
 		isConfiguredCustomTool(tool)
-			? 'Schema: {"type":"string"}'
-			: "inputSchema" in tool && tool.inputSchema
+			? tool.discovery === "empty"
+				? undefined
+				: 'Schema: {"type":"string"}'
+			: !hasUsageCall(tool) && "inputSchema" in tool && tool.inputSchema
 				? `Schema: ${formatSchema(tool.inputSchema)}`
 				: undefined,
 		tool.output ? `Output: ${tool.output}` : undefined,
@@ -181,8 +183,8 @@ export function buildCodeModeToolsPrompt(
 					),
 		executionKind !== "code"
 			? prose(
-					"For one-off work, print directly or use a block. Check that blocks are closed before sending. Keep temporary bindings block-scoped; declare at the top level only for reuse across cells, using distinct names.",
-					"One-off→print directly or { ... }; check closing }. Temporary bindings→block scope; top level→cross-cell reuse only, distinct names",
+					"For one-off work, print directly or use a block. Check that blocks are closed before sending. Keep temporary bindings block-scoped; declare at the top level only for reuse across cells, using specific, task-descriptive names rather than generic names.",
+					"One-off→print directly or { ... }; check closing }. Temporary bindings→block scope; top level→cross-cell reuse only, specific task-descriptive names, not generic names",
 				)
 			: undefined,
 		executionKind === "ts"

@@ -2,7 +2,7 @@
 
 Timers and recurring cron notifications in the current Pi conversation. The extension returns immediately, then delivers the instruction back to the agent when it is due. It does not start a process, poll a service, or keep Pi alive after exit.
 
-Requires **Pi 1.7.0+** and **Node 22.19+**. This is an original, private package, not a wrapper around another Pi scheduler. Croner 11.0.1 supplies calendar parsing and next-date calculation only; this package owns the timers, state, jitter, delivery and cleanup.
+Requires **Pi 1.8.0+** and **Node 22.19+**. This is an original, private package, not a wrapper around another Pi scheduler. Croner 11.0.1 supplies calendar parsing and next-date calculation only; this package owns the timers, state, jitter, delivery and cleanup.
 
 ## Load
 

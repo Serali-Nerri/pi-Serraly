@@ -26,8 +26,6 @@ export class AttachmentNotes {
 			parse: service.parseAttachmentNotes,
 			read: service.readAttachmentNotes,
 			validate: service.validateAttachmentNotes,
-			verify: service.verifyAttachmentAccess,
-			remote: service.executeRemoteAttachment,
 		};
 	}
 	export(ctx: ExtensionContext) {
@@ -36,56 +34,18 @@ export class AttachmentNotes {
 	validate(snapshot: unknown, identity: ContextAgentIdentity) {
 		const service = this.service();
 		if (service.validate) return service.validate(snapshot, identity);
-		if (identity.storage === "remote")
-			throw new Error(
-				"Remote checkpoints cannot be retained. Update Agent Comms and /reload.",
-			);
 		this.service().read(snapshot, {
 			action: "list_files_by_prefix",
 			prefix: `${identity.agentName}/notes`,
 		});
 	}
 	async verify(
-		ctx: ExtensionContext,
+		_ctx: ExtensionContext,
 		snapshot: unknown,
 		identity: ContextAgentIdentity,
-		alreadyShared = false,
+		_alreadyShared = false,
 	) {
 		this.validate(snapshot, identity);
-		if (identity.storage === "remote") {
-			const verify = this.service().verify;
-			if (!verify)
-				throw new Error(
-					"Remote attachments cannot be authenticated. Update Agent Comms and /reload.",
-				);
-			try {
-				await verify(ctx, snapshot);
-			} catch (error) {
-				if (
-					!alreadyShared &&
-					error instanceof Error &&
-					error.message.startsWith("Account mismatch.")
-				)
-					throw new Error(
-						"Account mismatch. No context shared; each agent keeps its Notes and history. Exchange needed context by message.",
-						{ cause: error },
-					);
-				throw error;
-			}
-		}
-	}
-	async remote(
-		ctx: ExtensionContext,
-		reference: unknown,
-		request: SharedContextRequest,
-		signal?: AbortSignal,
-	) {
-		const execute = this.service().remote;
-		if (!execute)
-			throw new Error(
-				"Attached Remote context is unavailable. Update Agent Comms and /reload.",
-			);
-		return execute(ctx, reference, request, signal);
 	}
 	checkTransport(value: unknown) {
 		if (Buffer.byteLength(JSON.stringify(value), "utf8") > 7 * 1024 * 1024)
@@ -186,7 +146,9 @@ export class AttachmentNotes {
 			!("warning" in result.details.codexHistoryNotes) ||
 			result.details.codexHistoryNotes["warning"] !== warning
 		)
-			throw new Error("Update Notes to read retained attached checkpoints");
+			throw new Error(
+				"Retained checkpoints unavailable. Update Agent Comms and /reload.",
+			);
 		return {
 			...result,
 			details: {

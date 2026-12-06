@@ -9,7 +9,9 @@ const extensionEntries = [
 	"packages/pi-auto-trees/index.ts",
 	"packages/pi-codex-conversion/dist/index.js",
 	"packages/pi-codex-imagegen/index.ts",
+	"packages/pi-codex-provider/dist/index.js",
 	"packages/pi-github-watch/index.ts",
+	"packages/pi-live-voice/index.ts",
 	"packages/pi-reactions/src/index.ts",
 	"packages/pi-schedule/index.ts",
 	"packages/pi-session-recap/index.ts",
@@ -36,7 +38,9 @@ test("released Pi loads every imported package and completes session cleanup", {
 		"packages/pi-auto-trees",
 		"packages/pi-codex-conversion",
 		"packages/pi-codex-imagegen",
+		"packages/pi-codex-provider",
 		"packages/pi-github-watch",
+		"packages/pi-live-voice",
 		"packages/pi-pstack",
 		"packages/pi-reactions",
 		"packages/pi-schedule",
@@ -64,41 +68,46 @@ test("released Pi loads every imported package and completes session cleanup", {
 		["control-cli", "control-ui", "deslop"],
 	);
 
-	for (const tool of [
+	assert.deepEqual(report.tools, [
 		"agents",
 		"apply_patch",
 		"ask",
+		"board",
+		"change_reasoning",
 		"exec",
 		"exec_command",
+		"get_context_remaining",
 		"github_watch",
+		"history",
 		"imagegen",
+		"models",
+		"new_context",
+		"notebook",
 		"notes",
 		"schedule",
 		"view_image",
 		"wait",
 		"write_stdin",
-	]) {
-		assert.ok(report.tools.includes(tool), `missing registered tool ${tool}`);
-	}
-	for (const command of [
+	]);
+	assert.deepEqual(report.commands, [
 		"board",
 		"codex",
-		"ui",
+		"codex-provider",
 		"end",
 		"herdr",
+		"imagegen",
+		"live-voice",
 		"marker",
 		"notes",
 		"prime",
 		"recap",
+		"rename",
+		"roles",
 		"schedule",
 		"suggestions",
 		"tasks",
-	]) {
-		assert.ok(
-			report.commands.includes(command),
-			`missing registered command ${command}`,
-		);
-	}
+		"ui",
+	]);
 	assert.deepEqual(report.prompts, ["fold", "grill"]);
 
 	for (const name of ["autoTrees", "ask"]) {
@@ -141,6 +150,13 @@ test("released Pi loads every imported package and completes session cleanup", {
 	assert.equal(report.execution.applyPatch.fileText, "runtime-probe-ok\n");
 	assert.ok(report.resources.bashWasm.bytes > 0);
 	assert.equal(report.resources.bashWasm.valid, true);
+	assert.ok(report.resources.codexTokenizer.tokenCount > 0);
+	assert.equal(report.resources.codexTokenizer.text, "runtime-probe-ok");
+	assert.deepEqual(report.resources.voiceHostSettings, {
+		entry: "packages/pi-live-voice/dist/host-settings.js",
+		configFile: "pi-live-voice.json",
+		scope: "Global",
+	});
 	assert.equal(report.optionalIntegrations.codeMode.providers, 6);
 	assert.deepEqual(report.optionalIntegrations.codeMode.allToolNames, [
 		"agents",
@@ -151,6 +167,12 @@ test("released Pi loads every imported package and completes session cleanup", {
 		"imagegen",
 		"new_context",
 		"notes",
+	]);
+	assert.deepEqual(report.optionalIntegrations.codeMode.activeToolNames, [
+		"agents",
+		"ask",
+		"github_watch",
+		"imagegen",
 	]);
 	assert.equal(report.shutdownCleanup.codeModeProviders, 0);
 	assert.equal(report.runtimeDisposed, true);

@@ -16,13 +16,15 @@ Try it for one session:
 pi --no-extensions --no-skills -e ~/.pi/pi-Serraly/packages/pi-ask
 ```
 
-Requires Pi 1.7.0 or newer. When Pi Codex Conversion 5.1.3 or newer is installed too, `ask` is available inside Code and Notebook Mode as `await tools.ask({ prompts, delivery?, handoff? })`.
+Requires Pi 1.8.0 or newer and Node.js 22.19 or newer. When Pi Codex Conversion 5.2.0 or newer is installed too, `ask` is available inside Code and Notebook Mode as `await tools.ask({ prompts, delivery?, handoff? })`.
 
 ## How it behaves
 
+Call `ask({})` for usage.
+
 The agent can present several independently decidable prompts in one tabbed panel. Each prompt supports a short title, supporting evidence, one or more choices, free text, and an optional comment. Review findings become one prompt each, so you can fix, defer, or reject them without translating a wall of prose back into instructions.
 
-Questions wait for your response by default. When the agent can continue useful reversible work, it can use `delivery: "steer"` instead. The tool then returns immediately, keeps the same panel open, and delivers your eventual response as steering at the next safe boundary. An active Pi Codex Responses adapter sends the answer with the developer role; other setups receive an ordinary user steering message. Pending steering questions survive session reloads.
+Questions wait for your response by default. When the agent can continue useful reversible work, it can use `delivery: "steer"` instead. The tool then returns immediately, keeps the same panel open, and delivers your eventual response as steering at the next safe boundary. Supported Pi Codex Provider routes send the answer with the developer role, even without Pi Codex Conversion. If developer-role steering is unavailable, Pi sends an ordinary user steering message. Pending steering questions survive session reloads.
 
 For work only you can complete—sign-in, authorization, hardware access, or another manual step—the agent can set `handoff: true` and wait until you mark it done or unable to complete.
 

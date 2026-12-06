@@ -1,12 +1,12 @@
 # pi-extensions
 
-Optional local aggregate that exposes all twelve extensions in this checkout as independently switchable Pi entries. It is one Pi package with explicit workspace dependencies. Installing packages individually remains the default.
+Optional local aggregate that exposes fourteen member extensions as independently switchable Pi entries. It is one Pi package with explicit workspace dependencies. Installing packages individually remains the default.
 
 This private package includes the retained Howaboua packages, Agent Comms, `pi-ui`, `pi-session-recap` and `pi-schedule`. Its member set differs from the upstream `@howaboua/pi-extensions` npm bundle; see [UPSTREAM.md](UPSTREAM.md).
 
 ## Requirements
 
-- Pi 1.7.0 or newer.
+- Pi 1.8.0 or newer.
 - Node.js 22.19 or newer.
 - Agent orchestration also needs the [Shepherdr runtime requirements](../pi-shepherdr/README.md#install).
 - GitHub watches need the [GitHub Watch requirements](../pi-github-watch/README.md#install).
@@ -16,7 +16,9 @@ This private package includes the retained Howaboua packages, Agent Comms, `pi-u
 
 | Package               | What the aggregate activates                                                                                    |
 | --------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pi-codex-conversion` | Provider integration, tool execution, Code and Notebook integration, and tool cards.                            |
+| `pi-codex-conversion` | Codex-style tools and prompts, tool execution, Code and Notebook integration, and tool cards.                 |
+| `pi-codex-provider`   | Codex transport, encrypted compaction, OpenAI controls, and quota tracking.                                     |
+| `pi-live-voice`       | Realtime voice, dictation, and optional LAN browser controls.                                                   |
 | `pi-ask`              | Interactive questions, review triage and human handoff.                                                         |
 | `pi-codex-imagegen`   | Image generation and editing tools.                                                                             |
 | `pi-agent-comms`      | Agent Notes, History, Board, context windows and the read-only Board viewer.                                     |
@@ -40,6 +42,8 @@ For example:
 ```text
 Extensions
   [x] pi-codex-conversion.ts
+  [x] pi-codex-provider.ts
+  [x] pi-live-voice.ts
   [x] pi-ask.ts
   [x] pi-codex-imagegen.ts
   ...

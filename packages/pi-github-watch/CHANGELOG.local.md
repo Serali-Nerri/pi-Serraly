@@ -1,6 +1,10 @@
 # Local changes
 
-Local historical changes relative to upstream 0.0.7. [UPSTREAM.md](UPSTREAM.md) owns the current provenance; [CHANGELOG.md](CHANGELOG.md) retains upstream release history.
+[UPSTREAM.md](UPSTREAM.md) owns current provenance; [CHANGELOG.md](CHANGELOG.md) retains upstream release history.
+
+## 0.0.11 sync
+
+- Retain the workspace manifest and provenance files with Pi 1.8.0 and optional Pi Codex Conversion 5.2.0. Runtime and usage docs match upstream.
 
 ## 0.0.8 sync decision
 

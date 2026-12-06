@@ -3,7 +3,11 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { readConfig, type SuggestionConfig } from "./src/config.js";
-import { conversationSnapshot, isHumanTui } from "./src/context.js";
+import {
+	conversationSnapshot,
+	isHumanTui,
+	suggestionContextLeaf,
+} from "./src/context.js";
 import {
 	attachSuggestionEditor,
 	type SuggestionEditorHandle,
@@ -17,6 +21,7 @@ export default function suggestions(pi: ExtensionAPI): void {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let request: AbortController | undefined;
 	let generation = 0;
+	let sessionLifetime = 0;
 	let prompts = 0;
 	let reportedFailure = false;
 	let fallbackModel: string | undefined;
@@ -116,6 +121,7 @@ export default function suggestions(pi: ExtensionAPI): void {
 		prompts = Math.max(0, prompts - 1);
 	});
 	pi.on("session_shutdown", () => {
+		sessionLifetime++;
 		reset();
 		editor?.dispose();
 		editor = undefined;
@@ -135,12 +141,10 @@ export default function suggestions(pi: ExtensionAPI): void {
 		const epoch = generation;
 		const manager = ctx.sessionManager;
 		const sessionId = manager.getSessionId();
-		// appendEntry stores non-model state; custom messages and context edits still invalidate drafts.
-		const contextLeaf = () =>
-			ctx.sessionManager
-				.getBranch()
-				.findLast((entry) => entry.type !== "custom")?.id;
-		const leaf = contextLeaf();
+		const lifetime = sessionLifetime;
+		const leaf = suggestionContextLeaf(manager);
+		// Custom messages, including Notes window boundaries, and context edits
+		// change the leaf. Tree, session and compaction transitions also invalidate the generation.
 		const eligible = () =>
 			generation === epoch &&
 			isHumanTui(pi, ctx) &&
@@ -151,7 +155,7 @@ export default function suggestions(pi: ExtensionAPI): void {
 			ctx.ui.getEditorText() === "" &&
 			ctx.sessionManager === manager &&
 			manager.getSessionId() === sessionId &&
-			contextLeaf() === leaf;
+			suggestionContextLeaf(manager) === leaf;
 		timer = setTimeout(() => {
 			timer = undefined;
 			void generate();
@@ -175,6 +179,37 @@ export default function suggestions(pi: ExtensionAPI): void {
 					selection,
 					context,
 					signal,
+					({ api, provider, model, responseModel, usage }) => {
+						// A cancelled or discarded draft can still have used tokens.
+						if (
+							sessionLifetime !== lifetime ||
+							ctx.sessionManager !== manager ||
+							manager.getSessionId() !== sessionId ||
+							!(
+								usage.totalTokens ||
+								usage.input ||
+								usage.output ||
+								usage.cacheRead ||
+								usage.cacheWrite ||
+								usage.cost.total
+							)
+						)
+							return;
+						try {
+							pi.appendUsage({
+								kind: "suggestions",
+								provider,
+								model: responseModel ?? model,
+								usage,
+								note: `api: ${api}`,
+							});
+						} catch (error) {
+							ctx.ui.notify(
+								`Could not record Suggestions usage: ${String(error)}`,
+								"warning",
+							);
+						}
+					},
 					config.useChatModelAsFallback,
 					(model) => {
 						const name = model ? `${model.provider}/${model.id}` : undefined;

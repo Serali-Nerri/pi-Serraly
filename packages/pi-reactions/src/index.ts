@@ -109,7 +109,7 @@ export default function reactions(pi: ExtensionAPI): void {
 		if (!replyId) return undefined;
 		return reactionRow(
 			theme,
-			pi.getSettings().outputPad === 0 ? 0 : 1,
+			pi.getSettings()["outputPad"] === 0 ? 0 : 1,
 			definitions,
 			() => (uiContext ? read(uiContext).selected.get(replyId) : undefined),
 			(reaction) => (uiContext ? toggle(uiContext, replyId, reaction) : false),

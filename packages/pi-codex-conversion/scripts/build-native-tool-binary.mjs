@@ -16,7 +16,9 @@ const binName = positionals[1] ?? "view_image";
 const toolDirs = { exec_bridge: "exec", view_image: "view-image" };
 const sourceRoot = resolve(process.env.CODEX_TOOLS_SOURCE_DIR ?? "src/tools");
 const target =
-	values.target ?? platforms[`${process.platform}-${process.arch}`];
+	values.target ??
+	(process.env.RUST_TARGET?.trim() || undefined) ??
+	platforms[`${process.platform}-${process.arch}`];
 const platformArch = Object.keys(platforms).find(
 	(platform) => platforms[platform] === target,
 );

@@ -11,7 +11,7 @@ for (const mode of ["code", "ts", "vm"]) {
 	});
 }
 
-test("legacy normal settings migrate to vm mode and model scope", {
+test("legacy normal settings migrate to vm mode and retain provider scope", {
 	timeout: 120_000,
 }, async () => {
 	await runIsolated(process.execPath, ["test/integration/fixtures/codex-tools.mjs", "normal", JSON.stringify({
@@ -19,9 +19,8 @@ test("legacy normal settings migrate to vm mode and model scope", {
 		expected: ["exec", "wait"],
 		expectedConfig: {
 			executionMode: "vm",
-			scope: { mode: "all" },
+			scope: { allProviders: "on" },
 			tools: { autoReasoning: false },
-			settingsVersion: 1,
 		},
 	})], { timeoutMs: 90_000 });
 });

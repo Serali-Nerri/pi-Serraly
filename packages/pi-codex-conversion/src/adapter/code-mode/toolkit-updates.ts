@@ -4,7 +4,6 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
-	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 import {
 	isCodexDeveloperMessageDetails,
@@ -17,6 +16,7 @@ import {
 	translateCodeModeUsage,
 } from "../../tools/code-mode/tool-identity.ts";
 import type { CodeModeToolDefinition } from "../../tools/code-mode/types.ts";
+import { announcedMcpServers } from "../../prompt/mcp-server-section.ts";
 
 export const CODEX_TOOLKIT_UPDATE_TYPE = "codex-toolkit-update";
 
@@ -68,19 +68,6 @@ export function readToolkitUpdate(value: unknown): ToolkitUpdate {
 	)
 		throw new Error("Malformed persisted toolkit update");
 	return value as ToolkitUpdate;
-}
-
-export function projectToolkitUpdate(entry: SessionEntry): SessionEntry {
-	if (entry.type !== "custom" || entry.customType !== CODEX_TOOLKIT_UPDATE_TYPE)
-		return entry;
-	const update = readToolkitUpdate(entry.data);
-	return {
-		...entry,
-		type: "custom_message",
-		content: update.content,
-		display: false,
-		details: update,
-	};
 }
 
 /** Record only at inference admission, after tool preparation. No queued turn or history rewrite. */
@@ -150,12 +137,17 @@ export function recordCodeModeToolkit(
 		visible.some((update) => update.id === latest.rootId)
 			? latest
 			: undefined;
+	const mcpServers = announcedMcpServers(messages);
 	const discoverable = catalog.filter(
 		(tool) =>
 			"command" in tool ||
 			(tool.deferLoading &&
 				tool.discoverWhenDeferred === true &&
-				tool.discovery !== "server"),
+				!(
+					tool.discovery === "server" &&
+					tool.namespace &&
+					mcpServers.has(tool.namespace.name)
+				)),
 	);
 	const current = new Map(
 		discoverable.map((tool) => [codeModeGlobalName(tool.name), tool]),
@@ -172,7 +164,8 @@ export function recordCodeModeToolkit(
 		.map((tool) => ({
 			name: codeModeGlobalName(tool.name),
 			description:
-				"discovery" in tool && tool.discovery === "help"
+				"discovery" in tool &&
+				(tool.discovery === "help" || tool.discovery === "server")
 					? excerpt(
 							translateCodeModeToolReferences(
 								tool.description ?? "",
@@ -199,7 +192,7 @@ export function recordCodeModeToolkit(
 	const namespaces: Record<string, string> = Object.fromEntries(
 		discoverable
 			.flatMap((tool) =>
-				tool.namespace
+				tool.namespace && !("discovery" in tool && tool.discovery === "server")
 					? [[tool.namespace.name, tool.namespace.description?.trim() ?? ""]]
 					: [],
 			)
@@ -287,17 +280,17 @@ export function recordCodeModeToolkit(
 						const tool = current.get(entry.name)!;
 						return fullHelp && !tool.deferLoading
 							? `- ${entry.name}:\n${formatCodeModeToolHelp(tool)}`
-							: `- ${entry.name}: ${entry.description}`;
+							: `- ${entry.name}${entry.description ? `: ${entry.description}` : ""}`;
 					}),
 				];
 			});
 	};
 	const content = [
 		previous
-			? "Toolkit update — current contracts in ALL_TOOLS; supersedes earlier contracts"
+			? "Available tools updated: current contracts in ALL_TOOLS supersede earlier contracts"
 			: standingPromoted.size || discoverable.some((tool) => !tool.deferLoading)
-				? "Tool contracts in ALL_TOOLS; updates supersede standing usage"
-				: "Deferred tools — contracts and arguments in ALL_TOOLS",
+				? "Tool contracts in ALL_TOOLS supersede earlier usage"
+				: "Deferred tools: contracts and arguments in ALL_TOOLS",
 		...(!previous
 			? groupedLines(
 					tools.filter((tool) => current.get(tool.name)!.deferLoading),

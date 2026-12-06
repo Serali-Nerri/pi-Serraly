@@ -17,7 +17,7 @@ Google's public CLI repository and checked archive do not provide CLI source or 
 ## Runtime libraries
 
 - **Croner 11.0.1**, <https://github.com/Hexagon/croner>, MIT. Used only through public constructors and `nextRun`/date-conversion APIs to parse calendar expressions and calculate dates. This package never supplies a callback, names a Croner job or uses Croner's scheduler. Croner is an ordinary pinned dependency; its own license remains in its distribution.
-- **`@earendil-works/pi-schema` 1.7.0**, MIT. Native JSON Schema builders and a single argument-validation boundary. The public tool schema has root object properties for provider compatibility; the local closed action union enforces action-specific fields.
-- **Pi coding-agent and TUI 1.7.0+** are runtime peers. Only their public extension, message and component APIs are used. No Pi modifications or private-source imports are required.
+- **`@earendil-works/pi-schema` 1.8.0**, MIT. Native JSON Schema builders and a single argument-validation boundary. The public tool schema has root object properties for provider compatibility; the local closed action union enforces action-specific fields.
+- **Pi coding-agent and TUI 1.8.0+** are runtime peers. Only their public extension, message and component APIs are used. No Pi modifications or private-source imports are required.
 
 The [MIT license](LICENSE) covers the original files in this package. [CHANGELOG.local.md](CHANGELOG.local.md) records their local evolution; there is no invented upstream release history.

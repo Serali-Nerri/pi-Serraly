@@ -1,6 +1,6 @@
 {
   "name": "pi-extensions",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Optional aggregate for every Pi extension in this workspace",
   "type": "module",
@@ -25,6 +25,8 @@
   "pi": {
     "extensions": [
       "./extensions/pi-codex-conversion.ts",
+      "./extensions/pi-codex-provider.ts",
+      "./extensions/pi-live-voice.ts",
       "./extensions/pi-agent-comms.ts",
       "./extensions/pi-ask.ts",
       "./extensions/pi-codex-imagegen.ts",
@@ -51,7 +53,9 @@
     "@howaboua/pi-auto-trees": "workspace:*",
     "@howaboua/pi-codex-conversion": "workspace:*",
     "@howaboua/pi-codex-imagegen": "workspace:*",
+    "@howaboua/pi-codex-provider": "workspace:*",
     "@howaboua/pi-github-watch": "workspace:*",
+    "@howaboua/pi-live-voice": "workspace:*",
     "@howaboua/pi-reactions": "workspace:*",
     "@howaboua/pi-shepherdr": "workspace:*",
     "@howaboua/pi-suggestions": "workspace:*",
@@ -60,11 +64,11 @@
     "pi-ui": "workspace:*"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.7.0",
-    "@earendil-works/pi-coding-agent": ">=1.7.0",
-    "@earendil-works/pi-tui": ">=1.7.0"
+    "@earendil-works/pi-ai": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-tui": ">=1.8.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.7.0"
+    "@earendil-works/pi-coding-agent": "1.8.0"
   }
 }

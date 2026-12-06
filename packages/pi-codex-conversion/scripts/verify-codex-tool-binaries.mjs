@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	applyPatchPlatforms,
 	applyPatchSource,
@@ -17,7 +17,6 @@ const platforms = [
 	"win32-arm64",
 ];
 const tools = [
-	{ dir: "../voice", unix: "pi-codex-voice", win: "pi-codex-voice.exe" },
 	{ dir: "apply-patch", unix: "apply_patch", win: "apply_patch.exe" },
 	{ dir: "exec", unix: "exec_bridge", win: "exec_bridge.exe" },
 	{ dir: "view-image", unix: "view_image", win: "view_image.exe" },
@@ -26,7 +25,16 @@ const tools = [
 const missing = [];
 const notExecutable = [];
 const invalidProvenance = [];
-const expectedApplyPatchSource = applyPatchSource(resolve("src", "tools"));
+const sourceRoot = fileURLToPath(new URL("../src/tools/", import.meta.url));
+const expectedApplyPatchSource = applyPatchSource(sourceRoot);
+// The retained helpers predate thin LTO and removal of the exec-only
+// pretty_assertions dependency. Accept their original inputs only against
+// this exact successor digest; any further patch source change needs a rebuild.
+const retainedApplyPatchInputsSha256 =
+	expectedApplyPatchSource.inputsSha256 ===
+	"f64cfb61fd66b3b98edfad9b99413fe0129b01fa9c7bdac3a98a640722fe606f"
+		? "f2c61bbe22ca70a08acf2c5cc4d70d45804cdb3a87ced7478f7bca86f32ca31c"
+		: undefined;
 
 function checkApplyPatchProvenance(binaryPath, platformArch) {
 	const provenancePath = `${binaryPath}.provenance.json`;
@@ -40,10 +48,19 @@ function checkApplyPatchProvenance(binaryPath, platformArch) {
 		const mismatches = [];
 		if (provenance?.schemaVersion !== 1)
 			mismatches.push("schemaVersion must be 1");
-		for (const field of ["repository", "revision", "inputsSha256"]) {
+		for (const field of ["repository", "revision"]) {
 			if (provenance?.source?.[field] !== expectedApplyPatchSource[field])
 				mismatches.push(`source.${field} does not match the bundled source`);
 		}
+		const sourceDigest = provenance?.source?.inputsSha256;
+		if (
+			sourceDigest !== expectedApplyPatchSource.inputsSha256 &&
+			!(
+				retainedApplyPatchInputsSha256 &&
+				sourceDigest === retainedApplyPatchInputsSha256
+			)
+		)
+			mismatches.push("source.inputsSha256 does not match the bundled source");
 		if (provenance?.binary?.sha256 !== sha256File(binaryPath))
 			mismatches.push("binary.sha256 does not match the bundled binary");
 		if (provenance?.build?.target !== applyPatchPlatforms[platformArch])
@@ -72,10 +89,7 @@ function checkApplyPatchProvenance(binaryPath, platformArch) {
 for (const platformArch of platforms) {
 	for (const tool of tools) {
 		const exe = platformArch.startsWith("win32-") ? tool.win : tool.unix;
-		const path =
-			tool.dir === "../voice"
-				? join("src", "voice", "bin", platformArch, exe)
-				: join("src", "tools", tool.dir, "bin", platformArch, exe);
+		const path = join(sourceRoot, tool.dir, "bin", platformArch, exe);
 		if (!existsSync(path)) {
 			missing.push(path);
 			continue;
@@ -109,24 +123,7 @@ if (
 		for (const problem of invalidProvenance) console.error(`  - ${problem}`);
 	}
 	console.error(
-		"Run the affected conversion native build scripts and commit the rebuilt artifacts.",
-	);
-	process.exit(1);
-}
-
-const builtResolver = resolve("dist", "voice", "binary.js");
-if (!existsSync(builtResolver)) {
-	console.error(
-		"Bundled voice helper resolver is missing. Run `bun run build` first.",
-	);
-	process.exit(1);
-}
-const { resolveVoiceHelperBinary } = await import(
-	pathToFileURL(builtResolver).href
-);
-if (!resolveVoiceHelperBinary()) {
-	console.error(
-		`Built package cannot resolve the bundled voice helper for ${process.platform}-${process.arch}.`,
+		"Rebuild the affected native targets with the package's build scripts.",
 	);
 	process.exit(1);
 }

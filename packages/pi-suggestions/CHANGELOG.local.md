@@ -1,8 +1,10 @@
 # Local changelog
 
-Local changes relative to upstream 0.0.4. [UPSTREAM.md](UPSTREAM.md) owns current provenance; [CHANGELOG.md](CHANGELOG.md) retains upstream release history.
+Local changes relative to upstream 0.0.5. [UPSTREAM.md](UPSTREAM.md) owns current provenance; [CHANGELOG.md](CHANGELOG.md) retains upstream release history.
 
-The upstream 0.0.4 prediction/editor update is now part of the package baseline; the entries below remain local behavior.
+## 0.0.5 sync
+
+- Ignore Pi's new usage entries and non-model custom entries together so recording usage or completion timing cannot discard a draft. Keep Notes-window invalidation and the disabled-session fast path.
 
 ## Disabled-session overhead
 

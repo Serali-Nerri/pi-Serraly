@@ -1,6 +1,6 @@
 # Pi Reactions
 
-Requires Pi 1.7.0 or newer; Codex Conversion and Agent Comms are optional. Mouse interaction requires fullscreen mode.
+Requires Pi 1.8.0 or newer; Pi Codex Conversion 5.2.0 or newer and Agent Comms are optional. Mouse interaction requires fullscreen mode.
 
 Register this package from a [prepared installation workspace](../../docs/development.md#本地安装工作区) with `pi install ~/.pi/pi-Serraly/packages/pi-reactions`, or enable its entry in the optional [pi-extensions](../pi-extensions/README.md) aggregate. Don't register both.
 
