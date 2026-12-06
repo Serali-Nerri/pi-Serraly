@@ -31,6 +31,11 @@ const BASH_SYNC_ENV_KEYS = [
 	"GOPATH",
 	"PI_WEB_RUN_STATE_PATH",
 	"PI_CODEX_MODEL",
+	"PI_SESSION_ID",
+	"PI_SESSION_FILE",
+	"PI_PROVIDER",
+	"PI_MODEL",
+	"PI_REASONING_LEVEL",
 	"ANDROID_HOME",
 	"ANDROID_NDK_HOME",
 	"JAVA_HOME",
@@ -87,6 +92,10 @@ export function resolveExecution(
 ): { shell: string; command: string; env: NodeJS.ProcessEnv } {
 	const shell = resolveShell(requestedShell);
 	const env: NodeJS.ProcessEnv = { ...baseEnv, ...extraEnv };
+	// Undefined overrides clear inherited values before the bridge request.
+	for (const key of Object.keys(env)) {
+		if (env[key] === undefined) delete env[key];
+	}
 	// Shared checkouts should not acquire Git's optional index lock for read-only commands.
 	// Git mutations still take their required locks, and an explicit caller value wins.
 	env["GIT_OPTIONAL_LOCKS"] ??= "0";

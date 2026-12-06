@@ -299,9 +299,18 @@ export function createExecCommandTool(
 		async execute(toolCallId, params, signal, onUpdate, ctx) {
 			if (signal?.aborted) throw new Error("exec_command aborted");
 			const parsedInput = parseExecCommandParams(params);
+			const sessionId = ctx.sessionManager.getSessionId();
+			const model = ctx.model;
 			const input: ExecCommandInput = {
 				...parsedInput,
-				ownerSessionId: ctx.sessionManager.getSessionId(),
+				ownerSessionId: sessionId,
+				env: {
+					PI_SESSION_ID: sessionId || undefined,
+					PI_SESSION_FILE: ctx.sessionManager.getSessionFile() || undefined,
+					PI_PROVIDER: model?.provider,
+					PI_MODEL: model?.id,
+					PI_REASONING_LEVEL: ctx.thinkingLevel || undefined,
+				},
 				...(parsedInput.shell === undefined
 					? { defaultShell: getPiConfiguredShellPath(ctx) }
 					: {}),
