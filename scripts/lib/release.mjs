@@ -77,9 +77,18 @@ function validateManifest(manifest, directory) {
 	if (!Array.isArray(manifest.files) || manifest.files.length === 0) {
 		throw new Error(`${label} must have a files allowlist for npm pack`);
 	}
-	if (!Array.isArray(manifest.pi?.extensions) || manifest.pi.extensions.length === 0 ||
-		!manifest.pi.extensions.every((entry) => typeof entry === "string" && entry.startsWith("./"))) {
+	if (manifest.pi?.extensions === undefined && manifest.pi?.skills === undefined) {
+		throw new Error(`${label} must register at least one ./extension or ./skill entry`);
+	}
+	if (manifest.pi?.extensions !== undefined &&
+		(!Array.isArray(manifest.pi.extensions) || manifest.pi.extensions.length === 0 ||
+		!manifest.pi.extensions.every((entry) => typeof entry === "string" && entry.startsWith("./")))) {
 		throw new Error(`${label} must register at least one ./extension entry`);
+	}
+	if (manifest.pi?.skills !== undefined &&
+		(!Array.isArray(manifest.pi.skills) || manifest.pi.skills.length === 0 ||
+		!manifest.pi.skills.every((entry) => typeof entry === "string" && entry.startsWith("./")))) {
+		throw new Error(`${label} must register at least one ./skill directory`);
 	}
 }
 
@@ -173,11 +182,21 @@ async function packMember(member, work, stage, environments) {
 	if (packedManifest.name !== member.name || packedManifest.version !== member.version) {
 		throw new Error(`Packed payload for ${member.name} has the wrong identity`);
 	}
-	for (const extension of member.manifest.pi.extensions) {
+	for (const extension of member.manifest.pi.extensions ?? []) {
 		const relativePath = extension.slice(2);
 		const entry = join(packageDirectory, relativePath);
 		if (!(await exists(entry)) || !(await lstat(entry)).isFile()) {
 			throw new Error(`Packed ${member.name} is missing extension entry ${extension}; build artifacts first`);
+		}
+	}
+	for (const skill of member.manifest.pi.skills ?? []) {
+		const directory = join(packageDirectory, skill.slice(2));
+		if (!(await exists(directory)) || !(await lstat(directory)).isDirectory()) {
+			throw new Error(`Packed ${member.name} is missing skill directory ${skill}; include it in files`);
+		}
+		const entries = await readdir(directory, { withFileTypes: true, recursive: true });
+		if (!entries.some((entry) => entry.isFile() && entry.name === "SKILL.md")) {
+			throw new Error(`Packed ${member.name} has no SKILL.md in skill directory ${skill}; include it in files`);
 		}
 	}
 	const topLevel = await readdir(packageDirectory);

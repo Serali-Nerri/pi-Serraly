@@ -1,0 +1,21 @@
+{
+  "name": "pi-pstack",
+  "version": "0.15.50",
+  "private": true,
+  "description": "pstack engineering workflows, playbooks, and principles as native Pi skills.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Lauren Tan",
+  "keywords": ["pi-package", "pstack", "poteto-mode", "workflow"],
+  "engines": { "node": ">=22.19.0" },
+  "files": ["skills", "agents", "docs", "assets", "README.md", "UPSTREAM.md", "CHANGELOG.local.md", "LICENSE", "LICENSE.cursor-team-kit"],
+  "pi": { "skills": ["./skills"] },
+  "dependencies": { "commander": "14.0.0" },
+  "scripts": {
+    "check": "bash -n skills/poteto-mode/scripts/worktree-audit.sh && bash -n skills/show-me-your-work/scripts/log.sh && sh -n skills/statechart/scripts/statechart && node --check skills/poteto-mode/scripts/watch-pr/watch-pr && node --check skills/poteto-mode/scripts/watch-pr/cli.ts && tsc -p skills/poteto-mode/scripts/watch-pr/tsconfig.json && tsc -p skills/statechart/scripts/tsconfig.json",
+    "test": "bun run test:watch-pr-core && bun run test:statechart-offline",
+    "test:watch-pr-core": "bun test --timeout 5000 skills/poteto-mode/scripts/watch-pr/github.test.ts skills/poteto-mode/scripts/watch-pr/policy.test.ts",
+    "test:watch-pr": "bun test --timeout 5000 skills/poteto-mode/scripts/watch-pr",
+    "test:statechart-offline": "cd skills/statechart/scripts && node --test --test-timeout=10000 test/{chart,cli,config-fuzz,corpus,lean-cli,lean-deps,lean-live,lean-steps,lean-view,messages,pipeline,plain-tlc,tlc-out}.test.ts"
+  }
+}

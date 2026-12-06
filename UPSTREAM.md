@@ -20,6 +20,7 @@
 | pi-ui | 0.3.0 | [UPSTREAM](packages/pi-ui/UPSTREAM.md) |
 | pi-session-recap | 0.1.0 | [UPSTREAM](packages/pi-session-recap/UPSTREAM.md) |
 | pi-schedule | 0.1.0 | [UPSTREAM](packages/pi-schedule/UPSTREAM.md) |
+| pi-pstack | 0.15.50；配套技能 1.2.0 | [UPSTREAM](packages/pi-pstack/UPSTREAM.md) |
 
 上游当前主线已移除 `pi-auto-trees`；本仓保留它作为本地独立包，未伪装成当前主线成员。Board 与 Notes 由 Agent Comms 提供，独立 Guardian 不在本仓维护。
 

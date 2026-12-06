@@ -177,6 +177,7 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 			.getPrompts()
 			.prompts.map((prompt) => prompt.name)
 			.sort();
+		const { skills, diagnostics: skillDiagnostics } = session.resourceLoader.getSkills();
 		const projectEntries = await readdir(cwd);
 
 		const codeModeProviders = [];
@@ -294,6 +295,12 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 			tools,
 			commands,
 			prompts,
+			skills: skills.map((skill) => ({
+				name: skill.name,
+				path: repoPath(directory, skill.filePath),
+				explicitOnly: skill.disableModelInvocation,
+			})),
+			skillDiagnostics,
 			runtimeErrors,
 			projectEntries,
 			execution,

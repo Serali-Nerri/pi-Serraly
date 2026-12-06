@@ -1,6 +1,6 @@
 # pi-Serraly
 
-自用的 Pi 扩展源码工作区：Bun workspaces，**Pi 1.7.0 / Node ≥22.19 / Bun 1.4.2**，不发布 npm。
+自用的 Pi 扩展与技能源码工作区：Bun workspaces，**Pi 1.7.0 / Node ≥22.19 / Bun 1.4.2**，不发布 npm。
 
 ## 扩展
 
@@ -26,6 +26,10 @@ Schedule 参照 Antigravity CLI 的行为独立实现。静态证据和未确认
 Notes/History 由 Agent Comms 提供，不内置于 conversion。需要时单独登记 Agent Comms，或启用整合包中的 Agent Comms 入口；旧 Notes 与 Board 设置会按迁移规则保留，详见 [Agent Comms README](packages/pi-agent-comms/README.md)。
 
 Shepherdr 需要 Herdr Core ≥0.1.21，不再支持旧 Herdr TUI 后端；Agent Comms 的 Notes 与 Board 都是可选集成。本仓不再保留独立的 Board、Notes 或 Guardian 包。详见 [Shepherdr README](packages/pi-shepherdr/README.md)。
+
+## 原生技能
+
+[pi-pstack](packages/pi-pstack/README.md) 提供 60 项技能与 22 个工程 playbook。单独登记后，用 `/skill:poteto-mode <任务>` 调用；不启动持久模式，也不包含在整合包中。
 
 ## 开发与部署
 

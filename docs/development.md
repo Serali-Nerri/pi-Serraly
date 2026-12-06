@@ -17,7 +17,7 @@ bun run test -- --package pi-codex-conversion
 bun run release -- --output /absolute/path/to/new-release
 ```
 
-build 构建 conversion、Agent Comms、pi-ui，其余包保留 TS 入口；`--package` 只构建选定包及其 workspace 构建依赖。check 执行各包静态检查和根脚本语法检查。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
+build 构建 conversion、Agent Comms、pi-ui，其余扩展保留 TS 入口，pi-pstack 是无需构建的原生技能包；`--package` 只构建选定包及其 workspace 构建依赖。check 执行各包静态检查和根脚本语法检查。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
 
 单包修改先运行对应 build/check/test；跨包依赖、安装或 release 工具改变时运行完整 verify。包版本跟随各自上游基线，本地差异使用 Git 提交和包内本地 changelog 记录，不要求同步抬升所有包版本；根版本仅标识可选的整仓快照。
 
@@ -41,7 +41,7 @@ pi-session-recap 不需要构建；使用 `bun run check -- --package pi-session
 
 ## 本地安装工作区
 
-使用独立于开发目录的完整安装工作区，例如 `~/.pi/pi-Serraly`。保留完整仓库文件，但不交付 `.git`；Git 历史和提交只保存在开发仓库。不必先创建 release，也不将开发目录登记到真实 Pi。所有包使用同一个安装工作区，可逐包登记或统一使用整合包，不另复制仓库。同步时保留目录中与仓库无关的现有数据。
+使用独立于开发目录的完整安装工作区，例如 `~/.pi/pi-Serraly`。保留完整仓库文件，但不交付 `.git`；Git 历史和提交只保存在开发仓库。不必先创建 release，也不将开发目录登记到真实 Pi。所有包使用同一个安装工作区；扩展可逐包登记或使用可选整合包，[pi-pstack](../packages/pi-pstack/README.md) 单独登记。同步时保留目录中与仓库无关的现有数据。
 
 从开发仓库已验证的源码快照导出到新目录，再按普通 workspace 流程准备依赖和构建。以下示例用于已提交的快照；若要交付未提交修改，须一并导出已验证的修改和新增文件，不能仅使用 `git archive HEAD`：
 
@@ -118,7 +118,7 @@ bun run release -- --output /absolute/path/to/new-release
 # pi install /absolute/path/to/new-release/packages/pi-codex-conversion
 ```
 
-release 不构建、不联网、不改真实设置。按各包 files 清单交付源码、产物、许可和资源，从本地 Bun 缓存安装锁定生产依赖，保留已交付成员之间的 peer 导入链接，排除物理宿主 peer 与开发工具；缺缓存或产物即失败。同级临时目录完成组装再发布，拒绝覆盖、开发树内目标和向外链接。
+release 不构建、不联网、不改真实设置。按各包 files 清单交付源码、产物、许可和资源，检查声明的扩展文件和包含 `SKILL.md` 的技能目录；仅含技能的包不需要扩展入口。从本地 Bun 缓存安装锁定生产依赖，保留已交付成员之间的 peer 导入链接，排除物理宿主 peer 与开发工具；缺缓存或产物即失败。同级临时目录完成组装再发布，拒绝覆盖、开发树内目标和向外链接。
 
 真实切换遵循上述授权和 settings 备份要求；只改选定包路径，下一次完整启动加载新版本。回滚恢复 settings 备份指回旧 release，不覆写版本、不自动 reload 或终止会话。
 

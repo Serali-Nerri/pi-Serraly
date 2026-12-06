@@ -2,7 +2,7 @@
 
 ## 源码与职责
 
-`packages/*` 包含九个保留的 howaboua-pi-stuff 功能包，独立的 pi-ui、pi-session-recap 与 pi-schedule，以及可选的 pi-extensions 整合包。保留包沿用上游包名、源码组织和公开导出；根目录协调开发与构建，不再次注册能力。
+`packages/*` 包含九个保留的 howaboua-pi-stuff 功能包，独立扩展 pi-ui、pi-session-recap 与 pi-schedule，原生技能包 pi-pstack，以及可选的 pi-extensions 整合包。保留包沿用上游包名、源码组织和公开导出；根目录协调开发与构建，不再次注册能力。
 
 | 包 | 拥有 | 依赖边界 |
 | --- | --- | --- |
@@ -18,6 +18,7 @@
 | pi-ui | Thinking、Footer、活动完成提示、置顶用户消息、展示设置与清理 | 只依赖 Pi host，不接管工具或执行 |
 | pi-session-recap | TUI 手动/空闲 recap、历史裁剪、临时卡片与请求清理 | 只依赖公开 Pi host API；模型注册表发起独立摘要请求 |
 | pi-schedule | 当前会话的计时器、cron 通知、取消与任务面板 | 公开 Pi 消息与会话生命周期；不启动系统调度器 |
+| pi-pstack | pstack 的可显式调用技能、playbook、原则、角色参考和辅助脚本 | 原生 `pi.skills`；所需工具按工作流调用，无扩展入口 |
 | pi-extensions | 显式组合仓库全部十二个扩展的注册入口 | workspace 运行依赖；调用成员公开导出 |
 
 跨包依赖使用公开导出，不读取兄弟私有源码。宿主包是 peer，不随正式运行树安装；开发使用精确 Pi 1.7.0。工具 schema 使用 Pi 原生 schema 包，外部运行依赖由 workspace 安装。
@@ -52,6 +53,7 @@ Thinking 以连续 reasoning run 为粒度，支持标题、尾部预览、局�
 - pi-ui 将包内模块合为已去除类型的 `dist/index.ts` 单入口，Pi host imports 保持 external，避免原生 JS 加载绕过实际宿主组件绑定；公开类型由 `types/index.d.ts` 提供，避免消费者检查类型已擦除的运行产物。保留包许可与来源，不导入旧 pi-ui 工具渲染及框架。
 - conversion 保留上游 legacy command-backed CDP custom-tool 示例，默认不启用；用法见 [示例 README](../packages/pi-codex-conversion/examples/custom-tools/browser/README.md)。
 - pi-extensions 使用 TS 入口与成员公开包入口；成员自己的资源仍由成员包拥有。
+- pi-pstack 不需要构建；仅由原生 `pi.skills` 加载。角色、辅助脚本、资料和双份许可都归包自身，不进入整合包。
 - 不迁入上游个人 AGENTS/.pi、Changesets 发布系统、整合包自动生成流程或无关跨包原生工作流。
 
 build 只生成产物，支持按包及其 workspace 构建依赖选择；check/test 不隐式构建，test 支持包对应的定向集成测试；verify 构建一次后检查、测试。release 只消费现有产物和锁定缓存，不重新构建或联网。

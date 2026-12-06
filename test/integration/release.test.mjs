@@ -57,7 +57,7 @@ const specifications = [
 	{ slug: "p-c-dev" },
 	{ slug: "p-d" },
 	{ slug: "p-e", peerDependencies: { "@fx/p-c": "1.0.0" }, peerDependenciesMeta: { "@fx/p-c": { optional: true } } },
-	{ slug: "p-f" },
+	{ slug: "p-skills", skillsOnly: true },
 ];
 
 async function makeFixture(base) {
@@ -70,16 +70,22 @@ async function makeFixture(base) {
 			name: `@fx/${specification.slug}`,
 			version: "1.0.0",
 			type: "module",
-			files: ["index.js", "resources/**", "LICENSE", ...(specification.bin ? ["worker.mjs"] : [])],
+			files: [specification.skillsOnly ? "skills/**" : "index.js", "resources/**", "LICENSE", ...(specification.bin ? ["worker.mjs"] : [])],
 			bin: specification.bin,
-			pi: { extensions: ["./index.js"] },
+			pi: specification.skillsOnly ? { skills: ["./skills"] } : { extensions: ["./index.js"] },
 			peerDependencies: { ...peers, ...specification.peerDependencies },
 			peerDependenciesMeta: specification.peerDependenciesMeta,
 			dependencies: specification.dependencies ?? {},
 			devDependencies: specification.devDependencies ?? {},
 			scripts: { prepack: "node prepack.mjs", postpack: "node prepack.mjs" },
 		});
-		await writeFile(join(directory, "index.js"), `export default ${JSON.stringify(specification.slug)};\n`);
+		if (specification.skillsOnly) {
+			await mkdir(join(directory, "skills/review/references"), { recursive: true });
+			await writeFile(join(directory, "skills/review/SKILL.md"), "---\nname: review\ndescription: Review a change.\n---\nReview the change using references/checklist.md.\n");
+			await writeFile(join(directory, "skills/review/references/checklist.md"), "Check the declared behavior.\n");
+		} else {
+			await writeFile(join(directory, "index.js"), `export default ${JSON.stringify(specification.slug)};\n`);
+		}
 		if (specification.bin) {
 			await writeFile(join(directory, "worker.mjs"),
 				`#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(`${specification.slug}-worker`)} + "\\n");\n`,
@@ -179,9 +185,17 @@ test("createRelease publishes one packed, production-only, relocatable offline r
 		assert.deepEqual(record, { version: "0.4.0-preview.1", members: expectedMembers });
 		assert.deepEqual(result.members, expectedMembers);
 
-		for (const { slug } of specifications) {
+		for (const { slug, skillsOnly } of specifications) {
 			const directory = join(output, "packages", slug);
-			assert.equal(await readFile(join(directory, "index.js"), "utf8"), `export default ${JSON.stringify(slug)};\n`);
+			if (skillsOnly) {
+				assert.deepEqual((await readJson(join(directory, "package.json"))).pi, { skills: ["./skills"] });
+				assert.equal(await exists(join(directory, "index.js")), false, "skills-only members need no extension entry");
+				assert.equal(await readFile(join(directory, "skills/review/SKILL.md"), "utf8"),
+					await readFile(join(source, "packages", slug, "skills/review/SKILL.md"), "utf8"));
+				assert.equal(await readFile(join(directory, "skills/review/references/checklist.md"), "utf8"), "Check the declared behavior.\n");
+			} else {
+				assert.equal(await readFile(join(directory, "index.js"), "utf8"), `export default ${JSON.stringify(slug)};\n`);
+			}
 			assert.deepEqual(await readJson(join(directory, "resources/runtime.json")), { member: slug });
 			assert.equal(await readFile(join(directory, "LICENSE"), "utf8"), "MIT\n");
 			assert.equal(await exists(join(directory, "secret.txt")), false, "files allowlist excludes secrets");
@@ -213,6 +227,8 @@ test("createRelease publishes one packed, production-only, relocatable offline r
 
 		const relocated = join(base, "relocated");
 		await rename(output, relocated);
+		assert.equal(await readFile(join(relocated, "packages/p-skills/skills/review/references/checklist.md"), "utf8"),
+			"Check the declared behavior.\n", "skill references remain available after relocation");
 		const relocatedReal = await realpath(relocated);
 		for (const link of await collectLinks(relocated)) {
 			assert.equal(isAbsolute(link.link), false);
@@ -237,6 +253,38 @@ test("createRelease publishes one packed, production-only, relocatable offline r
 
 		assert.equal(await exists(join(env.HOME, ".pi")), false, "release does not touch Pi settings");
 		assert.equal(await exists(join(env.HOME, ".config/pi")), false, "release does not touch Pi config");
+	} finally {
+		await rm(base, { recursive: true, force: true });
+	}
+});
+
+test("release validates packed skill payload without relaxing extension requirements", { timeout: 180_000 }, async () => {
+	const base = await mkdtemp(join(tmpdir(), "serraly-release-skills-"));
+	try {
+		const { source, env } = await makeFixture(base);
+		const output = join(base, "releases", "invalid");
+		const manifestPath = join(source, "packages/p-skills/package.json");
+		const manifest = await readJson(manifestPath);
+
+		manifest.pi.extensions = [];
+		await writeJson(manifestPath, manifest);
+		await assert.rejects(createRelease(output, { root: source, env }), /must register at least one \.\/extension entry/);
+
+		manifest.pi.extensions = ["./missing.js"];
+		await writeJson(manifestPath, manifest);
+		await assert.rejects(createRelease(output, { root: source, env }), /missing extension entry \.\/missing\.js/);
+
+		delete manifest.pi.extensions;
+		manifest.files = ["resources/**", "LICENSE"];
+		await writeJson(manifestPath, manifest);
+		await assert.rejects(createRelease(output, { root: source, env }), /missing skill directory \.\/skills/);
+
+		manifest.files = ["skills/review/references/**", "resources/**", "LICENSE"];
+		await writeJson(manifestPath, manifest);
+		await assert.rejects(createRelease(output, { root: source, env }), /no SKILL\.md in skill directory \.\/skills/);
+
+		assert.equal(await exists(output), false, "invalid payloads never publish a release");
+		assert.deepEqual(await readdir(join(base, "releases")), [], "failed release staging is removed");
 	} finally {
 		await rm(base, { recursive: true, force: true });
 	}

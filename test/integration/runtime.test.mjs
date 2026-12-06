@@ -37,6 +37,7 @@ test("released Pi loads every imported package and completes session cleanup", {
 		"packages/pi-codex-conversion",
 		"packages/pi-codex-imagegen",
 		"packages/pi-github-watch",
+		"packages/pi-pstack",
 		"packages/pi-reactions",
 		"packages/pi-schedule",
 		"packages/pi-session-recap",
@@ -48,9 +49,19 @@ test("released Pi loads every imported package and completes session cleanup", {
 		[
 			...new Set(report.extensions.map((extension) => extension.package)),
 		].sort(),
-		report.packageDirectories.map((directory) =>
-			directory.replace("packages/", ""),
-		),
+		report.packageDirectories
+			.filter((directory) => directory !== "packages/pi-pstack")
+			.map((directory) => directory.replace("packages/", "")),
+	);
+	const pstackSkills = report.skills.filter((skill) =>
+		skill.path.startsWith("packages/pi-pstack/"),
+	);
+	assert.deepEqual(report.skillDiagnostics, []);
+	assert.equal(pstackSkills.length, 60);
+	assert.ok(pstackSkills.some((skill) => skill.name === "poteto-mode" && skill.explicitOnly));
+	assert.deepEqual(
+		pstackSkills.filter((skill) => !skill.explicitOnly).map((skill) => skill.name).sort(),
+		["control-cli", "control-ui", "deslop"],
 	);
 
 	for (const tool of [

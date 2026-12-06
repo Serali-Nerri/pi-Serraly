@@ -192,6 +192,13 @@
         "@howaboua/pi-codex-conversion",
       ],
     },
+    "packages/pi-pstack": {
+      "name": "pi-pstack",
+      "version": "0.15.50",
+      "dependencies": {
+        "commander": "14.0.0",
+      },
+    },
     "packages/pi-reactions": {
       "name": "@howaboua/pi-reactions",
       "version": "0.0.3",
@@ -649,6 +656,8 @@
 
     "chalk": ["chalk@6.0.0", "", {}, "sha512-2uNTXIuTTxk7ciZgAU1BQcgnchcG0xXnrs6jzkQfj9SsRa9M2s5zE8WT96hS6KmG4MzWHSrvH43DF1m4XRkrFg=="],
 
+    "commander": ["commander@14.0.0", "", {}, "sha512-2uM9rYjPvyq39NwLRqaiLtWHyDC1FvryJDa2ATTVims5YAS4PupsEQsDvP14FqhFr0P49CYDugi59xaxJlTXRA=="],
+
     "croner": ["croner@11.0.1", "", {}, "sha512-/fmHcoczPy5cMcmJ6ex7J7LAwb545V1dNmRrdDGP3hwStg/06IYP56YgBySCSdWGDz2PJYQyDukaR8b8R5o2HA=="],
 
     "cross-spawn": ["cross-spawn@7.0.6", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="],
@@ -742,6 +751,8 @@
     "path-key": ["path-key@3.1.1", "", {}, "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q=="],
 
     "pi-extensions": ["pi-extensions@workspace:packages/pi-extensions"],
+
+    "pi-pstack": ["pi-pstack@workspace:packages/pi-pstack"],
 
     "pi-schedule": ["pi-schedule@workspace:packages/pi-schedule"],
 
