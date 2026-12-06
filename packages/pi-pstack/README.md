@@ -41,9 +41,9 @@ The playbooks guide the model; they are not an execution engine. Some call for c
 
 ## Development
 
-From the repository root, run `bun run check -- --package pi-pstack` and `bun run test -- --package pi-pstack`. These check the helper sources and run the dependency-free watcher and Statechart suites. They do not install toolchains or renderers.
+From the repository root, run `bun run check -- --package pi-pstack` to check the helper sources. Both `bun run test -- --package pi-pstack` and `npm test` run this package's `test:watch-pr-core` and `test:statechart-fast` suites. The fast Statechart unit tests run in memory without external toolchains.
 
-With the workspace dependencies prepared, run `bun run test:watch-pr` from this package to include the CLI tests. Statechart's other upstream tests live in `skills/statechart/scripts/test/`; run them separately with the required development dependencies and toolchains (see [UPSTREAM](UPSTREAM.md)). Test or runtime downloads are not needed for skill loading.
+When changing Statechart scripts, run `bun run --cwd packages/pi-pstack test:statechart-offline` from the repository root for the full offline CLI/replay suite, including cases that skip without their toolchains. See [UPSTREAM](UPSTREAM.md) for toolchain-dependent tests. With the workspace dependencies prepared, run `bun run test:watch-pr` from this package to include the watcher CLI tests. Test or runtime downloads are not needed for skill loading.
 
 See [fixed sources and port details](UPSTREAM.md), [local changes](CHANGELOG.local.md), the [pstack license](LICENSE), and the [companion skill license](LICENSE.cursor-team-kit).
 

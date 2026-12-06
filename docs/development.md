@@ -19,6 +19,8 @@ bun run release -- --output /absolute/path/to/new-release
 
 build 构建 `pi-codex-conversion`、`pi-codex-provider`、`pi-live-voice`（`host-settings` 导出）、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 是无需构建的原生技能包。check 执行各包静态检查和根脚本语法检查。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
 
+多个包的测试并行运行，日志按包顺序输出；单包测试实时输出。集成测试文件由 Node 并行运行。Statechart 的快速和完整测试命令见 [pi-pstack 开发文档](../packages/pi-pstack/README.md#development)。
+
 单包修改先运行对应 build/check/test；跨包依赖、安装或 release 工具改变时运行完整 verify。包版本跟随各自上游基线，本地差异使用 Git 提交和包内本地 changelog 记录，不要求同步抬升所有包版本；根版本仅标识可选的整仓快照。
 
 不使用 Changesets、全仓发布工作流或 npm 发布命令。原生源码改变时显式运行 conversion 对应构建脚本，普通 TS 构建不重新编译跨平台原生程序。

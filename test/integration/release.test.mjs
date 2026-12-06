@@ -4,7 +4,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rename, r
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
-import test from "node:test";
+import { describe, test } from "node:test";
 import { createRelease } from "../../scripts/lib/release.mjs";
 import { releaseTarget } from "../../scripts/release.mjs";
 
@@ -150,197 +150,199 @@ async function installedPackageNames(directory) {
 	return names;
 }
 
-test("createRelease publishes one packed, production-only, relocatable offline release", { timeout: 180_000 }, async () => {
-	const base = await mkdtemp(join(tmpdir(), "serraly-release-"));
-	try {
-		const { source, marker, env } = await makeFixture(base);
-		const output = join(base, "releases", "0.4.0-preview.1");
+describe("release", { concurrency: true }, () => {
+	test("createRelease publishes one packed, production-only, relocatable offline release", { timeout: 180_000 }, async () => {
+		const base = await mkdtemp(join(tmpdir(), "serraly-release-"));
+		try {
+			const { source, marker, env } = await makeFixture(base);
+			const output = join(base, "releases", "0.4.0-preview.1");
 
-		await assert.rejects(createRelease("relative/release", { root: source, env }), /absolute path/);
-		await assert.rejects(createRelease(join(source, "release"), { root: source, env }), /outside the development tree/);
-		assert.equal(await exists(join(base, "relative")), false);
-		assert.equal(await exists(join(source, "release")), false);
-		const existingEmpty = join(base, "releases", "existing-empty");
-		await mkdir(existingEmpty, { recursive: true });
-		await assert.rejects(createRelease(existingEmpty, { root: source, env }), /already exists/);
-		assert.deepEqual(await readdir(existingEmpty), [], "an existing empty destination is never replaced");
+			await assert.rejects(createRelease("relative/release", { root: source, env }), /absolute path/);
+			await assert.rejects(createRelease(join(source, "release"), { root: source, env }), /outside the development tree/);
+			assert.equal(await exists(join(base, "relative")), false);
+			assert.equal(await exists(join(source, "release")), false);
+			const existingEmpty = join(base, "releases", "existing-empty");
+			await mkdir(existingEmpty, { recursive: true });
+			await assert.rejects(createRelease(existingEmpty, { root: source, env }), /already exists/);
+			assert.deepEqual(await readdir(existingEmpty), [], "an existing empty destination is never replaced");
 
-		const result = await createRelease(output, { root: source, env });
-		assert.equal(result.path, output);
-		assert.equal(await exists(join(source, "node_modules")), false, "release installs only into its staged copy");
-		assert.equal(await exists(marker), false, "release never runs prepack or build scripts");
+			const result = await createRelease(output, { root: source, env });
+			assert.equal(result.path, output);
+			assert.equal(await exists(join(source, "node_modules")), false, "release installs only into its staged copy");
+			assert.equal(await exists(marker), false, "release never runs prepack or build scripts");
 
-		const sourceManifest = await readJson(join(source, "package.json"));
-		const releaseManifest = await readJson(join(output, "package.json"));
-		assert.deepEqual(releaseManifest, sourceManifest, "release keeps the full locked root manifest");
-		assert.deepEqual(releaseManifest.pi, emptyPi);
-		assert.deepEqual(releaseManifest.workspaces, ["packages/*"]);
-		assert.deepEqual(releaseManifest.dependencies, {});
-		assert.deepEqual(releaseManifest.devDependencies, { "@fx/p-d": "1.0.0" });
-		assert.equal(await readFile(join(output, "bun.lock"), "utf8"), await readFile(join(source, "bun.lock"), "utf8"));
+			const sourceManifest = await readJson(join(source, "package.json"));
+			const releaseManifest = await readJson(join(output, "package.json"));
+			assert.deepEqual(releaseManifest, sourceManifest, "release keeps the full locked root manifest");
+			assert.deepEqual(releaseManifest.pi, emptyPi);
+			assert.deepEqual(releaseManifest.workspaces, ["packages/*"]);
+			assert.deepEqual(releaseManifest.dependencies, {});
+			assert.deepEqual(releaseManifest.devDependencies, { "@fx/p-d": "1.0.0" });
+			assert.equal(await readFile(join(output, "bun.lock"), "utf8"), await readFile(join(source, "bun.lock"), "utf8"));
 
-		const expectedMembers = Object.fromEntries(specifications.map(({ slug }) =>
-			[`@fx/${slug}`, { version: "1.0.0", path: `packages/${slug}` }]));
-		const record = await readJson(join(output, "release.json"));
-		assert.deepEqual(record, { version: "0.4.0-preview.1", members: expectedMembers });
-		assert.deepEqual(result.members, expectedMembers);
+			const expectedMembers = Object.fromEntries(specifications.map(({ slug }) =>
+				[`@fx/${slug}`, { version: "1.0.0", path: `packages/${slug}` }]));
+			const record = await readJson(join(output, "release.json"));
+			assert.deepEqual(record, { version: "0.4.0-preview.1", members: expectedMembers });
+			assert.deepEqual(result.members, expectedMembers);
 
-		for (const { slug, skillsOnly } of specifications) {
-			const directory = join(output, "packages", slug);
-			if (skillsOnly) {
-				assert.deepEqual((await readJson(join(directory, "package.json"))).pi, { skills: ["./skills"] });
-				assert.equal(await exists(join(directory, "index.js")), false, "skills-only members need no extension entry");
-				assert.equal(await readFile(join(directory, "skills/review/SKILL.md"), "utf8"),
-					await readFile(join(source, "packages", slug, "skills/review/SKILL.md"), "utf8"));
-				assert.equal(await readFile(join(directory, "skills/review/references/checklist.md"), "utf8"), "Check the declared behavior.\n");
-			} else {
-				assert.equal(await readFile(join(directory, "index.js"), "utf8"), `export default ${JSON.stringify(slug)};\n`);
+			for (const { slug, skillsOnly } of specifications) {
+				const directory = join(output, "packages", slug);
+				if (skillsOnly) {
+					assert.deepEqual((await readJson(join(directory, "package.json"))).pi, { skills: ["./skills"] });
+					assert.equal(await exists(join(directory, "index.js")), false, "skills-only members need no extension entry");
+					assert.equal(await readFile(join(directory, "skills/review/SKILL.md"), "utf8"),
+						await readFile(join(source, "packages", slug, "skills/review/SKILL.md"), "utf8"));
+					assert.equal(await readFile(join(directory, "skills/review/references/checklist.md"), "utf8"), "Check the declared behavior.\n");
+				} else {
+					assert.equal(await readFile(join(directory, "index.js"), "utf8"), `export default ${JSON.stringify(slug)};\n`);
+				}
+				assert.deepEqual(await readJson(join(directory, "resources/runtime.json")), { member: slug });
+				assert.equal(await readFile(join(directory, "LICENSE"), "utf8"), "MIT\n");
+				assert.equal(await exists(join(directory, "secret.txt")), false, "files allowlist excludes secrets");
+				assert.equal(await exists(join(directory, "prepack.mjs")), false, "scripts outside the allowlist are not packed");
 			}
-			assert.deepEqual(await readJson(join(directory, "resources/runtime.json")), { member: slug });
-			assert.equal(await readFile(join(directory, "LICENSE"), "utf8"), "MIT\n");
-			assert.equal(await exists(join(directory, "secret.txt")), false, "files allowlist excludes secrets");
-			assert.equal(await exists(join(directory, "prepack.mjs")), false, "scripts outside the allowlist are not packed");
+
+			const links = await collectLinks(output);
+			const releaseReal = await realpath(output);
+			for (const link of links) {
+				assert.equal(isAbsolute(link.link), false, `relocatable relative link: ${link.path}`);
+				assert.ok(link.target === releaseReal || link.target.startsWith(`${releaseReal}${sep}`), `link stays inside: ${link.path}`);
+				assert.equal(link.target === source || link.target.startsWith(`${source}${sep}`), false, `link never reaches the development tree: ${link.path}`);
+			}
+			const localDependencies = new Set();
+			for (const link of links.filter(({ path }) => path.includes(`${sep}node_modules${sep}`) && !path.includes(`${sep}.bin${sep}`))) {
+				localDependencies.add((await readJson(join(link.target, "package.json"))).name);
+			}
+			assert.deepEqual([...localDependencies].sort(), ["@fx/p-a", "@fx/p-c", "@fx/p-e", "@fx/p-prod"],
+				"runtime dependencies and supplied workspace peers remain importable");
+			const installed = await installedPackageNames(output);
+			for (const excluded of ["@fx/p-c-dev", "@fx/p-d", "@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "@earendil-works/pi-tui", "typebox"]) {
+				assert.equal(installed.has(excluded), false, `${excluded} must not be installed`);
+			}
+
+			const releaseRecord = await readFile(join(output, "release.json"), "utf8");
+			await assert.rejects(createRelease(output, { root: source, env }), /already exists/);
+			assert.equal(await readFile(join(output, "release.json"), "utf8"), releaseRecord, "a live release is immutable");
+			assert.deepEqual((await readdir(join(base, "releases"))).filter((name) => name.startsWith(".pi-serraly-release-")), []);
+
+			const relocated = join(base, "relocated");
+			await rename(output, relocated);
+			assert.equal(await readFile(join(relocated, "packages/p-skills/skills/review/references/checklist.md"), "utf8"),
+				"Check the declared behavior.\n", "skill references remain available after relocation");
+			const relocatedReal = await realpath(relocated);
+			for (const link of await collectLinks(relocated)) {
+				assert.equal(isAbsolute(link.link), false);
+				assert.ok(link.target === relocatedReal || link.target.startsWith(`${relocatedReal}${sep}`), `relocated link: ${link.path}`);
+				assert.equal(link.target === output || link.target.startsWith(`${output}${sep}`), false, "relocation rewires every link");
+			}
+			const imported = await run(process.execPath, [
+				"--input-type=module", "-e", "import('@fx/p-a').then((module) => process.stdout.write(module.default))",
+			], { cwd: join(relocated, "packages/p-b"), env, timeout: 30_000 });
+			assert.equal(imported.stdout, "p-a", "the relocated production dependency graph is usable");
+			const peer = await run(process.execPath, [
+				"--input-type=module", "-e", "import('@fx/p-c').then((module) => process.stdout.write(module.default))",
+			], { cwd: join(relocated, "packages/p-e"), env, timeout: 30_000 });
+			assert.equal(peer.stdout, "p-c", "a supplied optional peer remains importable after relocation");
+
+			const workerLink = join(relocated, "node_modules", ".bin", "fx-p-b-worker");
+			const workerTarget = await realpath(workerLink);
+			assert.equal(workerTarget, join(relocatedReal, "packages/p-b/worker.mjs"),
+				"a declared member bin resolves to its packed payload after relocation");
+			const worker = await run(process.execPath, [workerTarget], { cwd: join(relocated, "packages/p-b"), env, timeout: 30_000 });
+			assert.equal(worker.stdout, "p-b-worker\n", "the relocated member bin remains executable");
+
+			assert.equal(await exists(join(env.HOME, ".pi")), false, "release does not touch Pi settings");
+			assert.equal(await exists(join(env.HOME, ".config/pi")), false, "release does not touch Pi config");
+		} finally {
+			await rm(base, { recursive: true, force: true });
 		}
+	});
 
-		const links = await collectLinks(output);
-		const releaseReal = await realpath(output);
-		for (const link of links) {
-			assert.equal(isAbsolute(link.link), false, `relocatable relative link: ${link.path}`);
-			assert.ok(link.target === releaseReal || link.target.startsWith(`${releaseReal}${sep}`), `link stays inside: ${link.path}`);
-			assert.equal(link.target === source || link.target.startsWith(`${source}${sep}`), false, `link never reaches the development tree: ${link.path}`);
+	test("release validates packed skill payload without relaxing extension requirements", { timeout: 180_000 }, async () => {
+		const base = await mkdtemp(join(tmpdir(), "serraly-release-skills-"));
+		try {
+			const { source, env } = await makeFixture(base);
+			const output = join(base, "releases", "invalid");
+			const manifestPath = join(source, "packages/p-skills/package.json");
+			const manifest = await readJson(manifestPath);
+
+			manifest.pi.extensions = [];
+			await writeJson(manifestPath, manifest);
+			await assert.rejects(createRelease(output, { root: source, env }), /must register at least one \.\/extension entry/);
+
+			manifest.pi.extensions = ["./missing.js"];
+			await writeJson(manifestPath, manifest);
+			await assert.rejects(createRelease(output, { root: source, env }), /missing extension entry \.\/missing\.js/);
+
+			delete manifest.pi.extensions;
+			manifest.files = ["resources/**", "LICENSE"];
+			await writeJson(manifestPath, manifest);
+			await assert.rejects(createRelease(output, { root: source, env }), /missing skill directory \.\/skills/);
+
+			manifest.files = ["skills/review/references/**", "resources/**", "LICENSE"];
+			await writeJson(manifestPath, manifest);
+			await assert.rejects(createRelease(output, { root: source, env }), /no SKILL\.md in skill directory \.\/skills/);
+
+			assert.equal(await exists(output), false, "invalid payloads never publish a release");
+			assert.deepEqual(await readdir(join(base, "releases")), [], "failed release staging is removed");
+		} finally {
+			await rm(base, { recursive: true, force: true });
 		}
-		const localDependencies = new Set();
-		for (const link of links.filter(({ path }) => path.includes(`${sep}node_modules${sep}`) && !path.includes(`${sep}.bin${sep}`))) {
-			localDependencies.add((await readJson(join(link.target, "package.json"))).name);
+	});
+
+	test("concurrent publications cannot replace a reserved destination", { timeout: 180_000 }, async () => {
+		const base = await mkdtemp(join(tmpdir(), "serraly-release-race-"));
+		try {
+			const { source, marker, env } = await makeFixture(base);
+			const output = join(base, "releases", "0.4.0-preview.1");
+			const outcomes = await Promise.allSettled([
+				createRelease(output, { root: source, env }),
+				createRelease(output, { root: source, env }),
+			]);
+			const successes = outcomes.filter((outcome) => outcome.status === "fulfilled");
+			const failures = outcomes.filter((outcome) => outcome.status === "rejected");
+			assert.equal(successes.length, 1, "exactly one concurrent publication wins");
+			assert.equal(failures.length, 1, "the other publication is rejected");
+			assert.match(failures[0].reason.message, /already exists|immutable/);
+			assert.equal((await readJson(join(output, "release.json"))).version, "0.4.0-preview.1");
+			assert.equal(await exists(marker), false);
+			assert.deepEqual((await readdir(join(base, "releases"))).filter((name) => name.startsWith(".pi-serraly-release-")), []);
+		} finally {
+			await rm(base, { recursive: true, force: true });
 		}
-		assert.deepEqual([...localDependencies].sort(), ["@fx/p-a", "@fx/p-c", "@fx/p-e", "@fx/p-prod"],
-			"runtime dependencies and supplied workspace peers remain importable");
-		const installed = await installedPackageNames(output);
-		for (const excluded of ["@fx/p-c-dev", "@fx/p-d", "@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "@earendil-works/pi-tui", "typebox"]) {
-			assert.equal(installed.has(excluded), false, `${excluded} must not be installed`);
+	});
+
+	test("the CLI defaults to the versioned user release path and rejects non-absolute or in-tree outputs", async () => {
+		const base = await mkdtemp(join(tmpdir(), "serraly-release-cli-"));
+		try {
+			const source = join(base, "source");
+			const home = join(base, "home");
+			await mkdir(source, { recursive: true });
+			await writeJson(join(source, "package.json"), { name: "fixture", version: "0.4.0-preview.1", private: true });
+			assert.deepEqual(await releaseTarget([], { root: source, home }), {
+				output: join(home, ".local/share/pi-Serraly/releases/0.4.0-preview.1"),
+			});
+			assert.deepEqual(await releaseTarget(["--output", join(base, "elsewhere")], { root: source, home }), {
+				output: join(base, "elsewhere"),
+			});
+			await assert.rejects(releaseTarget(["--output", "relative"], { root: source, home }), /absolute path/);
+			await assert.rejects(releaseTarget(["--nope"], { root: source, home }), /Usage/);
+			await assert.rejects(releaseTarget(["--output"], { root: source, home }), /Usage/);
+
+			const env = await isolatedEnvironment(base);
+			const relative = spawnSync(process.execPath, [cli, "--output", "relative"], { cwd: repository, env, encoding: "utf8" });
+			assert.notEqual(relative.status, 0);
+			assert.match(relative.stderr, /absolute path/);
+			const inside = spawnSync(process.execPath, [cli, "--output", join(repository, "release-should-not-exist")], {
+				cwd: repository, env, encoding: "utf8",
+			});
+			assert.notEqual(inside.status, 0);
+			assert.match(inside.stderr, /outside the development tree/);
+			assert.equal(await exists(join(repository, "release-should-not-exist")), false);
+			assert.equal(await exists(join(env.HOME, ".pi")), false);
+		} finally {
+			await rm(base, { recursive: true, force: true });
 		}
-
-		const releaseRecord = await readFile(join(output, "release.json"), "utf8");
-		await assert.rejects(createRelease(output, { root: source, env }), /already exists/);
-		assert.equal(await readFile(join(output, "release.json"), "utf8"), releaseRecord, "a live release is immutable");
-		assert.deepEqual((await readdir(join(base, "releases"))).filter((name) => name.startsWith(".pi-serraly-release-")), []);
-
-		const relocated = join(base, "relocated");
-		await rename(output, relocated);
-		assert.equal(await readFile(join(relocated, "packages/p-skills/skills/review/references/checklist.md"), "utf8"),
-			"Check the declared behavior.\n", "skill references remain available after relocation");
-		const relocatedReal = await realpath(relocated);
-		for (const link of await collectLinks(relocated)) {
-			assert.equal(isAbsolute(link.link), false);
-			assert.ok(link.target === relocatedReal || link.target.startsWith(`${relocatedReal}${sep}`), `relocated link: ${link.path}`);
-			assert.equal(link.target === output || link.target.startsWith(`${output}${sep}`), false, "relocation rewires every link");
-		}
-		const imported = await run(process.execPath, [
-			"--input-type=module", "-e", "import('@fx/p-a').then((module) => process.stdout.write(module.default))",
-		], { cwd: join(relocated, "packages/p-b"), env, timeout: 30_000 });
-		assert.equal(imported.stdout, "p-a", "the relocated production dependency graph is usable");
-		const peer = await run(process.execPath, [
-			"--input-type=module", "-e", "import('@fx/p-c').then((module) => process.stdout.write(module.default))",
-		], { cwd: join(relocated, "packages/p-e"), env, timeout: 30_000 });
-		assert.equal(peer.stdout, "p-c", "a supplied optional peer remains importable after relocation");
-
-		const workerLink = join(relocated, "node_modules", ".bin", "fx-p-b-worker");
-		const workerTarget = await realpath(workerLink);
-		assert.equal(workerTarget, join(relocatedReal, "packages/p-b/worker.mjs"),
-			"a declared member bin resolves to its packed payload after relocation");
-		const worker = await run(process.execPath, [workerTarget], { cwd: join(relocated, "packages/p-b"), env, timeout: 30_000 });
-		assert.equal(worker.stdout, "p-b-worker\n", "the relocated member bin remains executable");
-
-		assert.equal(await exists(join(env.HOME, ".pi")), false, "release does not touch Pi settings");
-		assert.equal(await exists(join(env.HOME, ".config/pi")), false, "release does not touch Pi config");
-	} finally {
-		await rm(base, { recursive: true, force: true });
-	}
-});
-
-test("release validates packed skill payload without relaxing extension requirements", { timeout: 180_000 }, async () => {
-	const base = await mkdtemp(join(tmpdir(), "serraly-release-skills-"));
-	try {
-		const { source, env } = await makeFixture(base);
-		const output = join(base, "releases", "invalid");
-		const manifestPath = join(source, "packages/p-skills/package.json");
-		const manifest = await readJson(manifestPath);
-
-		manifest.pi.extensions = [];
-		await writeJson(manifestPath, manifest);
-		await assert.rejects(createRelease(output, { root: source, env }), /must register at least one \.\/extension entry/);
-
-		manifest.pi.extensions = ["./missing.js"];
-		await writeJson(manifestPath, manifest);
-		await assert.rejects(createRelease(output, { root: source, env }), /missing extension entry \.\/missing\.js/);
-
-		delete manifest.pi.extensions;
-		manifest.files = ["resources/**", "LICENSE"];
-		await writeJson(manifestPath, manifest);
-		await assert.rejects(createRelease(output, { root: source, env }), /missing skill directory \.\/skills/);
-
-		manifest.files = ["skills/review/references/**", "resources/**", "LICENSE"];
-		await writeJson(manifestPath, manifest);
-		await assert.rejects(createRelease(output, { root: source, env }), /no SKILL\.md in skill directory \.\/skills/);
-
-		assert.equal(await exists(output), false, "invalid payloads never publish a release");
-		assert.deepEqual(await readdir(join(base, "releases")), [], "failed release staging is removed");
-	} finally {
-		await rm(base, { recursive: true, force: true });
-	}
-});
-
-test("concurrent publications cannot replace a reserved destination", { timeout: 180_000 }, async () => {
-	const base = await mkdtemp(join(tmpdir(), "serraly-release-race-"));
-	try {
-		const { source, marker, env } = await makeFixture(base);
-		const output = join(base, "releases", "0.4.0-preview.1");
-		const outcomes = await Promise.allSettled([
-			createRelease(output, { root: source, env }),
-			createRelease(output, { root: source, env }),
-		]);
-		const successes = outcomes.filter((outcome) => outcome.status === "fulfilled");
-		const failures = outcomes.filter((outcome) => outcome.status === "rejected");
-		assert.equal(successes.length, 1, "exactly one concurrent publication wins");
-		assert.equal(failures.length, 1, "the other publication is rejected");
-		assert.match(failures[0].reason.message, /already exists|immutable/);
-		assert.equal((await readJson(join(output, "release.json"))).version, "0.4.0-preview.1");
-		assert.equal(await exists(marker), false);
-		assert.deepEqual((await readdir(join(base, "releases"))).filter((name) => name.startsWith(".pi-serraly-release-")), []);
-	} finally {
-		await rm(base, { recursive: true, force: true });
-	}
-});
-
-test("the CLI defaults to the versioned user release path and rejects non-absolute or in-tree outputs", async () => {
-	const base = await mkdtemp(join(tmpdir(), "serraly-release-cli-"));
-	try {
-		const source = join(base, "source");
-		const home = join(base, "home");
-		await mkdir(source, { recursive: true });
-		await writeJson(join(source, "package.json"), { name: "fixture", version: "0.4.0-preview.1", private: true });
-		assert.deepEqual(await releaseTarget([], { root: source, home }), {
-			output: join(home, ".local/share/pi-Serraly/releases/0.4.0-preview.1"),
-		});
-		assert.deepEqual(await releaseTarget(["--output", join(base, "elsewhere")], { root: source, home }), {
-			output: join(base, "elsewhere"),
-		});
-		await assert.rejects(releaseTarget(["--output", "relative"], { root: source, home }), /absolute path/);
-		await assert.rejects(releaseTarget(["--nope"], { root: source, home }), /Usage/);
-		await assert.rejects(releaseTarget(["--output"], { root: source, home }), /Usage/);
-
-		const env = await isolatedEnvironment(base);
-		const relative = spawnSync(process.execPath, [cli, "--output", "relative"], { cwd: repository, env, encoding: "utf8" });
-		assert.notEqual(relative.status, 0);
-		assert.match(relative.stderr, /absolute path/);
-		const inside = spawnSync(process.execPath, [cli, "--output", join(repository, "release-should-not-exist")], {
-			cwd: repository, env, encoding: "utf8",
-		});
-		assert.notEqual(inside.status, 0);
-		assert.match(inside.stderr, /outside the development tree/);
-		assert.equal(await exists(join(repository, "release-should-not-exist")), false);
-		assert.equal(await exists(join(env.HOME, ".pi")), false);
-	} finally {
-		await rm(base, { recursive: true, force: true });
-	}
+	});
 });

@@ -35,7 +35,7 @@ export async function runIsolated(command, args, { cwd = root, env = {}, timeout
 	}
 	const log = join(home, "network-denied.log");
 	try {
-		const result = await new Promise((resolve, reject) => {
+		const { timedOut, ...result } = await new Promise((resolve, reject) => {
 			const child = spawn(command, args, {
 				cwd, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"],
 				env: {
@@ -66,15 +66,17 @@ export async function runIsolated(command, args, { cwd = root, env = {}, timeout
 			child.once("close", (code, signal) => {
 				clearTimeout(timer);
 				kill(); // Reap any descendants that outlived a successful parent too.
-				if (timedOut) reject(new Error(`${command} timed out after ${timeoutMs}ms`));
-				else resolve({ code, signal, stdout, stderr });
+				resolve({ code, signal, stdout, stderr, timedOut });
 			});
 		});
+		const output = `\n${result.stderr}\n${result.stdout}`;
+		const bufferedOutput = echo ? "" : output;
+		if (timedOut) throw new Error(`${command} timed out after ${timeoutMs}ms${bufferedOutput}`);
 		let denied = "";
 		try { denied = await readFile(log, "utf8"); }
 		catch (error) { if (error.code !== "ENOENT") throw error; }
-		if (denied) throw new Error(`Network access denied:\n${denied}`);
-		if (result.code !== 0) throw new Error(`${command} exited ${result.code ?? result.signal}\n${result.stderr}\n${result.stdout}`);
+		if (denied) throw new Error(`Network access denied:\n${denied}${bufferedOutput}`);
+		if (result.code !== 0) throw new Error(`${command} exited ${result.code ?? result.signal}${output}`);
 		return result;
 	} finally {
 		await rm(home, { recursive: true, force: true });

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import {
   ChecksUnavailable,
   WatcherQueryError,
@@ -24,6 +25,7 @@ import {
 } from "./fakes.test-helper.ts";
 import { parsePrNumber } from "./types.ts";
 
+const execFileAsync = promisify(execFile);
 const context = {
   owner: "owner",
   repo: "repo",
@@ -469,7 +471,7 @@ describe("context and stack discovery", () => {
     expect(JSON.parse(child.stdout).map((item: { number: number }) => item.number)).toEqual([42]);
   });
 
-  it("requests and parses fork identity from gh before stack discovery", () => {
+  it("requests and parses fork identity from gh before stack discovery", async () => {
     const directory = mkdtempSync(join(tmpdir(), "watch-pr-fork-"));
     try {
       writeFileSync(join(directory, "gh"), `#!/bin/sh
@@ -481,13 +483,11 @@ printf '%s\\n' '[{"number":42,"headRefName":"feature","baseRefName":"main","isCr
 `, { mode: 0o755 });
       const program = `import { GhGitHubReader } from ${JSON.stringify(import.meta.dir + "/github.ts")};
         console.log(JSON.stringify(await new GhGitHubReader().openPullRequests({ owner: "owner", repo: "repo" })));`;
-      const child = spawnSync(process.execPath, ["-e", program], {
+      const { stdout } = await execFileAsync("node", ["--input-type=module", "-e", program], {
         encoding: "utf8", timeout: 2000,
         env: { ...process.env, PATH: directory + ":" + process.env.PATH },
       });
-      expect(child.error).toBeUndefined();
-      expect(child.status).toBe(0);
-      expect(JSON.parse(child.stdout)).toEqual([
+      expect(JSON.parse(stdout)).toEqual([
         { number: 42, headRefName: "feature", baseRefName: "main", isCrossRepository: true },
       ]);
     } finally {

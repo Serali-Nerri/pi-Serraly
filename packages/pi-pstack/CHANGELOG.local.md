@@ -11,3 +11,5 @@
 - Restore upstream Bugbot support and the triage reference verbatim. Keep the Node launcher and pinned workspace dependency so `watch-pr` does not install dependencies at launch.
 - Match unattended wakes to host capabilities. Document optional pi-schedule for timed or cron wakes and pi-github-watch for GitHub events instead of binding the playbook to one extension.
 - Retain Statechart and the decision-log helper. Give terminal users actual screenshot and video paths, and present Mermaid diagrams in fenced blocks.
+- Run `test:watch-pr-core` and the in-memory `test:statechart-fast` suites by default to shorten workspace tests. Keep the full offline Statechart CLI/replay suite in `test:statechart-offline` for changes to Statechart scripts.
+- Run the watch-pr fork identity fixture asynchronously under Node, matching the launcher and avoiding intermittent synchronous subprocess timeouts.
