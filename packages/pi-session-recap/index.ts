@@ -15,8 +15,15 @@ export default function sessionRecap(pi: ExtensionAPI): void {
 	let context: ExtensionContext;
 	let controller: RecapController | undefined;
 	let unsubscribe: (() => void) | undefined;
-	const generate = createGenerator(loaded.config, () => context);
+	let sessionLifetime = 0;
+	const generate = createGenerator(
+		loaded.config,
+		() => context,
+		() => sessionLifetime,
+		record => pi.appendUsage?.(record),
+	);
 	const stop = (): void => {
+		sessionLifetime++;
 		unsubscribe?.();
 		unsubscribe = undefined;
 		controller?.dispose();

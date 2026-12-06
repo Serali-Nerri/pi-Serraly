@@ -453,9 +453,15 @@ test("cleanup restores the native footer once, releases events, and never clears
 test("updates model, thinking, session, Git, context, and extension statuses without rereading history", async (t) => {
 	const cwd = mkdtempSync(join(tmpdir(), "pi-ui-footer-"));
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
-	const git = (...args: string[]) => execFileSync("git", args, { cwd, timeout: 5_000, stdio: "ignore" });
+	const git = (...args: string[]) =>
+		execFileSync("git", args, { cwd, timeout: 5_000, input: "", encoding: "utf8" }).trim();
 	git("init", "-b", "main");
-	git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-m", "initial");
+	const emptyTree = git("mktree");
+	const initial = git(
+		"-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+		"commit-tree", emptyTree, "-m", "initial",
+	);
+	git("update-ref", "HEAD", initial);
 	const statuses = new Map<string, string>([["alpha", "first"]]);
 	const h = harness(t, {
 		cwd,

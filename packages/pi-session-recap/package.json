@@ -6,7 +6,7 @@
 	"description": "Ephemeral session recaps for Pi's interactive TUI",
 	"license": "MIT AND Apache-2.0",
 	"engines": { "node": ">=22.19.0" },
-	"files": ["index.ts", "src", "README.md", "UPSTREAM.md", "LICENSE", "NOTICE", "licenses"],
+	"files": ["index.ts", "src", "README.md", "UPSTREAM.md", "CHANGELOG.local.md", "LICENSE", "NOTICE", "licenses"],
 	"main": "./index.ts",
 	"exports": "./index.ts",
 	"pi": { "extensions": ["./index.ts"] },

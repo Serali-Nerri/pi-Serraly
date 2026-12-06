@@ -110,13 +110,14 @@ export function registerSessionTitle(pi: ExtensionAPI): { start(ctx: ExtensionCo
 		const config = session.getConfig();
 		const model = config.sessionNameModel ? session.registry.find(config.sessionNameModel.provider, config.sessionNameModel.id) : session.model;
 		if (!model) return { cancel() {}, result: Promise.resolve({ error: "The naming model is unavailable. Choose a model in /ui." }) };
+		const expectedSessionId = session.manager.getSessionId();
 		const controller = new AbortController();
-		const sessionId = randomUUID();
+		const providerSessionId = randomUUID();
 		let cancelled!: () => void;
 		const cancellation = new Promise<undefined>((resolve) => { cancelled = () => resolve(undefined); });
 		let timedOut = false;
 		const timer = setTimeout(() => { timedOut = true; cancelRequest(); }, TIMEOUT_MS);
-		const cancelRequest = (): void => { clearTimeout(timer); controller.abort(); cancelled(); cleanup(sessionId); };
+		const cancelRequest = (): void => { clearTimeout(timer); controller.abort(); cancelled(); cleanup(providerSessionId); };
 		const result = (async (): Promise<TitleSuggestion> => {
 			try {
 				const reasoning = clampThinkingLevel(model, "minimal");
@@ -127,13 +128,27 @@ export function registerSessionTitle(pi: ExtensionAPI): { start(ctx: ExtensionCo
 						{ role: "user", content: prompt.input, timestamp: Date.now() },
 					],
 				}, {
-					signal: controller.signal, sessionId, maxTokens: Math.min(maxTokens, model.maxTokens || maxTokens),
+					signal: controller.signal, sessionId: providerSessionId, maxTokens: Math.min(maxTokens, model.maxTokens || maxTokens),
 					...(reasoning === "off" ? {} : { reasoning, thinkingBudgets: { minimal: 1_024, low: 1_024, medium: 1_024, high: 1_024 } }),
 					timeoutMs: TIMEOUT_MS, maxRetries: 0, maxRetryDelayMs: 0,
 					cacheRetention: "none", disableContinuation: true, transport: "sse",
 				}).result();
-				// Providers may finish after cancellation; release only this request's resources again then.
-				void result.then(() => cleanup(sessionId), () => cleanup(sessionId));
+				// A discarded title can still have used tokens. Observe the provider result even if cancellation wins.
+				void result.then((response) => {
+					cleanup(providerSessionId);
+					if (active !== session || session.manager.getSessionId() !== expectedSessionId) return;
+					const { usage } = response;
+					if (!(usage.totalTokens || usage.input || usage.output || usage.cacheRead || usage.cacheWrite || usage.cost.total)) return;
+					try {
+						pi.appendUsage?.({
+							kind: "session-title",
+							provider: response.provider,
+							model: response.responseModel ?? response.model,
+							usage,
+							note: `api: ${response.api}`,
+						});
+					} catch { /* Accounting must not interrupt title generation. */ }
+				}, () => cleanup(providerSessionId));
 				const response = await Promise.race([result, cancellation]);
 				if (!response || controller.signal.aborted) return timedOut ? { error: "Naming timed out. You can enter a name manually." } : {};
 				if (response.stopReason !== "stop" && response.stopReason !== "length") {

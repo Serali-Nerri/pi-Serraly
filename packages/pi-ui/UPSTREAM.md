@@ -10,6 +10,8 @@ Thinking 的既有设计来自 MIT 的 pi-cc-extensions / pi-compact-thinking，
 
 移除 Footer 的活动行，回合末尾的净工作耗时提示保持独立；当前展示契约见 [README.md](README.md#展示)。
 
+会话命名的独立请求通过 Pi 1.8.0 的公开用量接口计入会话统计，不移植 Codex 用量实现。变更见 [CHANGELOG.local.md](CHANGELOG.local.md)。
+
 ## Git Footer
 
 Git 状态读取、计数规则、配色、显示顺序和自动图标模式来自 [OldSuns/pi-open-tui](https://github.com/OldSuns/pi-open-tui)，版本 `0.4.5`，固定提交 `d1b0cb423e71022094d9b6628583883dc4376a01` 的 `extensions/open-tui/git.ts`、`footer.ts`、`icons.ts` 和 `utils.ts`。MIT 许可保留在 [licenses/pi-open-tui-LICENSE](licenses/pi-open-tui-LICENSE)；上游注明 Git porcelain 解析借鉴 [pi-zentui](https://github.com/lmilojevicc/pi-zentui)。

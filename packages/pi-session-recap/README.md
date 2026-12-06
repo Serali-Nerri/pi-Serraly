@@ -16,6 +16,8 @@ pi install /path/to/pi-Serraly/packages/pi-session-recap
 
 生成时 footer 显示 `drafting recap...`，完成后编辑器上方显示 `Recap:` 和可选的 `Next:`，最多 10 个渲染行。下一次提交消息/命令或新 turn 会清除卡片；空 Enter 也会清除。普通编辑和滚动保留卡片。结果只存在内存中，不写 transcript，不进入模型上下文，恢复会话不会重现。
 
+从 Pi 1.8.0 起，手动和自动 recap 报告的非零用量以 `session-recap` 计入 `/session` 会话统计。取消或失败的请求也可能消耗用量；切换或关闭会话后返回的用量不入账。不支持该接口的 Pi 不记录这部分用量。
+
 摘要只使用当前分支的可见 user/assistant 文本，忽略工具结果和 thinking。保留最近 8 个已完成 exchange 及最新未回复请求，提示词与历史总计不超过 32 KiB。已有工具步骤但尚未结束的 exchange 整段排除。Streaming 时 `/recap` 立即使用这些已完成历史，不等待 agent。
 
 自动请求在按键/新 turn 时取消；手动请求在提交新消息/新 turn 或切换会话时取消。自动失败 30 秒后重试一次，最终失败静默停止，直到下次活动重新计时。手动失败通知用户；同时只能生成一份 recap。
@@ -40,4 +42,4 @@ pi install /path/to/pi-Serraly/packages/pi-session-recap
 
 ## 来源与许可
 
-原创实现使用 MIT；提示词及历史选择算法改编自 OpenAI Codex，使用 Apache-2.0。固定来源、修改与条款见 [UPSTREAM.md](UPSTREAM.md)、[NOTICE](NOTICE) 和 [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt)。
+原创实现使用 MIT；提示词及历史选择算法改编自 OpenAI Codex，使用 Apache-2.0。固定来源、修改与条款见 [UPSTREAM.md](UPSTREAM.md)、[NOTICE](NOTICE) 和 [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt)。本地变更见 [CHANGELOG.local.md](CHANGELOG.local.md)。

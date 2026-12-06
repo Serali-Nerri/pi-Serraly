@@ -6,7 +6,7 @@
 	"description": "Thinking, footer, sticky prompts and automatic session names for Pi",
 	"license": "MIT",
 	"engines": { "node": ">=22.19.0" },
-	"files": ["dist", "types", "README.md", "UPSTREAM.md", "LICENSE", "licenses"],
+	"files": ["dist", "types", "README.md", "UPSTREAM.md", "CHANGELOG.local.md", "LICENSE", "licenses"],
 	"main": "./dist/index.ts",
 	"types": "./types/index.d.ts",
 	"pi": { "extensions": ["./dist/index.ts"] },

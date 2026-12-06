@@ -127,7 +127,7 @@ test("saved completions render after reopen only with their visible history and 
 	t.mock.timers.tick(2_000);
 	h.emit("agent_settled");
 	h.completion.stop();
-	const reopened = harness(SessionManager.open(session.getSessionFile()!));
+	const reopened = harness(SessionManager.open(session.getSessionFile()!, directory));
 	assert.equal(reopened.entries().length, 1);
 	assert.equal(reopened.render(reopened.entries()[0]!)?.[0]?.trim(), "Worked for 2s · 14:00:02");
 	assert.deepEqual(reopened.session.buildSessionContext().messages.map((message) => message.role), ["user"]);
