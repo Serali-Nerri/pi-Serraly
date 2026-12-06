@@ -33,7 +33,8 @@
     "LICENSE",
     "tsconfig.json",
     "CHANGELOG.md",
-    "CHANGELOG.local.md"
+    "CHANGELOG.local.md",
+    "!src/**/AGENTS.md"
   ],
   "scripts": {
     "check": "bun run lint && bun run typecheck",

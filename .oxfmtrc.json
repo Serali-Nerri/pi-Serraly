@@ -19,6 +19,8 @@
     "**/vendor/",
     "**/package-lock.json",
     "packages/pi-codex-conversion/src/tools/apply-patch/bin/",
+    "packages/pi-codex-conversion/src/tools/exec/bin/",
+    "packages/pi-codex-conversion/src/tools/view-image/bin/",
     "packages/pi-live-voice/src/providers/openai/bin/",
     "packages/pi-live-voice/src/providers/grok/audio/bin/",
     "packages/pi-agent-comms/src/board/viewer/web/"
