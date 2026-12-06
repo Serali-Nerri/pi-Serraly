@@ -12,10 +12,10 @@
 
 ## Local differences
 
-- Keep Pi's selected `read`, `bash`, `find`, `grep` and `ls` as fallbacks. Hide them behind callable `exec_command` in nested tools and carry the hidden declarations through the provider layout for replay and compaction. Group deferred announcements by namespace or extension.
+- Keep Pi's selected `read`, `bash`, `find`, `grep` and `ls` as fallbacks. Hide them behind callable `exec_command` in nested tools and carry the hidden declarations through the provider layout for replay and compaction.
 - Preserve the five current-session `PI_*` variables in direct and nested shells, the UTF-16 replay-tail copy, and abort safeguards for context briefings, shell delivery, binding inventories and execution-host setup.
 - Keep the local summary-only `apply_patch` protocol and the six rebuilt helpers with their original provenance. New native builds use thin LTO and accept `RUST_TARGET`; the verifier recognizes the retained hashes only against the exact compatible 5.2.0 source inputs.
-- Keep the TS Notebook's runtime-package resolution, npm-cache validation, Windows compiler transport and checkpoint adaptations, plus independent trace expansion, row-owned render state, and title/error-only nested `view_image` cards. Retain MCP envelope and filtered catalogue guidance for the new server bindings.
+- Keep the TS Notebook's runtime-package resolution, npm-cache validation, Windows compiler transport and checkpoint adaptations, plus independent trace expansion, row-owned render state, and title/error-only nested `view_image` cards. Keep concise inline `content(blocks)` guidance in `exec` descriptions so envelopes and strings are routed through `text()`.
 - Build and register from the prepared installation workspace. Keep startup offline, local tests and the disabled legacy CDP examples; omit npm publication, browser-CDP synchronization and the image benchmark with its external coupling.
 
 See [development](../../docs/development.md#手动同步上游) for the workspace sync process.

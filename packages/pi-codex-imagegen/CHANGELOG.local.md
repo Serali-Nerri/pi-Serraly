@@ -4,6 +4,7 @@ The current upstream release notes are in [CHANGELOG.md](CHANGELOG.md). [UPSTREA
 
 ## Upstream 0.0.19 alignment
 
+- Remove the unused `IMAGE_CONTEXT_GUIDANCE` export from `src/contract.ts`; upstream `SELECTOR_GUIDANCE` covers it.
 - Align the outdated Code Mode diagnostic with the optional Pi Codex Conversion 5.2.0 peer floor. Preserve the settings-aware schemas, gateway routing and image input validation.
 - Record gateway tokens without estimating costs from official OpenAI rates, which do not describe gateway billing.
 - Declare the Codex HTTP client's `proxy-from-env` import so standalone and aggregate type checks agree without changing proxy behavior.

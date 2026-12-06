@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { basename, dirname, extname, isAbsolute } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
 	ExtensionAPI,
@@ -189,7 +188,7 @@ export function recordCodeModeToolkit(
 			namespace: tool.namespace?.name ?? "",
 		}))
 		.sort((left, right) => left.name.localeCompare(right.name));
-	const namespaces: Record<string, string> = Object.fromEntries(
+	const namespaces = Object.fromEntries(
 		discoverable
 			.flatMap((tool) =>
 				tool.namespace && !("discovery" in tool && tool.discovery === "server")
@@ -231,78 +230,35 @@ export function recordCodeModeToolkit(
 		(name) => !previous?.unlisted?.includes(name),
 	);
 	if (!previous && tools.length === 0 && removed.length === 0) return false;
-	// Group only announcements: provenance does not change contracts or persisted snapshots.
-	const registered = new Map(pi.getAllTools().map((tool) => [tool.name, tool]));
-	const descriptions = new Map(
-		Object.entries(namespaces).filter(
+	const updateLines = (entries: ToolkitTool[]) =>
+		entries.flatMap((entry) => {
+			const tool = current.get(entry.name)!;
+			return !tool.deferLoading
+				? [`- ${entry.name}:\n${formatCodeModeToolHelp(tool)}`]
+				: toolLines([entry]);
+		});
+	const instructions = Object.entries(namespaces)
+		.filter(
 			([name, description]) =>
 				!previous || previous.namespaces[name] !== description,
-		),
-	);
-	const groupedLines = (entries: ToolkitTool[], fullHelp = false): string[] => {
-		const groups = new Map<
-			string,
-			{ name: string; namespace: string; tools: ToolkitTool[] }
-		>();
-		for (const entry of entries) {
-			const tool = current.get(entry.name)!;
-			let key = entry.namespace ? `namespace:${entry.namespace}` : "";
-			let name = entry.namespace;
-			if (!key && "invoke" in tool) {
-				const source = registered.get(
-					tool.topLevelName ?? tool.name,
-				)?.sourceInfo;
-				if (source && isAbsolute(source.path)) {
-					key = `extension:${source.path}`;
-					name = basename(source.path, extname(source.path));
-					if (name === "index")
-						name = basename(
-							source.origin === "package" && source.baseDir
-								? source.baseDir
-								: dirname(source.path),
-						);
-				}
-			}
-			const group = groups.get(key);
-			if (group) group.tools.push(entry);
-			else
-				groups.set(key, { name, namespace: entry.namespace, tools: [entry] });
-		}
-		return [...groups.values()]
-			.sort((left, right) => left.name.localeCompare(right.name))
-			.flatMap((group): string[] => {
-				const description = descriptions.get(group.namespace);
-				descriptions.delete(group.namespace);
-				return [
-					...(group.name ? [`## ${group.name}`] : []),
-					...(description ? [description] : []),
-					...group.tools.map((entry) => {
-						const tool = current.get(entry.name)!;
-						return fullHelp && !tool.deferLoading
-							? `- ${entry.name}:\n${formatCodeModeToolHelp(tool)}`
-							: `- ${entry.name}${entry.description ? `: ${entry.description}` : ""}`;
-					}),
-				];
-			});
-	};
+		)
+		.map(
+			([name, description]) =>
+				`${name}${description ? `\n${description}` : ""}`,
+		);
 	const content = [
 		previous
 			? "Available tools updated: current contracts in ALL_TOOLS supersede earlier contracts"
 			: standingPromoted.size || discoverable.some((tool) => !tool.deferLoading)
 				? "Tool contracts in ALL_TOOLS supersede earlier usage"
 				: "Deferred tools: contracts and arguments in ALL_TOOLS",
+		...instructions,
 		...(!previous
-			? groupedLines(
-					tools.filter((tool) => current.get(tool.name)!.deferLoading),
-				)
+			? toolLines(tools.filter((tool) => current.get(tool.name)!.deferLoading))
 			: added.length
-				? ["Added:", ...groupedLines(added, true)]
+				? ["Added:", ...updateLines(added)]
 				: []),
-		...(changed.length ? ["Changed:", ...groupedLines(changed, true)] : []),
-		...Array.from(descriptions, ([name, description]) => [
-			`## ${name}`,
-			...(description ? [description] : []),
-		]).flat(),
+		...(changed.length ? ["Changed:", ...updateLines(changed)] : []),
 		...(newlyUnlisted.length
 			? [
 					`No longer announced: ${newlyUnlisted.join(", ")}. Still callable by name`,
@@ -352,4 +308,11 @@ function toolContract(tool: CodeModeToolDefinition): string {
 function excerpt(description: string): string {
 	const line = description.replace(/\s+/g, " ").trim();
 	return line.length > 160 ? `${line.slice(0, 159)}…` : line;
+}
+
+function toolLines(tools: ToolkitTool[]): string[] {
+	return tools.map(
+		(tool) =>
+			`- ${tool.name}${tool.description ? `: ${tool.description}` : ""}`,
+	);
 }

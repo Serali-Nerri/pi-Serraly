@@ -2,6 +2,11 @@
 
 Local changes and their background. [UPSTREAM.md](./UPSTREAM.md) pins the current baseline and lists local differences; [CHANGELOG.md](./CHANGELOG.md) retains upstream release history.
 
+## Prompt alignment with upstream 5.2.0
+
+- Restore upstream `ALL_TOOLS` discovery guidance in `execution-prompt.ts` and `CUSTOM-TOOLS.md`, and flat deferred-tool announcements in `toolkit-updates.ts`.
+- Keep MCP output guidance inline in `exec-descriptions.ts`: use `content(blocks)` for MCP blocks and `text()` for envelopes and strings.
+
 ## Upstream 5.2.0 sync
 
 - Adopt the toolkit-only release for Pi 1.8.0. Provider transport, usage and native compaction move to Pi Codex Provider, including our timeout and WebSocket route changes. Voice moves to Pi Live Voice without the former custom Codex Live gateway.

@@ -13,10 +13,6 @@ import {
 
 const BUNDLED_TOOLS_HEADING = "Tools available in exec:";
 const CUSTOM_TOOLS_HEADING = "Configured custom tools:";
-const DEFERRED_TOOLS_GUIDANCE =
-	"Filter ALL_TOOLS by binding name or keyword and print only matching entries (for a known NAME, use text(ALL_TOOLS.find(t=>t.name==='NAME'))). MCP servers have one binding each, e.g. tools.mcp__github(). Call it with no arguments to list members, {tool} for a contract, or {tool, args} to invoke.";
-const COMPACT_DEFERRED_TOOLS_GUIDANCE =
-	"ALL_TOOLS→filter bindings by name/keyword; print matches only (known NAME→text(ALL_TOOLS.find(t=>t.name==='NAME'))). MCP server binding e.g. tools.mcp__github: ()→list, ({tool})→help, ({tool,args})→invoke";
 const CUSTOM_TOOLS_GUIDANCE =
 	"Prefer custom tools for command-backed capabilities";
 export const CODE_MODE_TOOLS_SECTION = "exec_tools";
@@ -214,7 +210,10 @@ export function buildCodeModeToolsPrompt(
 		),
 		buildUsageSection(CUSTOM_TOOLS_HEADING, promotedCustom),
 		// The catalogue is always available, even when its first or last tool is unlisted.
-		prose(DEFERRED_TOOLS_GUIDANCE, COMPACT_DEFERRED_TOOLS_GUIDANCE),
+		prose(
+			"List tool names with text(ALL_TOOLS.map(t=>t.name)). Look up a tool contract with text(ALL_TOOLS.find(t=>t.name==='NAME')).",
+			"Tool names→text(ALL_TOOLS.map(t=>t.name)); contract→text(ALL_TOOLS.find(t=>t.name==='NAME'))",
+		),
 		custom.length > 0
 			? prose(`${CUSTOM_TOOLS_GUIDANCE}.`, CUSTOM_TOOLS_GUIDANCE)
 			: undefined,

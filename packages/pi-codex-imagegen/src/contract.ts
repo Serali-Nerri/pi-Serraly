@@ -17,8 +17,6 @@ import {
 } from "./settings.js";
 
 export const IMAGE_GENERATION_TOOL_NAME = "imagegen";
-export const IMAGE_CONTEXT_GUIDANCE =
-	"Stateless: supply prior/reference images via paths or recent count; earlier calls are not remembered";
 const SELECTOR_GUIDANCE =
 	"Stateless: omit selectors to generate. For edits, supply either local paths or a recent image count";
 export const IMAGE_GENERATION_UNSUPPORTED_MESSAGE =

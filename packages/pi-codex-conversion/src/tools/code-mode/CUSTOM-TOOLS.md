@@ -42,7 +42,7 @@ Unknown fields and invalid definitions disable only that named tool. The tool re
 
 ## Deferred tools
 
-Deferred tools remain callable but add no per-tool provider schema or standing usage. Filter `ALL_TOOLS` by name or keyword for a binding's usage, schema and output metadata. MCP servers have one binding each; discover their member tools by calling the server binding with no arguments.
+Deferred tools remain callable but add no per-tool provider schema or standing usage. The synchronous `ALL_TOOLS` array includes public tools available to the cell, whether or not they appear in the standing prompt. Print `ALL_TOOLS.map(t => t.name)` for names, or find an entry by name for its full contract, including usage, schema and output metadata.
 
 Set `defer_loading = false` only for stable, frequently used tools. Promotion adds only `usage` to the system prompt.
 
