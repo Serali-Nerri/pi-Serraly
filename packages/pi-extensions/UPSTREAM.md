@@ -12,19 +12,21 @@ Each member declares one Pi extension entry; the aggregate has no standalone cha
 
 ## Members
 
-| Package               | Local version | Provenance                                     |
+Nine members are workspace packages; the five npm members use the exact published versions linked below.
+
+| Package               | Version       | Provenance                                     |
 | --------------------- | ------------- | ---------------------------------------------- |
 | `pi-codex-conversion` | 5.2.0         | [UPSTREAM](../pi-codex-conversion/UPSTREAM.md) |
-| `pi-codex-provider`   | 0.0.1         | [UPSTREAM_SYNC](../pi-codex-provider/UPSTREAM_SYNC.md) |
-| `pi-live-voice`       | 0.1.1         | [README](../pi-live-voice/README.md)           |
-| `pi-ask`              | 0.0.24        | [UPSTREAM](../pi-ask/UPSTREAM.md)              |
+| `pi-codex-provider`   | 0.0.1         | [npm](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) |
+| `pi-live-voice`       | 0.1.1         | [npm](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) |
+| `pi-ask`              | 0.0.24        | [npm](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.24) |
 | `pi-codex-imagegen`   | 0.0.19        | [UPSTREAM](../pi-codex-imagegen/UPSTREAM.md)   |
 | `pi-agent-comms`      | 0.0.9         | [UPSTREAM](../pi-agent-comms/UPSTREAM.md)      |
 | `pi-auto-trees`       | 0.1.19        | [UPSTREAM](../pi-auto-trees/UPSTREAM.md)       |
 | `pi-shepherdr`        | 1.0.7         | [UPSTREAM](../pi-shepherdr/UPSTREAM.md)        |
 | `pi-suggestions`      | 0.0.5         | [UPSTREAM](../pi-suggestions/UPSTREAM.md)      |
-| `pi-github-watch`     | 0.0.11        | [UPSTREAM](../pi-github-watch/UPSTREAM.md)     |
-| `pi-reactions`        | 0.0.3         | [UPSTREAM](../pi-reactions/UPSTREAM.md)        |
+| `pi-github-watch`     | 0.0.11        | [npm](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11) |
+| `pi-reactions`        | 0.0.3         | [npm](https://www.npmjs.com/package/@howaboua/pi-reactions/v/0.0.3) |
 | `pi-ui`               | 0.3.0         | [UPSTREAM](../pi-ui/UPSTREAM.md)               |
 | `pi-session-recap`    | 0.1.0         | [UPSTREAM](../pi-session-recap/UPSTREAM.md)    |
 | `pi-schedule`         | 0.1.0         | [UPSTREAM](../pi-schedule/UPSTREAM.md)         |

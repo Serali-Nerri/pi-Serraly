@@ -6,7 +6,7 @@
 
 ## Adopted from 5.2.0
 
-- Conversion owns tools, prompts and execution modes. Transport, usage, provider controls, compaction and replay moved to [Pi Codex Provider](../pi-codex-provider). The shared protocol dependency backs the retained compaction and agent-relationship exports. Voice, LAN and host settings moved to [Pi Live Voice](../pi-live-voice); the former custom Codex Live gateway fields were not ported.
+- Conversion owns tools, prompts and execution modes. Transport, usage, provider controls, compaction and replay moved to [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1). The shared protocol dependency backs the retained compaction and agent-relationship exports. Voice, LAN and host settings moved to [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1); the former custom Codex Live gateway fields were not ported.
 - Adopted upstream's exact `view_image` sources, six helpers and Pi model-registry fallback settings, plus the six upstream `exec_bridge` helpers and Rust sources with a serial TypeScript poll queue and session-owned termination.
 - Adopted server-grouped MCP, protected tool delivery, empty-call discovery, `tools.models`, capability-gated auto reasoning, chronological time reminders and visible nested-error tracking.
 

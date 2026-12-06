@@ -1,15 +1,15 @@
 # pi-extensions
 
-Optional local aggregate that exposes fourteen member extensions as independently switchable Pi entries. It is one Pi package with explicit workspace dependencies. Installing packages individually remains the default.
+Optional local aggregate that exposes fourteen member extensions as independently switchable Pi entries. Installing packages individually remains the default.
 
-This private package includes the retained Howaboua packages, Agent Comms, `pi-ui`, `pi-session-recap` and `pi-schedule`. Its member set differs from the upstream `@howaboua/pi-extensions` npm bundle; see [UPSTREAM.md](UPSTREAM.md).
+This private package depends on nine workspace extensions and five pinned npm extensions. Its member set differs from the upstream `@howaboua/pi-extensions` npm bundle; see [UPSTREAM.md](UPSTREAM.md).
 
 ## Requirements
 
 - Pi 1.8.0 or newer.
 - Node.js 22.19 or newer.
 - Agent orchestration also needs the [Shepherdr runtime requirements](../pi-shepherdr/README.md#install).
-- GitHub watches need the [GitHub Watch requirements](../pi-github-watch/README.md#install).
+- GitHub watches need an authenticated `gh` CLI; see the Install section of the [GitHub Watch README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11).
 - A separate installation workspace prepared as described in [development](../../docs/development.md#本地安装工作区). Pi loads local packages in place without installing dependencies or building outputs.
 
 ## Included packages
@@ -51,7 +51,7 @@ Extensions
 
 ## Dependency versus activation
 
-Each member is a `workspace:*` dependency so its public exports resolve from this package. Each file listed in `pi.extensions` forwards one public member export; Pi loads only enabled entries. Dependencies alone do not register extensions. Shepherdr discovers active Notes and Board integrations optionally; neither entry is required for agent orchestration.
+Ask, Codex Provider, GitHub Watch, Live Voice and Reactions use exact npm versions. The other nine members use `workspace:*`. Each file listed in `pi.extensions` forwards one public member export; Pi loads only enabled entries. Dependencies alone do not register extensions. Shepherdr discovers active Notes and Board integrations optionally; neither entry is required for agent orchestration.
 
 ## Install
 

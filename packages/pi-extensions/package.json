@@ -49,14 +49,14 @@
   },
   "dependencies": {
     "@howaboua/pi-agent-comms": "workspace:*",
-    "@howaboua/pi-ask": "workspace:*",
+    "@howaboua/pi-ask": "0.0.24",
     "@howaboua/pi-auto-trees": "workspace:*",
     "@howaboua/pi-codex-conversion": "workspace:*",
     "@howaboua/pi-codex-imagegen": "workspace:*",
-    "@howaboua/pi-codex-provider": "workspace:*",
-    "@howaboua/pi-github-watch": "workspace:*",
-    "@howaboua/pi-live-voice": "workspace:*",
-    "@howaboua/pi-reactions": "workspace:*",
+    "@howaboua/pi-codex-provider": "0.0.1",
+    "@howaboua/pi-github-watch": "0.0.11",
+    "@howaboua/pi-live-voice": "0.1.1",
+    "@howaboua/pi-reactions": "0.0.3",
     "@howaboua/pi-shepherdr": "workspace:*",
     "@howaboua/pi-suggestions": "workspace:*",
     "pi-schedule": "workspace:*",
@@ -69,6 +69,7 @@
     "@earendil-works/pi-tui": ">=1.8.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.8.0"
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@types/ws": "8.18.2"
   }
 }

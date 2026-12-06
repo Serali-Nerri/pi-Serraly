@@ -25,6 +25,13 @@
     "verify": "npm run build && npm run check && npm test",
     "release": "node scripts/release.mjs"
   },
+  "dependencies": {
+    "@howaboua/pi-ask": "0.0.24",
+    "@howaboua/pi-codex-provider": "0.0.1",
+    "@howaboua/pi-github-watch": "0.0.11",
+    "@howaboua/pi-live-voice": "0.1.1",
+    "@howaboua/pi-reactions": "0.0.3"
+  },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.8.0",
     "@earendil-works/pi-agent-core": "1.8.0",

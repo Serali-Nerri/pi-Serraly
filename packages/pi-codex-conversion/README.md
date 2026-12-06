@@ -16,9 +16,9 @@ For the argument and token numbers, read [How I gave Pi 17 tools without loading
 
 Pi keeps its sessions, project context, skills and UI. The model gets the dialect it already knows.
 
-Install [Pi Codex Provider](../pi-codex-provider) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
+Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
 
-Install [Pi Live Voice](../pi-live-voice) for realtime voice, dictation and remote browser control, or [Imagegen](../pi-codex-imagegen) for image generation. Web search is an external extension.
+Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) for realtime voice, dictation and remote browser control, or [Imagegen](../pi-codex-imagegen) for image generation. Web search is an external extension.
 
 ## Install
 
@@ -32,13 +32,13 @@ Requires Pi 1.8.0 or newer and Node.js 22.19 or newer. Native helpers for macOS,
 
 Open `/codex` after installation. Scoped models use **VM Code** by default.
 
-**My recommended setup:** select **TS Notebook** under **General** and enable **Compact system prompt**. With [Pi Codex Provider](../pi-codex-provider) installed, I also choose **Codex V2** compaction.
+**My recommended setup:** select **TS Notebook** under **General** and enable **Compact system prompt**. With [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) installed, I also choose **Codex V2** compaction.
 
 ## Upgrading
 
-Provider features that previously lived in this package now require [Pi Codex Provider](../pi-codex-provider). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/codex-provider` for those settings. The tools and prompts stay here.
+Provider features that previously lived in this package now require [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/codex-provider` for those settings. The tools and prompts stay here.
 
-Built-in voice and dictation have moved to [Pi Live Voice](../pi-live-voice). Use `/live-voice` there.
+Built-in voice and dictation have moved to [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1). Use `/live-voice` there.
 
 Saved **Structured** settings switch to **VM Code** automatically. If your old settings enable Notes, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) or explicitly set `compaction.continuity` to `"compaction"` in the legacy settings file.
 
@@ -114,7 +114,7 @@ Press **Ctrl+O** to expand tool output and see the available source, output and 
 <a name="context-management"></a>
 <a name="cache-diagnostics"></a>
 
-For [compaction](../pi-codex-provider#context-management), [cache diagnostics](../pi-codex-provider#cache-and-diagnostics) and [usage](../pi-codex-provider#usage-and-quota), see Pi Codex Provider. For notes, history, context-window rollover and shared agent context, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) and use `/notes`.
+For compaction, cache diagnostics and usage, see [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1). For notes, history, context-window rollover and shared agent context, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) and use `/notes`.
 
 <a name="code-mode-and-custom-tools"></a>
 

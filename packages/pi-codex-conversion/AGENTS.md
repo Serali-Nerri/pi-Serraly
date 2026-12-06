@@ -1,4 +1,4 @@
-- Codex prompts and tools in Pi. Provider transport and native compaction → `../pi-codex-provider`. Both stand alone. Optional collaboration over Pi events only; no provider imports.
+- Codex prompts and tools in Pi. Provider transport and native compaction → `@howaboua/pi-codex-provider`. Both stand alone. Optional collaboration over Pi events only; no provider imports.
 - Nested adapters preserve declared `structuredContent` after protected-output checks. Protected results: opaque receipts, never JS data.
 - Heavy system prompt overwrite off: preserve Pi's scaffold, add PCC guidance in plain prose. On: replace the stock scaffold, use telegraphic PCC prose. Keep behaviour separate from runtime mechanics. Preserve foreign prompts and contributions.
 - README: foldable, user-facing, no duplicate APIs/developer setup.

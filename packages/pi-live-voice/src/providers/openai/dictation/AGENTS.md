@@ -1,2 +1,0 @@
-- V2 capture, manual commit, transcript completion, socket cleanup here. User-controlled boundaries; VAD in `conversation/`.
-- Auth, Pi editor mutation and session cards external via callbacks.

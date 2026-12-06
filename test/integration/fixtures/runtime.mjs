@@ -3,6 +3,7 @@ import {
 	mkdtemp,
 	readdir,
 	readFile,
+	realpath,
 	rm,
 	stat,
 	writeFile,
@@ -47,6 +48,25 @@ function repoPath(directory, path) {
 	return relative(directory, path).split(sep).join("/");
 }
 
+function findPackageEntry(packageEntries, resolved) {
+	return packageEntries.find(
+		(entry) =>
+			resolved === entry.realDirectory ||
+			resolved.startsWith(`${entry.realDirectory}${sep}`),
+	);
+}
+
+async function normalizePackagePath(directory, packageEntries, targetPath) {
+	const resolved = await realpath(targetPath);
+	const entry = findPackageEntry(packageEntries, resolved);
+	return repoPath(
+		directory,
+		entry
+			? join(entry.directory, relative(entry.realDirectory, resolved))
+			: targetPath,
+	);
+}
+
 function restoreEnvironment(name, value) {
 	if (value === undefined) {
 		delete process.env[name];
@@ -86,14 +106,37 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 	delete process.env.HERDR_ENV;
 	delete process.env.HERDR_SOCKET_PATH;
 
-	const packageEntries = (await packages(directory)).filter((entry) => entry.name !== "pi-extensions").map((entry) => ({
-		name: entry.name,
-		directory: entry.directory,
-	}));
 	let runtime;
 	let report;
 
 	try {
+		const rootManifest = JSON.parse(
+			await readFile(join(directory, "package.json"), "utf8"),
+		);
+		const packageEntries = [];
+		for (const entry of await packages(directory)) {
+			if (entry.name === "pi-extensions") continue;
+			packageEntries.push({
+				name: entry.name,
+				directory: entry.directory,
+				realDirectory: await realpath(entry.directory),
+			});
+		}
+		for (const pkgName of Object.keys(rootManifest.dependencies ?? {})) {
+			const logicalDir = join(directory, "node_modules", ...pkgName.split("/"));
+			const manifest = JSON.parse(
+				await readFile(join(logicalDir, "package.json"), "utf8"),
+			);
+			if (manifest.pi?.extensions?.length || manifest.pi?.skills?.length) {
+				packageEntries.push({
+					name: pkgName.split("/").at(-1),
+					directory: logicalDir,
+					realDirectory: await realpath(logicalDir),
+				});
+			}
+		}
+		packageEntries.sort((left, right) => left.name.localeCompare(right.name));
+
 		const authPath = join(agentDir, "auth.json");
 		const modelRuntime = await ModelRuntime.create({
 			authPath,
@@ -138,14 +181,23 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 
 		const session = runtime.session;
 		const loaded = session.resourceLoader.getExtensions();
-		const extensions = loaded.extensions
-			.map((extension) => ({
-				path: repoPath(directory, extension.path),
-				package: packageEntries.find((entry) =>
-					extension.path.startsWith(`${entry.directory}${sep}`),
-				)?.name,
-			}))
-			.sort((left, right) => left.path.localeCompare(right.path));
+		const extensions = await Promise.all(
+			loaded.extensions.map(async (extension) => {
+				const entry = findPackageEntry(
+					packageEntries,
+					await realpath(extension.path),
+				);
+				return {
+					path: await normalizePackagePath(
+						directory,
+						packageEntries,
+						extension.path,
+					),
+					package: entry?.name,
+				};
+			}),
+		);
+		extensions.sort((left, right) => left.path.localeCompare(right.path));
 
 		await session.bindExtensions({
 			onError(error) {
@@ -282,13 +334,10 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 				"tree-sitter-bash.wasm",
 			),
 		);
-		const tokenizerDir = join(
-			directory,
-			"packages",
-			"pi-codex-provider",
-			"vendor",
-			"js-tiktoken",
-		);
+		const providerDir = packageEntries.find(
+			(entry) => entry.name === "pi-codex-provider",
+		)?.directory;
+		const tokenizerDir = join(providerDir, "vendor", "js-tiktoken");
 		const [{ Tiktoken }, { default: ranks }] = await Promise.all([
 			import(pathToFileURL(join(tokenizerDir, "lite.js")).href),
 			import(pathToFileURL(join(tokenizerDir, "ranks", "o200k_base.js")).href),
@@ -296,7 +345,9 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 		const tokenizer = new Tiktoken(ranks);
 		const tokens = tokenizer.encode("runtime-probe-ok");
 
-		const voiceDir = join(directory, "packages", "pi-live-voice");
+		const voiceDir = packageEntries.find(
+			(entry) => entry.name === "pi-live-voice",
+		)?.directory;
 		const hostSettingsEntry = createRequire(join(voiceDir, "package.json")).resolve(
 			"@howaboua/pi-live-voice/host-settings",
 		);
@@ -368,7 +419,11 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 					text: tokenizer.decode(tokens),
 				},
 				voiceHostSettings: {
-					entry: repoPath(directory, hostSettingsEntry),
+					entry: await normalizePackagePath(
+						directory,
+						packageEntries,
+						hostSettingsEntry,
+					),
 					configFile: repoPath(agentDir, voiceSettings.identity.configPath),
 					scope: voiceSettings.scope,
 				},

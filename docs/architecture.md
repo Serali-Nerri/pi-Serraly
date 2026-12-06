@@ -2,7 +2,7 @@
 
 ## 源码与职责
 
-`packages/*` 包含十四个独立扩展、原生技能包 pi-pstack，以及可选的 pi-extensions 整合包。保留包沿用上游包名、源码组织和公开导出；固定提交与版本见[来源索引](../UPSTREAM.md)。根目录协调开发与构建，不注册扩展或技能。
+`packages/*` 包含 11 个 workspace 包：九个独立扩展、原生技能包 pi-pstack，以及可选的 pi-extensions 整合包。Ask、Codex Provider、GitHub Watch、Live Voice 和 Reactions 通过五个锁定的 npm 依赖提供，和九个 workspace 扩展合计十四个。固定提交与版本见[来源索引](../UPSTREAM.md)。根目录协调开发与构建，不注册扩展或技能。
 
 | 包 | 拥有 | 依赖边界 |
 | --- | --- | --- |
@@ -21,7 +21,7 @@
 | pi-session-recap | TUI 手动/空闲 recap、历史裁剪、临时卡片与请求清理 | 只依赖公开 Pi host API；模型注册表发起独立摘要请求 |
 | pi-schedule | 当前会话的计时器、cron 通知、取消与任务面板 | 公开 Pi 消息与会话生命周期；不启动系统调度器 |
 | pi-pstack | pstack 的可显式调用技能、playbook、原则、角色参考和辅助脚本 | 原生 `pi.skills`；所需工具按工作流调用，无扩展入口 |
-| pi-extensions | 显式组合仓库全部十四个扩展的注册入口 | workspace 运行依赖；调用成员公开导出 |
+| pi-extensions | 显式组合全部十四个扩展的注册入口 | workspace 与锁定的 npm 运行依赖；调用成员公开导出 |
 
 跨包依赖使用公开导出，不读取兄弟私有源码。宿主包是 peer，不随正式运行树安装；开发使用精确 Pi 1.8.0。工具 schema 使用 Pi 原生 schema 包。Bun 安装锁定的 npm 运行依赖：`@howaboua/pi-codex-wire@0.0.1` 提供 Codex 协议，`@howaboua/agent-comms-core@0.0.2` 提供 Comms 核心，`@howaboua/pi-browser@0.0.18` 由 Live Voice 用于浏览器集成。三者都不是 workspace 扩展，不单独向 Pi 登记。
 
@@ -49,8 +49,8 @@ Thinking 以连续 reasoning run 为粒度，支持标题、尾部预览、局�
 - pi-schedule 使用独立 TS 入口，仅在创建任务后计时。Pi 适配及能力边界见 [Schedule README](../packages/pi-schedule/README.md)。
 - conversion 保留原生工具源码/随附二进制、WASM、Code runtime 资源和许可。
 - conversion 的 Code、VM Code 与 TS Notebook 按需准备各自运行时；普通启动不要求提前下载全部可选运行时。
-- Codex Provider 使用构建后的 JS 入口，并随包交付压缩所需的 `vendor/js-tiktoken/` 与许可。
-- Live Voice 使用 TS 入口，随包交付音频助手与构建后的 Node `host-settings` 导出。语音运行时按需加载。
+- Codex Provider 的 npm 包提供已构建的 JS 入口、压缩所需的 `vendor/js-tiktoken/` 与许可。
+- Live Voice 的 npm 包提供 TS 入口、音频助手及已构建的 Node `host-settings` 导出。语音运行时按需加载。
 - Agent Comms 保留 TS 入口、历史检索 worker、Board 查看器与许可；Notes 的 better-sqlite3 和 Board 的 Node SQLite 在开发、生产安装和离线快照中均须验证数据库可加载。会话裁剪默认关闭，只由用户显式启用。
 - Suggestions 使用 TS 入口；Markdown 默认指令和原生 ESM 会话资源清理模块随包交付。预测默认关闭，配置见包 README。
 - ask、imagegen、Shepherdr、auto-trees、github-watch 使用 Pi 支持的 TS 入口；prompts、profiles、远端脚本及包内资源跟随交付。
@@ -69,8 +69,8 @@ build 只生成产物，支持按包及其 workspace 构建依赖选择；check/
   package.json
   bun.lock
   scripts/、docs/、test/  完整仓库源码
-  packages/             全部独立包与可选整合包
-  node_modules/         Bun workspace 依赖
+  packages/             11 个 workspace 包
+  node_modules/         锁定的 npm 扩展及其他 Bun 依赖
 ```
 
 安装工作区独立于开发树，保留完整仓库文件但不含 `.git`；Git 历史只保留在开发仓库。所有包共用这一工作区，包括独立登记的 pi-ui 和 pi-session-recap。依赖安装和构建通过普通 Bun workspace 命令完成，登记、资源过滤、加载与移除属于原生 Pi。生产依赖树不携带物理宿主包；准备和整仓更新命令由 development 持有。
@@ -87,7 +87,7 @@ build 只生成产物，支持按包及其 workspace 构建依赖选择；check/
   bun.lock
   release.json
   packages/<包名>/       清单允许的源码、dist、许可与资源
-  node_modules/          运行依赖及树内 workspace 链接
+  node_modules/          npm 扩展、其他运行依赖及树内 workspace 链接
 ```
 
 根 manifest 不注册扩展，安装时选择各包路径。运行依赖以及指向已交付成员的 peer 导入保留树内链接，包括可选的 conversion 集成；可导入不等于自动启用。release 不含物理 Pi host、开发工具或指向开发树的链接。目标必须是开发树之外的新绝对路径，完整组装校验后才发布，不覆写正在使用的版本。

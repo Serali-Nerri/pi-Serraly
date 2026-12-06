@@ -1,2 +1,0 @@
-- Stream loop owns shared output-index map and unfinished-call cleanup on settlement/exception. Validate item identity before item/delta dispatch.
-- Incremental JSON parsers/grammar buffers in output state, never content blocks. Flush initial grammar input on first delta/close. Replay final bytes and recorded input property.

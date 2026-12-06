@@ -2,21 +2,23 @@
 
 自用的 Pi 扩展与技能源码工作区：Bun workspaces，**Pi 1.8.0 / Node ≥22.19 / Bun 1.4.2**，不发布 npm。
 
+11 个 workspace 包包括九个独立扩展、原生技能包和可选整合包；另有五个扩展以锁定的 npm 版本安装。版本与来源见 [UPSTREAM.md](UPSTREAM.md)。
+
 ## 扩展
 
 | 包 | 职责 |
 | --- | --- |
 | [pi-codex-conversion](packages/pi-codex-conversion/README.md) | Codex 工具执行、Code Mode、TS Notebook 与默认工具卡 |
-| [pi-codex-provider](packages/pi-codex-provider/README.md) | Codex 传输、缓存、原生压缩、用量与 OpenAI 设置 |
-| [pi-live-voice](packages/pi-live-voice/README.md) | OpenAI、Grok 和 Gemini 实时语音、听写与 LAN 遥控 |
-| [pi-ask](packages/pi-ask/README.md) | 交互式提问、steer/handoff/review |
+| [pi-codex-provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) | Codex 传输、缓存、原生压缩、用量与 OpenAI 设置 |
+| [pi-live-voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) | OpenAI、Grok 和 Gemini 实时语音、听写与 LAN 遥控 |
+| [pi-ask](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.24) | 交互式提问、steer/handoff/review |
 | [pi-codex-imagegen](packages/pi-codex-imagegen/README.md) | 图像生成与编辑 |
 | [pi-agent-comms](packages/pi-agent-comms/README.md) | Notes、历史检索、上下文窗口、共享任务板与只读查看器 |
 | [pi-shepherdr](packages/pi-shepherdr/README.md) | Herdr 多代理编排 |
 | [pi-auto-trees](packages/pi-auto-trees/README.md) | 会话 marker、prime 与 end |
 | [pi-suggestions](packages/pi-suggestions/README.md) | 空输入框中的下一步请求草稿；独立模型，默认关闭 |
-| [pi-github-watch](packages/pi-github-watch/README.md) | 按需监控 GitHub Issue、PR 反馈 和 Actions 运行，通知当前会话 |
-| [pi-reactions](packages/pi-reactions/README.md) | 给已完成的回复点选反馈，默认随下一条普通输入交给代理 |
+| [pi-github-watch](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11) | 按需监控 GitHub Issue、PR 反馈 和 Actions 运行，通知当前会话 |
+| [pi-reactions](https://www.npmjs.com/package/@howaboua/pi-reactions/v/0.0.3) | 给已完成的回复点选反馈，默认随下一条普通输入交给代理 |
 | [pi-ui](packages/pi-ui/README.md) | Thinking、Footer、活动完成提示、置顶用户消息和可配置模型的自动会话命名 |
 | [pi-session-recap](packages/pi-session-recap/README.md) | TUI 的 `/recap` 与默认开启的空闲任务摘要；临时展示，不写入模型上下文 |
 | [pi-schedule](packages/pi-schedule/README.md) | 当前会话的计时器、cron 通知与 `/tasks` 管理 |

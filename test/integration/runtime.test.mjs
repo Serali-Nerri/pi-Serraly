@@ -4,15 +4,15 @@ import test from "node:test";
 import { runRuntimeAcceptance } from "./fixtures/runtime.mjs";
 
 const extensionEntries = [
+	"node_modules/@howaboua/pi-ask/index.ts",
+	"node_modules/@howaboua/pi-codex-provider/dist/index.js",
+	"node_modules/@howaboua/pi-github-watch/index.ts",
+	"node_modules/@howaboua/pi-live-voice/index.ts",
+	"node_modules/@howaboua/pi-reactions/src/index.ts",
 	"packages/pi-agent-comms/index.ts",
-	"packages/pi-ask/index.ts",
 	"packages/pi-auto-trees/index.ts",
 	"packages/pi-codex-conversion/dist/index.js",
 	"packages/pi-codex-imagegen/index.ts",
-	"packages/pi-codex-provider/dist/index.js",
-	"packages/pi-github-watch/index.ts",
-	"packages/pi-live-voice/index.ts",
-	"packages/pi-reactions/src/index.ts",
 	"packages/pi-schedule/index.ts",
 	"packages/pi-session-recap/index.ts",
 	"packages/pi-shepherdr/index.ts",
@@ -33,16 +33,16 @@ test("released Pi loads every imported package and completes session cleanup", {
 		extensionEntries,
 	);
 	assert.deepEqual(report.packageDirectories, [
+		"node_modules/@howaboua/pi-ask",
+		"node_modules/@howaboua/pi-codex-provider",
+		"node_modules/@howaboua/pi-github-watch",
+		"node_modules/@howaboua/pi-live-voice",
+		"node_modules/@howaboua/pi-reactions",
 		"packages/pi-agent-comms",
-		"packages/pi-ask",
 		"packages/pi-auto-trees",
 		"packages/pi-codex-conversion",
 		"packages/pi-codex-imagegen",
-		"packages/pi-codex-provider",
-		"packages/pi-github-watch",
-		"packages/pi-live-voice",
 		"packages/pi-pstack",
-		"packages/pi-reactions",
 		"packages/pi-schedule",
 		"packages/pi-session-recap",
 		"packages/pi-shepherdr",
@@ -55,7 +55,8 @@ test("released Pi loads every imported package and completes session cleanup", {
 		].sort(),
 		report.packageDirectories
 			.filter((directory) => directory !== "packages/pi-pstack")
-			.map((directory) => directory.replace("packages/", "")),
+			.map((directory) => directory.split("/").at(-1))
+			.sort(),
 	);
 	const pstackSkills = report.skills.filter((skill) =>
 		skill.path.startsWith("packages/pi-pstack/"),
@@ -153,7 +154,7 @@ test("released Pi loads every imported package and completes session cleanup", {
 	assert.ok(report.resources.codexTokenizer.tokenCount > 0);
 	assert.equal(report.resources.codexTokenizer.text, "runtime-probe-ok");
 	assert.deepEqual(report.resources.voiceHostSettings, {
-		entry: "packages/pi-live-voice/dist/host-settings.js",
+		entry: "node_modules/@howaboua/pi-live-voice/dist/host-settings.js",
 		configFile: "pi-live-voice.json",
 		scope: "Global",
 	});

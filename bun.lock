@@ -4,6 +4,13 @@
   "workspaces": {
     "": {
       "name": "pi-serraly",
+      "dependencies": {
+        "@howaboua/pi-ask": "0.0.24",
+        "@howaboua/pi-codex-provider": "0.0.1",
+        "@howaboua/pi-github-watch": "0.0.11",
+        "@howaboua/pi-live-voice": "0.1.1",
+        "@howaboua/pi-reactions": "0.0.3",
+      },
       "devDependencies": {
         "@earendil-works/pi-agent-core": "1.8.0",
         "@earendil-works/pi-ai": "1.8.0",
@@ -35,30 +42,6 @@
       },
       "peerDependencies": {
         "@earendil-works/pi-agent-core": ">=1.8.0",
-        "@earendil-works/pi-ai": ">=1.8.0",
-        "@earendil-works/pi-coding-agent": ">=1.8.0",
-        "@earendil-works/pi-tui": ">=1.8.0",
-        "@howaboua/pi-codex-conversion": ">=5.2.0",
-      },
-      "optionalPeers": [
-        "@howaboua/pi-codex-conversion",
-      ],
-    },
-    "packages/pi-ask": {
-      "name": "@howaboua/pi-ask",
-      "version": "0.0.24",
-      "dependencies": {
-        "@earendil-works/pi-schema": "1.8.0",
-      },
-      "devDependencies": {
-        "@earendil-works/pi-ai": "1.8.0",
-        "@earendil-works/pi-coding-agent": "1.8.0",
-        "@earendil-works/pi-tui": "1.8.0",
-        "@howaboua/pi-codex-conversion": "5.2.0",
-        "oxfmt": "0.79.0",
-        "typescript": "7.0.2",
-      },
-      "peerDependencies": {
         "@earendil-works/pi-ai": ">=1.8.0",
         "@earendil-works/pi-coding-agent": ">=1.8.0",
         "@earendil-works/pi-tui": ">=1.8.0",
@@ -139,46 +122,19 @@
         "@howaboua/pi-codex-conversion",
       ],
     },
-    "packages/pi-codex-provider": {
-      "name": "@howaboua/pi-codex-provider",
-      "version": "0.0.1",
-      "dependencies": {
-        "@earendil-works/pi-schema": "1.8.0",
-        "@howaboua/pi-codex-wire": "0.0.1",
-        "https-proxy-agent": "9.1.0",
-        "openai": "7.66.0",
-        "proxy-from-env": "2.1.0",
-        "ws": "8.23.1",
-      },
-      "devDependencies": {
-        "@earendil-works/pi-agent-core": "1.8.0",
-        "@earendil-works/pi-ai": "1.8.0",
-        "@earendil-works/pi-coding-agent": "1.8.0",
-        "@earendil-works/pi-tui": "1.8.0",
-        "@types/node": "26.6.11",
-        "@types/ws": "8.18.2",
-        "tsrs": "7.1.0-beta.tsrs7",
-        "typescript": "7.0.2",
-      },
-      "peerDependencies": {
-        "@earendil-works/pi-ai": ">=1.8.0",
-        "@earendil-works/pi-coding-agent": ">=1.8.0",
-        "@earendil-works/pi-tui": ">=1.8.0",
-      },
-    },
     "packages/pi-extensions": {
       "name": "pi-extensions",
       "version": "0.4.0",
       "dependencies": {
         "@howaboua/pi-agent-comms": "workspace:*",
-        "@howaboua/pi-ask": "workspace:*",
+        "@howaboua/pi-ask": "0.0.24",
         "@howaboua/pi-auto-trees": "workspace:*",
         "@howaboua/pi-codex-conversion": "workspace:*",
         "@howaboua/pi-codex-imagegen": "workspace:*",
-        "@howaboua/pi-codex-provider": "workspace:*",
-        "@howaboua/pi-github-watch": "workspace:*",
-        "@howaboua/pi-live-voice": "workspace:*",
-        "@howaboua/pi-reactions": "workspace:*",
+        "@howaboua/pi-codex-provider": "0.0.1",
+        "@howaboua/pi-github-watch": "0.0.11",
+        "@howaboua/pi-live-voice": "0.1.1",
+        "@howaboua/pi-reactions": "0.0.3",
         "@howaboua/pi-shepherdr": "workspace:*",
         "@howaboua/pi-suggestions": "workspace:*",
         "pi-schedule": "workspace:*",
@@ -187,57 +143,7 @@
       },
       "devDependencies": {
         "@earendil-works/pi-coding-agent": "1.8.0",
-      },
-      "peerDependencies": {
-        "@earendil-works/pi-ai": ">=1.8.0",
-        "@earendil-works/pi-coding-agent": ">=1.8.0",
-        "@earendil-works/pi-tui": ">=1.8.0",
-      },
-    },
-    "packages/pi-github-watch": {
-      "name": "@howaboua/pi-github-watch",
-      "version": "0.0.11",
-      "dependencies": {
-        "@earendil-works/pi-schema": "1.8.0",
-      },
-      "devDependencies": {
-        "@earendil-works/pi-ai": "1.8.0",
-        "@earendil-works/pi-coding-agent": "1.8.0",
-        "@howaboua/pi-codex-conversion": "5.2.0",
-        "@types/node": "26.6.6",
-        "oxfmt": "0.79.0",
-        "typescript": "7.0.2",
-      },
-      "peerDependencies": {
-        "@earendil-works/pi-ai": ">=1.8.0",
-        "@earendil-works/pi-coding-agent": ">=1.8.0",
-        "@earendil-works/pi-tui": ">=1.8.0",
-        "@howaboua/pi-codex-conversion": ">=5.2.0",
-      },
-      "optionalPeers": [
-        "@howaboua/pi-codex-conversion",
-      ],
-    },
-    "packages/pi-live-voice": {
-      "name": "@howaboua/pi-live-voice",
-      "version": "0.1.1",
-      "dependencies": {
-        "@earendil-works/pi-schema": "1.8.0",
-        "@howaboua/pi-browser": "0.0.18",
-        "proxy-from-env": "2.1.0",
-        "selfsigned": "5.5.0",
-        "undici": "8.13.1",
-        "ws": "8.23.0",
-      },
-      "devDependencies": {
-        "@earendil-works/pi-ai": "1.8.0",
-        "@earendil-works/pi-coding-agent": "1.8.0",
-        "@earendil-works/pi-tui": "1.8.0",
-        "@types/node": "26.6.11",
         "@types/ws": "8.18.2",
-        "oxfmt": "0.79.0",
-        "tsrs": "7.1.0-beta.tsrs7",
-        "typescript": "7.0.2",
       },
       "peerDependencies": {
         "@earendil-works/pi-ai": ">=1.8.0",
@@ -251,26 +157,6 @@
       "dependencies": {
         "commander": "14.0.0",
       },
-    },
-    "packages/pi-reactions": {
-      "name": "@howaboua/pi-reactions",
-      "version": "0.0.3",
-      "dependencies": {
-        "@earendil-works/pi-schema": "1.8.0",
-      },
-      "devDependencies": {
-        "@earendil-works/pi-coding-agent": "1.8.0",
-        "@earendil-works/pi-tui": "1.8.0",
-        "@howaboua/pi-codex-conversion": "5.2.0",
-      },
-      "peerDependencies": {
-        "@earendil-works/pi-coding-agent": ">=1.8.0",
-        "@earendil-works/pi-tui": ">=1.8.0",
-        "@howaboua/pi-codex-conversion": ">=5.2.0",
-      },
-      "optionalPeers": [
-        "@howaboua/pi-codex-conversion",
-      ],
     },
     "packages/pi-schedule": {
       "name": "pi-schedule",
@@ -468,7 +354,7 @@
 
     "@howaboua/pi-agent-comms": ["@howaboua/pi-agent-comms@workspace:packages/pi-agent-comms"],
 
-    "@howaboua/pi-ask": ["@howaboua/pi-ask@workspace:packages/pi-ask"],
+    "@howaboua/pi-ask": ["@howaboua/pi-ask@0.0.24", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0", "@earendil-works/pi-tui": ">=1.8.0", "@howaboua/pi-codex-conversion": ">=5.2.0" }, "optionalPeers": ["@howaboua/pi-codex-conversion"] }, "sha512-cPy14UrMPdOWbUEyQil8anbdxefGNVoms9cnhIYdZL5dyHHAqfOb9muAd1xMRSeeviy+Twq7seit1vPosPDjFA=="],
 
     "@howaboua/pi-auto-trees": ["@howaboua/pi-auto-trees@workspace:packages/pi-auto-trees"],
 
@@ -478,15 +364,15 @@
 
     "@howaboua/pi-codex-imagegen": ["@howaboua/pi-codex-imagegen@workspace:packages/pi-codex-imagegen"],
 
-    "@howaboua/pi-codex-provider": ["@howaboua/pi-codex-provider@workspace:packages/pi-codex-provider"],
+    "@howaboua/pi-codex-provider": ["@howaboua/pi-codex-provider@0.0.1", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0", "@howaboua/pi-codex-wire": "0.0.1", "https-proxy-agent": "9.1.0", "openai": "7.66.0", "proxy-from-env": "2.1.0", "ws": "8.23.1" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0", "@earendil-works/pi-tui": ">=1.8.0" } }, "sha512-YYMmYUM6a7fqSvh85j8DvLeEODOEBNnshyb2JeMiKTBsYVPQ15GLR4TV1qmeozjNgPsrvMXsaREXmVbucD2FnQ=="],
 
     "@howaboua/pi-codex-wire": ["@howaboua/pi-codex-wire@0.0.1", "", { "peerDependencies": { "@earendil-works/pi-agent-core": ">=1.8.0", "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0" } }, "sha512-9veoy6k8LNhw3HnPqbmx7sPkcdGaej5h/GLt+ES/woBezMYozgjb80Hby3HNj5BC/Hn94swSVL0OROrKJimVWQ=="],
 
-    "@howaboua/pi-github-watch": ["@howaboua/pi-github-watch@workspace:packages/pi-github-watch"],
+    "@howaboua/pi-github-watch": ["@howaboua/pi-github-watch@0.0.11", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0", "@earendil-works/pi-tui": ">=1.8.0", "@howaboua/pi-codex-conversion": ">=5.2.0" }, "optionalPeers": ["@howaboua/pi-codex-conversion"] }, "sha512-CBWjmGDQd0tQZgk9Z4Tzk8GdftsQT3gX8R8ZaBcxiBN883sJqhi+0L1AX6h2yo5PzmYj7tFk6jtr1kq4atsRJA=="],
 
-    "@howaboua/pi-live-voice": ["@howaboua/pi-live-voice@workspace:packages/pi-live-voice"],
+    "@howaboua/pi-live-voice": ["@howaboua/pi-live-voice@0.1.1", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0", "@howaboua/pi-browser": "0.0.18", "proxy-from-env": "2.1.0", "selfsigned": "5.5.0", "undici": "8.13.1", "ws": "8.23.0" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0", "@earendil-works/pi-tui": ">=1.8.0" } }, "sha512-3HRQ84iyPkwQ9aNkVbc7v0a9mXBrrc5P/014aZIgm6I1lJJid1srisobPsUpF6a9N1k/pp4+r/1rzVzH9Q7JAw=="],
 
-    "@howaboua/pi-reactions": ["@howaboua/pi-reactions@workspace:packages/pi-reactions"],
+    "@howaboua/pi-reactions": ["@howaboua/pi-reactions@0.0.3", "", { "dependencies": { "@earendil-works/pi-schema": "1.7.0" }, "peerDependencies": { "@earendil-works/pi-coding-agent": ">=1.7.0", "@earendil-works/pi-tui": ">=1.7.0", "@howaboua/pi-codex-conversion": ">=5.1.3" }, "optionalPeers": ["@howaboua/pi-codex-conversion"] }, "sha512-qWKmU8qOTg66d2H+r6t46RmMsd42ierMdb4fh66U+8lo/XsHtX9/4I5KpUuQhYZt7Wjm6kYZNX8DNi2XKsxtDg=="],
 
     "@howaboua/pi-shepherdr": ["@howaboua/pi-shepherdr@workspace:packages/pi-shepherdr"],
 
@@ -802,7 +688,7 @@
 
     "node-fetch": ["node-fetch@3.3.2", "", { "dependencies": { "data-uri-to-buffer": "^4.0.0", "fetch-blob": "^3.1.4", "formdata-polyfill": "^4.0.10" } }, "sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA=="],
 
-    "openai": ["openai@7.66.0", "", { "peerDependencies": { "@aws-sdk/credential-provider-node": ">=3.972.0 <4", "@smithy/hash-node": ">=4.3.0 <5", "@smithy/signature-v4": ">=5.4.0 <6", "google-auth-library": ">=9.15.1 <12", "undici": ">=5 <9", "ws": "^8.21.0", "zod": "^3.25 || ^4.0" }, "optionalPeers": ["@aws-sdk/credential-provider-node", "@smithy/hash-node", "@smithy/signature-v4", "google-auth-library", "undici", "ws", "zod"] }, "sha512-AXfQi48W5iEJkDrIy5eJbrHTQ47bq+3FNkGQ/9IvrZW5Iu3ySRiFooX0EvKbYntNc7QeiMY/GqzaenacsYEjXA=="],
+    "openai": ["openai@7.59.0", "", { "peerDependencies": { "@aws-sdk/credential-provider-node": ">=3.972.0 <4", "@smithy/hash-node": ">=4.3.0 <5", "@smithy/signature-v4": ">=5.4.0 <6", "google-auth-library": ">=9.15.1 <12", "undici": ">=5 <9", "ws": "^8.21.0", "zod": "^3.25 || ^4.0" }, "optionalPeers": ["@aws-sdk/credential-provider-node", "@smithy/hash-node", "@smithy/signature-v4", "google-auth-library", "undici", "ws", "zod"] }, "sha512-wPYKJkLPFEdNJ2tThSg4jE1Ptsv4X3u8g8LIvu0Qz/UIhsKeCzl73rl48PtQsDVrJL/ku0liXOsbyd2TsRsPJw=="],
 
     "oxfmt": ["oxfmt@0.79.0", "", { "dependencies": { "tinypool": "2.2.0" }, "optionalDependencies": { "@oxfmt/binding-android-arm-eabi": "0.79.0", "@oxfmt/binding-android-arm64": "0.79.0", "@oxfmt/binding-darwin-arm64": "0.79.0", "@oxfmt/binding-darwin-x64": "0.79.0", "@oxfmt/binding-freebsd-x64": "0.79.0", "@oxfmt/binding-linux-arm-gnueabihf": "0.79.0", "@oxfmt/binding-linux-arm-musleabihf": "0.79.0", "@oxfmt/binding-linux-arm64-gnu": "0.79.0", "@oxfmt/binding-linux-arm64-musl": "0.79.0", "@oxfmt/binding-linux-ppc64-gnu": "0.79.0", "@oxfmt/binding-linux-riscv64-gnu": "0.79.0", "@oxfmt/binding-linux-riscv64-musl": "0.79.0", "@oxfmt/binding-linux-s390x-gnu": "0.79.0", "@oxfmt/binding-linux-x64-gnu": "0.79.0", "@oxfmt/binding-linux-x64-musl": "0.79.0", "@oxfmt/binding-openharmony-arm64": "0.79.0", "@oxfmt/binding-win32-arm64-msvc": "0.79.0", "@oxfmt/binding-win32-ia32-msvc": "0.79.0", "@oxfmt/binding-win32-x64-msvc": "0.79.0" }, "peerDependencies": { "@astrojs/compiler-rs": "^0.5.0", "svelte": "^5.0.0", "vite-plus": "*" }, "optionalPeers": ["@astrojs/compiler-rs", "svelte", "vite-plus"], "bin": { "oxfmt": "bin/oxfmt" } }, "sha512-92iLHGxAgtYk6jLp/1ZBnEeABveNduHZgMDQj7tyqO9iafuJG3q+YHJq0R5Aa4YT+E6xswMQXdmPZYMwynS8ig=="],
 
@@ -900,8 +786,6 @@
 
     "@aws-sdk/nested-clients/@smithy/node-http-handler": ["@smithy/node-http-handler@4.14.2", "", { "dependencies": { "@smithy/core": "^3.39.0", "@smithy/types": "^4.20.0", "tslib": "^2.6.2" } }, "sha512-i1uORV1v3qBqP43ayRKzIdm1q5x14tf8N4Dd06/QUX1Szm6VxHMrTsu20X5E63UFsaNZCRjI4SXG0jDmqYa+3w=="],
 
-    "@earendil-works/pi-ai/openai": ["openai@7.59.0", "", { "peerDependencies": { "@aws-sdk/credential-provider-node": ">=3.972.0 <4", "@smithy/hash-node": ">=4.3.0 <5", "@smithy/signature-v4": ">=5.4.0 <6", "google-auth-library": ">=9.15.1 <12", "undici": ">=5 <9", "ws": "^8.21.0", "zod": "^3.25 || ^4.0" }, "optionalPeers": ["@aws-sdk/credential-provider-node", "@smithy/hash-node", "@smithy/signature-v4", "google-auth-library", "undici", "ws", "zod"] }, "sha512-wPYKJkLPFEdNJ2tThSg4jE1Ptsv4X3u8g8LIvu0Qz/UIhsKeCzl73rl48PtQsDVrJL/ku0liXOsbyd2TsRsPJw=="],
-
     "@earendil-works/pi-coding-agent/undici": ["undici@8.12.4", "", {}, "sha512-8Mx+uNKKER2bA4AdtedkqRbwUCIJFr2nJckXRe5yrDqzePqwLP7VNcctN8/XdmDSbF7mS+jJKIszlL+vbam1VA=="],
 
     "@earendil-works/pi-tui/marked": ["marked@18.0.11", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-HnslJfsZkRPBDJRHvVtAaWlZHEpSu7u8LgQuJCELjRKuWR+hpq4A7sLq3p8HaI9ypVoXDXxV34CsQJEe1+J5Aw=="],
@@ -914,11 +798,13 @@
 
     "@howaboua/pi-codex-imagegen/undici": ["undici@8.13.1", "", {}, "sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg=="],
 
-    "@howaboua/pi-github-watch/@types/node": ["@types/node@26.6.6", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog=="],
+    "@howaboua/pi-codex-provider/openai": ["openai@7.66.0", "", { "peerDependencies": { "@aws-sdk/credential-provider-node": ">=3.972.0 <4", "@smithy/hash-node": ">=4.3.0 <5", "@smithy/signature-v4": ">=5.4.0 <6", "google-auth-library": ">=9.15.1 <12", "undici": ">=5 <9", "ws": "^8.21.0", "zod": "^3.25 || ^4.0" }, "optionalPeers": ["@aws-sdk/credential-provider-node", "@smithy/hash-node", "@smithy/signature-v4", "google-auth-library", "undici", "ws", "zod"] }, "sha512-AXfQi48W5iEJkDrIy5eJbrHTQ47bq+3FNkGQ/9IvrZW5Iu3ySRiFooX0EvKbYntNc7QeiMY/GqzaenacsYEjXA=="],
 
     "@howaboua/pi-live-voice/undici": ["undici@8.13.1", "", {}, "sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg=="],
 
     "@howaboua/pi-live-voice/ws": ["ws@8.23.0", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ=="],
+
+    "@howaboua/pi-reactions/@earendil-works/pi-schema": ["@earendil-works/pi-schema@1.7.0", "", {}, "sha512-skji4McLg9jum3NFWzFa/4QRGEZhMGnSi3QL8b9VljJkc/QopH2/BFuGKI+VcEwYzKGwsd0I8RzvXGnZGfGltQ=="],
 
     "gaxios/https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
 

@@ -2,7 +2,7 @@
 
 ## 工具链与命令
 
-Node ≥22.19、Bun 1.4.2、Pi 1.8.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 与 Codex Provider 使用 tsc 生成 JavaScript 和类型声明。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
+Node ≥22.19、Bun 1.4.2、Pi 1.8.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -17,7 +17,7 @@ bun run test -- --package pi-codex-conversion
 bun run release -- --output /absolute/path/to/new-release
 ```
 
-build 构建 `pi-codex-conversion`、`pi-codex-provider`、`pi-live-voice`（`host-settings` 导出）、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 是无需构建的原生技能包。check 执行各包静态检查和根脚本语法检查。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
+build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 无需构建，锁定的 npm 扩展使用已发布的产物。check 执行各包静态检查和根脚本语法检查。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
 
 多个包的测试并行运行，日志按包顺序输出；单包测试实时输出。集成测试文件由 Node 并行运行。Statechart 的快速和完整测试命令见 [pi-pstack 开发文档](../packages/pi-pstack/README.md#development)。
 
@@ -59,12 +59,16 @@ bun run build
 find packages -name node_modules -prune -exec rm -rf {} +
 rm -rf node_modules
 bun install --production --omit peer --frozen-lockfile --ignore-scripts --linker hoisted
-# 获得真实设置变更授权、验证备份和恢复后，逐包登记：
+# 获得真实设置变更授权、验证备份和恢复后，按需登记 workspace 包：
 pi install ~/.pi/pi-Serraly/packages/pi-codex-conversion
-pi install ~/.pi/pi-Serraly/packages/pi-ask
-# 独立扩展也使用同一工作区：
 pi install ~/.pi/pi-Serraly/packages/pi-ui
 pi install ~/.pi/pi-Serraly/packages/pi-session-recap
+# 锁定的 npm 扩展从同一安装工作区的 node_modules 按需登记：
+pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-ask
+pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-codex-provider
+pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-github-watch
+pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-live-voice
+pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-reactions
 pi list
 ```
 
@@ -79,26 +83,26 @@ node --input-type=module -e 'import Database from "better-sqlite3"; const db = n
 
 没有匹配预构建的平台需要单独准备该依赖支持的原生构建工具并验证产物；不要盲目信任全部依赖脚本或把其他机器的原生文件复制过来。
 
-Pi 对本地包只登记并原地加载，不复制、不构建、不安装依赖；删除登记用 `pi remove <source>`。本地代码更新由开发仓库导出和 Bun 准备完成，不在安装目录执行 `git pull`，也不依赖 `pi update` 拉取。workspace 运行依赖正常安装，但只有显式登记包入口才启用扩展；根包的 pi 资源数组为空，不通过安装根目录启用全部扩展。
+Pi 对本地包只登记并原地加载，不复制、不构建、不安装依赖；删除登记用 `pi remove <source>`。工作区源码从开发仓库导出，Bun 按锁文件准备依赖，不在安装目录执行 `git pull`，也不依赖 `pi update` 拉取。只有显式登记包入口才启用扩展；根包的 pi 资源数组为空，不通过安装根目录启用全部扩展。
 
 更新前保留完整安装工作区的可恢复副本；若原目录仍带 `.git`，先核对未提交文件和未发布提交已在开发仓库保存，再移除安装目录的 Git 元数据。将已验证源码快照导出到新暂存目录，准备依赖、产物并离线验收，再整体替换安装工作区，保留本地数据。整个工作区作为一个 workspace 更新，可能影响多个已登记包；不按包冻结旧产物。路径不变时无需重写设置，下一次完整启动加载更新。回滚恢复完整安装工作区；如果改过登记路径，还需恢复 settings 备份。
 
-从合并版 PCC 升级到 5.2.0 前，备份全局和受信项目已有的 `pi-codex-conversion.json`、`pi-codex-provider.json` 和 `pi-live-voice.json`。Conversion 保留工具设置，并把旧 Structured 模式迁移到 VM Code。Provider 在各作用域优先读自己的设置，也能读取旧文件中的 Provider 设置；Live Voice 在没有独立配置时读取旧语音配置，首次显式保存才写入自己的文件。要保留原生 Codex 压缩或语音，分别启用 [Codex Provider](../packages/pi-codex-provider/README.md#upgrading-from-combined-pi-codex-conversion) 或 [Live Voice](../packages/pi-live-voice/README.md#configuration--migration)，无需手动复制旧 PCC 配置。回滚时一并恢复对应配置备份。
+从合并版 PCC 升级到 5.2.0 前，备份全局和受信项目已有的 `pi-codex-conversion.json`、`pi-codex-provider.json` 和 `pi-live-voice.json`。Conversion 保留工具设置，并把旧 Structured 模式迁移到 VM Code。Provider 在各作用域优先读自己的设置，也能读取旧文件中的 Provider 设置；Live Voice 在没有独立配置时读取旧语音配置，首次显式保存才写入自己的文件。要保留原生 Codex 压缩或语音，分别启用 [Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) 或 [Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1)，无需手动复制旧 PCC 配置。回滚时一并恢复对应配置备份。
 
 Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。目录改名后，在最终安装目录重新执行上述生产依赖安装命令，让 Bun 重建链接；不要手工改包导入或保留指回暂存目录的链接。所有平台都必须在最终路径按实际登记的入口及资源过滤做离线加载验证；逐包直接加载通过，不能代替整合包入口的验证。
 
-真实设置切换必须验证备份可原样恢复；迁移时替换原 source，保留资源启停过滤及无关配置。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
+真实设置切换必须验证备份可原样恢复。若五个 npm 扩展仍登记在旧 workspace 路径，改为上述 `node_modules/@howaboua/` 下的对应路径，保留资源启停过滤及无关配置。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
 
 ## 可选整合包
 
-`pi-extensions` 为仓库全部十四个扩展提供独立入口。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出文件，可分别开关。Reactions 首次加载会创建 `reactions.json`；不需要回复反馈时可关闭其入口。Agent Comms 的会话裁剪和 Suggestions 的预测请求默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](../packages/pi-github-watch/README.md)。[Schedule](../packages/pi-schedule/README.md) 仅在创建任务后计时，也可单独登记。
+`pi-extensions` 为十四个扩展提供独立入口。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出文件，可分别开关。Reactions 首次加载会创建 `reactions.json`；不需要回复反馈时可关闭其入口。Agent Comms 的会话裁剪和 Suggestions 的预测请求默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11)。[Schedule](../packages/pi-schedule/README.md) 仅在创建任务后计时，也可单独登记。
 
 ```sh
 # 先备份设置，再移除全部成员的单包登记，保留所需的资源过滤：
 pi install ~/.pi/pi-Serraly/packages/pi-extensions
 ```
 
-不要让整合包与成员同时登记。只想启用部分成员时，可逐包安装，也可在整合包的资源开关中禁用不需要的入口。成员更新提示的限制见 [整合包 README](../packages/pi-extensions/README.md)。整合包依赖使用 workspace 版本，整合包自己的版本独立于成员上游基线。
+不要让整合包与成员同时登记。只想启用部分成员时，可逐包安装，也可在整合包的资源开关中禁用不需要的入口。成员依赖和更新提示的限制见 [整合包 README](../packages/pi-extensions/README.md)。整合包自己的版本独立于成员上游基线。
 
 ## Agent Comms 迁移
 

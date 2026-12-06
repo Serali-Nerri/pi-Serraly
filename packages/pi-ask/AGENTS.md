@@ -1,4 +1,0 @@
-- `ask` alone: human input, review, handoff. Shared wait/steer panel, blocked only for wait. Steer answers: active Codex Responses developer role, else user steering.
-- `ask/` features. Coordinator queues delivery, pending restores. Named state, no parallel arrays. Blank Other/rephrase requests rephrase/follow-up.
-- TUI edits: current Pi docs/examples first. `tui.ts` lifecycle, `tui-render.ts` drawing, `tui-input.ts` keys.
-- Restore/shutdown invalidate old completions/remote replies. Generic pending before blocked. Persist steer closed after delivery. Ask owns reply validation/panel completion, not carrier.
