@@ -5,5 +5,5 @@
 		"checkJs": true,
 		"allowImportingTsExtensions": true
 	},
-	"include": ["index.ts", "src/**/*.ts", "src/**/*.mjs"]
+	"include": ["index.ts", "src/**/*.ts", "src/**/*.mjs", "test/**/*.ts"]
 }
