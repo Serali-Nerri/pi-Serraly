@@ -2,13 +2,16 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	arr,
 	bool,
+	compile,
 	int,
 	nul,
+	nullable,
 	obj,
 	oneOf,
 	opt,
 	str,
 	union,
+	type Static,
 } from "@earendil-works/pi-schema";
 import type { CodexToolProvider } from "./codex-runtime/types.js";
 import {
@@ -123,12 +126,26 @@ export interface ImagegenArgs {
 	num_last_images_to_include?: number | null;
 }
 
-export interface ImageResponse {
-	data: Array<{ b64_json: string }>;
-	background?: string | null;
-	quality?: string | null;
-	size?: string | null;
-}
+const imageData = arr(
+	obj({ b64_json: str({ minLength: 1 }) }, { open: true }),
+	{
+		minItems: 1,
+	},
+);
+const imageResponseDataSchema = obj({ data: imageData }, { open: true });
+const imageResponseSchema = obj(
+	{
+		data: imageData,
+		background: opt(nullable(str())),
+		quality: opt(nullable(str())),
+		size: opt(nullable(str())),
+	},
+	{ open: true },
+);
+
+export const imageResponseDataValidator = compile(imageResponseDataSchema);
+export const imageResponseValidator = compile(imageResponseSchema);
+export type ImageResponse = Static<typeof imageResponseSchema>;
 
 export type CodexToolProviderResolver = (
 	ctx: ExtensionContext,

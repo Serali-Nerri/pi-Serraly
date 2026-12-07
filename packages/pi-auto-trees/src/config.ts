@@ -1,6 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import {
+	bool,
+	compile,
+	obj,
+	oneOf,
+	opt,
+	str,
+	unknown,
+	type Static,
+} from "@earendil-works/pi-schema";
 
 const CONFIG_FILENAME = "pi-auto-trees.json";
 const DEFAULT_SUMMARY_CONFIG = {
@@ -9,7 +19,7 @@ const DEFAULT_SUMMARY_CONFIG = {
 	thinking: "low",
 } as const;
 
-const ALLOWED_THINKING = new Set([
+const thinkingSchema = oneOf([
 	"off",
 	"minimal",
 	"low",
@@ -19,27 +29,25 @@ const ALLOWED_THINKING = new Set([
 	"max",
 ] as const);
 
-type SummaryThinking =
-	| "off"
-	| "minimal"
-	| "low"
-	| "medium"
-	| "high"
-	| "xhigh"
-	| "max";
+const rootValidator = compile(obj({ summary: opt(unknown()) }, { open: true }));
+const summaryValidator = compile(
+	obj(
+		{
+			enabled: opt(unknown()),
+			model: opt(unknown()),
+			thinking: opt(unknown()),
+		},
+		{ open: true },
+	),
+);
+const enabledValidator = compile(bool());
+const modelValidator = compile(str({ pattern: "\\S" }));
+const thinkingValidator = compile(thinkingSchema);
 
 export interface SummaryModelConfig {
 	enabled: boolean;
 	model: string;
-	thinking: SummaryThinking;
-}
-
-interface AutoTreesConfig {
-	summary?: {
-		enabled?: boolean;
-		model?: string;
-		thinking?: SummaryThinking;
-	};
+	thinking: Static<typeof thinkingSchema>;
 }
 
 function getConfigPath(): string {
@@ -61,31 +69,32 @@ export function ensureConfigFile(): string {
 
 export function readSummaryConfig(): SummaryModelConfig {
 	const configPath = ensureConfigFile();
-	let parsed: AutoTreesConfig;
+	let parsed: unknown;
 	try {
-		parsed = JSON.parse(fs.readFileSync(configPath, "utf8")) as AutoTreesConfig;
+		parsed = JSON.parse(fs.readFileSync(configPath, "utf8"));
 	} catch (error) {
 		throw new Error(
 			`Could not parse ${configPath}: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 
-	const configured = parsed.summary;
-	const model =
-		typeof configured?.model === "string" && configured.model.trim()
-			? configured.model.trim()
-			: DEFAULT_SUMMARY_CONFIG.model;
-	const thinking =
-		configured?.thinking && ALLOWED_THINKING.has(configured.thinking)
-			? configured.thinking
-			: DEFAULT_SUMMARY_CONFIG.thinking;
+	if (!rootValidator.check(parsed)) {
+		throw new Error(`Could not parse ${configPath}: expected a JSON object`);
+	}
+	if (!summaryValidator.check(parsed.summary))
+		return { ...DEFAULT_SUMMARY_CONFIG };
+
+	const { enabled, model, thinking } = parsed.summary;
 
 	return {
-		enabled:
-			typeof configured?.enabled === "boolean"
-				? configured.enabled
-				: DEFAULT_SUMMARY_CONFIG.enabled,
-		model,
-		thinking,
+		enabled: enabledValidator.check(enabled)
+			? enabled
+			: DEFAULT_SUMMARY_CONFIG.enabled,
+		model: modelValidator.check(model)
+			? model.trim()
+			: DEFAULT_SUMMARY_CONFIG.model,
+		thinking: thinkingValidator.check(thinking)
+			? thinking
+			: DEFAULT_SUMMARY_CONFIG.thinking,
 	};
 }

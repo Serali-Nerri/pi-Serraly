@@ -1,5 +1,7 @@
 # Local changes
 
+- Reject non-object config files with a path-bearing error and validate each summary setting independently so invalid values keep their defaults.
+
 - Match the Pi host's Node 22.19.0 floor and pin the workspace's TypeScript and formatter versions for repeatable checks.
 
 - Align standalone 0.1.19 with Pi 1.8.0 and optional PCC 5.2.0. With PCC's voice split, `/end` announcements work through an active `pi-live-voice` session; the existing EventBus emission is unchanged.

@@ -1,25 +1,42 @@
 import { resolve as resolveNativePath } from "node:path";
 import {
+	arr,
+	bool,
+	compile,
+	int,
+	nullable,
+	obj,
+	oneOf,
+	opt,
+	str,
+} from "@earendil-works/pi-schema";
+import {
 	ExecutePatchError,
 	type ExecutePatchResult,
 } from "../../patch/types.ts";
 import { getBundledApplyPatchBinaryPath } from "./binary.ts";
 import { parseSingleJsonLine, runBundledTool } from "../native/runner.ts";
 
-interface RustApplyPatchJson {
-	status: "success" | "failure";
-	error?: string | null | undefined;
-	exact?: boolean | undefined;
-	result: ExecutePatchResult;
-}
-
-function parseRustApplyPatchJson(stdout: string): RustApplyPatchJson {
-	const parsed = parseSingleJsonLine<RustApplyPatchJson>(stdout, "apply_patch");
-	if (!parsed || typeof parsed !== "object" || !parsed.result) {
-		throw new Error("apply_patch failed due to an internal tool error");
-	}
-	return parsed;
-}
+const rustApplyPatchValidator = compile(
+	obj(
+		{
+			status: oneOf(["success", "failure"] as const),
+			error: opt(nullable(str())),
+			exact: opt(bool()),
+			result: obj(
+				{
+					changedFiles: arr(str()),
+					createdFiles: arr(str()),
+					deletedFiles: arr(str()),
+					movedFiles: arr(str()),
+					fuzz: int({ minimum: 0 }),
+				},
+				{ open: true },
+			),
+		},
+		{ open: true },
+	),
+);
 
 function collapseDuplicatedError(message: string): string {
 	const separator = ": ";
@@ -193,20 +210,16 @@ export async function executePatchWithRust({
 		signal,
 		label: "apply_patch",
 	});
-	const parsed = parseRustApplyPatchJson(child.stdout);
+	const parsed = parseSingleJsonLine(child.stdout, "apply_patch");
+	if (!rustApplyPatchValidator.check(parsed)) {
+		throw new Error("apply_patch failed due to an internal tool error");
+	}
 	if (parsed.status === "success" && child.status === 0) {
 		return parsed.result;
 	}
 
-	const result = parsed.result ?? {
-		changedFiles: [],
-		createdFiles: [],
-		deletedFiles: [],
-		movedFiles: [],
-		fuzz: 0,
-	};
 	const errorMessage = collapseDuplicatedError(
 		parsed.error ?? child.stderr ?? "apply_patch failed",
 	);
-	throw new ExecutePatchError(errorMessage, result, []);
+	throw new ExecutePatchError(errorMessage, parsed.result, []);
 }

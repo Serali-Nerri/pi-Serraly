@@ -1,5 +1,6 @@
 import type { Api, Model, ProviderHeaders } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { compile, obj, str } from "@earendil-works/pi-schema";
 import {
 	codexLoginDiagnostic,
 	codexProviderFailure,
@@ -16,6 +17,17 @@ import {
 } from "./urls.js";
 
 const JWT_CLAIM_PATH = "https://api.openai.com/auth";
+const jwtAuthClaimsValidator = compile(
+	obj(
+		{
+			[JWT_CLAIM_PATH]: obj(
+				{ chatgpt_account_id: str({ minLength: 1 }) },
+				{ open: true },
+			),
+		},
+		{ open: true },
+	),
+);
 const PREFERRED_MODELS = [
 	"gpt-5.6-luna",
 	"gpt-5.6-terra",
@@ -60,17 +72,12 @@ function extractAccountId(token: string, legacy: boolean): string {
 	try {
 		const payload = token.split(".")[1];
 		if (!payload) throw new Error("Invalid token");
-		const claims = JSON.parse(
-			Buffer.from(payload, "base64").toString("utf8"),
-		) as Record<string, unknown>;
-		const auth = claims[JWT_CLAIM_PATH];
-		const accountId =
-			auth && typeof auth === "object"
-				? (auth as Record<string, unknown>)["chatgpt_account_id"]
-				: undefined;
-		if (typeof accountId !== "string" || !accountId)
+		const claims: unknown = JSON.parse(
+			Buffer.from(payload, "base64url").toString("utf8"),
+		);
+		if (!jwtAuthClaimsValidator.check(claims))
 			throw new Error("No account ID in token");
-		return accountId;
+		return claims[JWT_CLAIM_PATH].chatgpt_account_id;
 	} catch {
 		throw new Error(
 			legacy

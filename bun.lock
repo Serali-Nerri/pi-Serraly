@@ -54,6 +54,9 @@
     "packages/pi-auto-trees": {
       "name": "@howaboua/pi-auto-trees",
       "version": "0.1.19",
+      "dependencies": {
+        "@earendil-works/pi-schema": "1.8.0",
+      },
       "devDependencies": {
         "@earendil-works/pi-coding-agent": "1.8.0",
         "@howaboua/pi-codex-conversion": "5.2.0",

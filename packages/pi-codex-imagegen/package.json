@@ -36,6 +36,7 @@
     "!**/AGENTS.md"
   ],
   "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
     "check": "bun run lint && bun run typecheck",
     "typecheck": "tsrs --noEmit",
     "lint": "bun run format:check && oxlint --type-aware",

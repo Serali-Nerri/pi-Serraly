@@ -120,12 +120,18 @@ export function runBundledTool({
 	});
 }
 
-export function parseSingleJsonLine<T>(stdout: string, label: string): T {
+export function parseSingleJsonLine(stdout: string, label: string): unknown {
 	const jsonLine = stdout
 		.trimEnd()
 		.split("\n")
 		.findLast((line) => line.trimStart().startsWith("{"));
 	if (!jsonLine)
 		throw new Error(`${label} failed due to an internal tool error`);
-	return JSON.parse(jsonLine) as T;
+	try {
+		return JSON.parse(jsonLine);
+	} catch (error) {
+		throw new Error(`${label} failed due to an internal tool error`, {
+			cause: error,
+		});
+	}
 }

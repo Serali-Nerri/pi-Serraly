@@ -1,9 +1,10 @@
 import { StringDecoder } from "node:string_decoder";
 import { getCodexShellArgs } from "../../adapter/prompt/runtime-shell.ts";
 import {
+	bridgeReadResponseValidator,
+	bridgeTerminateResponseValidator,
 	chunkToBytes,
 	createExecBridgeClient,
-	type BridgeReadResponse,
 } from "./bridge-client.ts";
 
 export interface BridgeExecInput {
@@ -93,14 +94,17 @@ export function createBridgeSessionRuntime(
 		maxBytes?: number,
 	): Promise<void> {
 		if (!hooks.isOwned(session) || session.finalized) return;
-		const response = await bridge.request<BridgeReadResponse>({
-			op: "read",
-			process_id: session.processId,
-			after_seq: session.lastSeq,
-			max_bytes: maxBytes,
-			wait_ms: waitMs,
-		});
-		for (const chunk of response.chunks ?? []) {
+		const response = await bridge.request(
+			{
+				op: "read",
+				process_id: session.processId,
+				after_seq: session.lastSeq,
+				max_bytes: maxBytes,
+				wait_ms: waitMs,
+			},
+			bridgeReadResponseValidator,
+		);
+		for (const chunk of response.chunks) {
 			hooks.onOutput(
 				session,
 				session.outputDecoders[chunk.stream].write(chunkToBytes(chunk.chunk)),
@@ -209,10 +213,13 @@ export function createBridgeSessionRuntime(
 				session.started = true;
 				if (signal?.aborted) {
 					session.terminating = true;
-					await bridge.request({
-						op: "terminate",
-						process_id: session.processId,
-					});
+					await bridge.request(
+						{
+							op: "terminate",
+							process_id: session.processId,
+						},
+						bridgeTerminateResponseValidator,
+					);
 				}
 				void pollLoop(session, hooks);
 			} catch (error) {
@@ -258,10 +265,13 @@ export function createBridgeSessionRuntime(
 			});
 		},
 		terminate: async (session) => {
-			const { running } = await bridge.request<{ running: boolean }>({
-				op: "terminate",
-				process_id: session.processId,
-			});
+			const { running } = await bridge.request(
+				{
+					op: "terminate",
+					process_id: session.processId,
+				},
+				bridgeTerminateResponseValidator,
+			);
 			return running;
 		},
 		shutdown: () => bridge.shutdown(),

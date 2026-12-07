@@ -4,36 +4,80 @@ import {
 	type ChildProcessWithoutNullStreams,
 } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
+import {
+	arr,
+	bool,
+	compile,
+	int,
+	nullable,
+	obj,
+	oneOf,
+	opt,
+	str,
+	unknown,
+	type Static,
+} from "@earendil-works/pi-schema";
 import { formatNativeBinaryError } from "../../native-binary-error.ts";
 import { getBundledToolBinaryPath } from "../native/binary.ts";
 
-interface BridgeResponse<T = unknown> {
-	request_id: number;
-	ok: boolean;
-	result?: T | undefined;
-	error?: string | undefined;
-}
+const sequence = int({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
+const bridgeCorrelationSchema = obj({ request_id: sequence }, { open: true });
+const bridgeEnvelopeSchema = obj(
+	{
+		request_id: sequence,
+		ok: bool(),
+		result: opt(unknown()),
+		error: opt(nullable(str())),
+	},
+	{ open: true },
+);
+const bridgeReadResponseSchema = obj(
+	{
+		chunks: arr(
+			obj(
+				{
+					seq: sequence,
+					stream: oneOf(["stdout", "stderr", "pty"] as const),
+					chunk: str(),
+				},
+				{ open: true },
+			),
+		),
+		nextSeq: sequence,
+		exited: bool(),
+		closed: bool(),
+		exitCode: opt(nullable(int())),
+		failure: opt(nullable(str())),
+	},
+	{ open: true },
+);
 
-export interface BridgeReadResponse {
-	chunks: Array<{
-		seq: number;
-		stream: "stdout" | "stderr" | "pty";
-		chunk: string;
-	}>;
-	nextSeq: number;
-	exited: boolean;
-	exitCode?: number | null | undefined;
-	closed: boolean;
-	failure?: string | null | undefined;
+export const bridgeCorrelationValidator = compile(bridgeCorrelationSchema);
+export const bridgeEnvelopeValidator = compile(bridgeEnvelopeSchema);
+export const bridgeReadResponseValidator = compile(bridgeReadResponseSchema);
+export const bridgeTerminateResponseValidator = compile(
+	obj({ running: bool() }, { open: true }),
+);
+type BridgeResponse = Static<typeof bridgeEnvelopeSchema>;
+export type BridgeReadResponse = Static<typeof bridgeReadResponseSchema>;
+
+export interface SchemaValidator<T> {
+	check(value: unknown): value is T;
 }
 
 export interface ExecBridgeClient {
-	request<T = unknown>(request: Record<string, unknown>): Promise<T>;
+	request<T>(
+		request: Record<string, unknown>,
+		validator: SchemaValidator<T>,
+	): Promise<T>;
+	request(request: Record<string, unknown>): Promise<unknown>;
 	shutdown(): Promise<void>;
 }
 
 const MAX_BRIDGE_STDERR_CHARS = 16_000;
 const BRIDGE_SHUTDOWN_TIMEOUT_MS = 5_000;
+const MALFORMED_RESPONSE =
+	"Shell execution returned a malformed protocol response";
 function appendBoundedText(current: string, next: string): string {
 	const combined = `${current}${next}`;
 	return combined.length > MAX_BRIDGE_STDERR_CHARS
@@ -105,17 +149,22 @@ export function createExecBridgeClient(
 			const line = bridgeLineBuffer.slice(0, newline).trim();
 			bridgeLineBuffer = bridgeLineBuffer.slice(newline + 1);
 			if (!line) continue;
-			let response: BridgeResponse;
+			let parsed: unknown;
 			try {
-				response = JSON.parse(line) as BridgeResponse;
+				parsed = JSON.parse(line);
 			} catch {
 				continue;
 			}
-			const pending = pendingBridgeRequests.get(response.request_id);
+			if (!bridgeCorrelationValidator.check(parsed)) continue;
+			const pending = pendingBridgeRequests.get(parsed.request_id);
 			if (!pending) continue;
-			pendingBridgeRequests.delete(response.request_id);
+			pendingBridgeRequests.delete(parsed.request_id);
 			bridgeResponded = true;
-			pending.resolve(response);
+			if (!bridgeEnvelopeValidator.check(parsed)) {
+				pending.reject(new Error(MALFORMED_RESPONSE));
+				continue;
+			}
+			pending.resolve(parsed);
 		}
 	}
 
@@ -174,17 +223,15 @@ export function createExecBridgeClient(
 		return bridge;
 	}
 
-	async function sendRequest<T = unknown>(
+	async function sendRequest<T>(
 		value: Record<string, unknown>,
+		validator?: SchemaValidator<T>,
 		existingChild?: ChildProcessWithoutNullStreams,
-	): Promise<T> {
+	): Promise<unknown> {
 		const requestId = nextBridgeRequestId++;
 		const child = existingChild ?? getBridge();
-		const response = await new Promise<BridgeResponse<T>>((resolve, reject) => {
-			pendingBridgeRequests.set(requestId, {
-				resolve: resolve as (value: BridgeResponse) => void,
-				reject,
-			});
+		const response = await new Promise<BridgeResponse>((resolve, reject) => {
+			pendingBridgeRequests.set(requestId, { resolve, reject });
 			child.stdin.write(
 				`${JSON.stringify({ ...value, request_id: requestId })}\n`,
 				(error) => {
@@ -200,14 +247,22 @@ export function createExecBridgeClient(
 		});
 		if (!response.ok)
 			throw new Error(response.error ?? "Shell execution request failed");
-		return response.result as T;
+		if (!validator) return response.result;
+		if (!validator.check(response.result)) throw new Error(MALFORMED_RESPONSE);
+		return response.result;
 	}
 
-	async function request<T = unknown>(
+	function request<T>(
 		value: Record<string, unknown>,
-	): Promise<T> {
+		validator: SchemaValidator<T>,
+	): Promise<T>;
+	function request(value: Record<string, unknown>): Promise<unknown>;
+	async function request<T>(
+		value: Record<string, unknown>,
+		validator?: SchemaValidator<T>,
+	): Promise<unknown> {
 		if (bridgeClosed) throw new Error("Shell execution is shut down");
-		return sendRequest<T>(value);
+		return sendRequest(value, validator);
 	}
 
 	async function shutdownBridge(): Promise<void> {
@@ -215,7 +270,7 @@ export function createExecBridgeClient(
 		const child = bridge;
 		if (!child || child.exitCode !== null || child.signalCode !== null) return;
 		const deadline = performance.now() + BRIDGE_SHUTDOWN_TIMEOUT_MS;
-		const shutdownRequest = sendRequest({ op: "shutdown" }, child);
+		const shutdownRequest = sendRequest({ op: "shutdown" }, undefined, child);
 		bridgeClosing = true;
 		try {
 			await withTimeout(

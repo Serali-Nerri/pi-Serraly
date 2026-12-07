@@ -8,6 +8,8 @@ import {
 import type { CodexToolRouteConfig } from "./codex-runtime/config.js";
 import {
 	IMAGE_MODEL,
+	imageResponseDataValidator,
+	imageResponseValidator,
 	type ImageGenerationToolOptions,
 	type ImagegenArgs,
 	type ImageResponse,
@@ -27,22 +29,11 @@ function parseImageResponse(text: string): unknown {
 }
 
 function requireImageData(parsed: unknown): ImageResponse {
-	if (
-		!parsed ||
-		typeof parsed !== "object" ||
-		!("data" in parsed) ||
-		!Array.isArray(parsed.data) ||
-		!parsed.data.every(
-			(item) =>
-				item &&
-				typeof item === "object" &&
-				"b64_json" in item &&
-				typeof item.b64_json === "string" &&
-				item.b64_json.length > 0,
-		)
-	)
+	if (!imageResponseDataValidator.check(parsed))
 		throw new Error("image generation returned no image data");
-	return parsed as ImageResponse;
+	if (!imageResponseValidator.check(parsed))
+		throw new Error("image generation returned invalid response metadata");
+	return parsed;
 }
 
 async function resolveProvider(
