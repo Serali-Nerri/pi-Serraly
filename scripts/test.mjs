@@ -1,5 +1,6 @@
+import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { packages, requireNode, root, runIsolated } from "./lib/workspace.mjs";
 
 const integrationTests = {
@@ -59,10 +60,23 @@ if (!packagesOnly && !process.exitCode) {
 				.filter((name) => name.endsWith(".test.mjs"))
 				.sort()
 				.map((name) => join(root, "test/integration", name));
-	if (tests.length)
+	if (tests.length) {
+		const bunCacheDir =
+			process.env.BUN_INSTALL_CACHE_DIR ??
+			(process.env.BUN_INSTALL
+				? join(process.env.BUN_INSTALL, "install", "cache")
+				: process.env.HOME
+					? join(process.env.HOME, ".bun/install/cache")
+					: undefined);
 		await runIsolated(process.execPath, ["--test", ...tests], {
-			env: { PI_SERRALY_ALLOW_LOOPBACK: "1" },
+			env: {
+				PI_SERRALY_ALLOW_LOOPBACK: "1",
+				...(bunCacheDir && existsSync(bunCacheDir)
+					? { PI_SERRALY_BUN_CACHE_DIR: resolve(bunCacheDir) }
+					: {}),
+			},
 			echo: true,
 			timeoutMs: 300_000,
 		});
+	}
 }

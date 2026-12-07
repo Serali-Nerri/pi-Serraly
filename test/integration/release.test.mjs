@@ -10,9 +10,10 @@ import {
 	realpath,
 	rename,
 	rm,
+	stat,
 	writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { describe, test } from "node:test";
@@ -231,6 +232,284 @@ async function installedPackageNames(directory) {
 	await walk(directory);
 	return names;
 }
+
+test(
+	"release validates declared member prompts and themes without allowing resource-only packages",
+	{ timeout: 180_000 },
+	async () => {
+		const base = await mkdtemp(join(tmpdir(), "serraly-release-resources-"));
+		try {
+			const { source, env } = await makeFixture(base);
+			const member = join(source, "packages/p-a");
+			const manifestPath = join(member, "package.json");
+			const manifest = await readJson(manifestPath);
+			const prompt = "prompts/sample.md";
+			const theme = "themes/sample.json";
+			const pi = {
+				extensions: ["./index.js"],
+				prompts: ["./prompts/sample.md", "./prompts"],
+				themes: ["./themes/sample.json", "./themes"],
+			};
+			const files = [...manifest.files, "prompts/**", "themes/**"];
+
+			await mkdir(join(member, "prompts"), { recursive: true });
+			await mkdir(join(member, "themes"), { recursive: true });
+			await writeFile(join(member, prompt), "Example prompt\n");
+			await writeJson(join(member, theme), { name: "example theme" });
+			await writeJson(manifestPath, { ...manifest, files, pi });
+
+			const releases = join(base, "releases");
+			const output = join(releases, "valid");
+			await createRelease(output, { root: source, env });
+			const published = join(output, "packages/p-a");
+			assert.deepEqual(
+				(await readJson(join(published, "package.json"))).pi,
+				pi,
+			);
+			assert.equal(
+				await readFile(join(published, prompt), "utf8"),
+				"Example prompt\n",
+			);
+			assert.deepEqual(await readJson(join(published, theme)), {
+				name: "example theme",
+			});
+
+			const invalid = join(releases, "invalid");
+			for (const { overrides, diagnostic } of [
+				{
+					overrides: { pi: { prompts: pi.prompts, themes: pi.themes } },
+					diagnostic:
+						/packages\/p-a\/package\.json must register at least one \.\/extension or \.\/skill entry/,
+				},
+				{
+					overrides: { pi: { ...pi, prompts: ["./prompts/*.md"] } },
+					diagnostic:
+						/packages\/p-a\/package\.json has invalid pi\.prompts entry "\.\/prompts\/\*\.md"/,
+				},
+				{
+					overrides: { pi: { ...pi, themes: ["./themes/[a-z].json"] } },
+					diagnostic:
+						/packages\/p-a\/package\.json has invalid pi\.themes entry "\.\/themes\/\[a-z\]\.json"/,
+				},
+				{
+					overrides: { pi: { ...pi, prompts: [] } },
+					diagnostic:
+						/packages\/p-a\/package\.json has invalid pi\.prompts: \[\]/,
+				},
+				{
+					overrides: { pi: { ...pi, themes: [] } },
+					diagnostic:
+						/packages\/p-a\/package\.json has invalid pi\.themes: \[\]/,
+				},
+				{
+					overrides: { pi: { ...pi, themes: ["./themes/../other.json"] } },
+					diagnostic:
+						/packages\/p-a\/package\.json has invalid pi\.themes entry "\.\/themes\/\.\.\/other\.json"/,
+				},
+				{
+					overrides: { files: [...manifest.files, "themes/**"] },
+					diagnostic:
+						/Packed @fx\/p-a pi\.prompts entry \.\/prompts\/sample\.md is missing/,
+				},
+				{
+					overrides: { files: [...manifest.files, "prompts/**"] },
+					diagnostic:
+						/Packed @fx\/p-a pi\.themes entry \.\/themes\/sample\.json is missing/,
+				},
+			]) {
+				await writeJson(manifestPath, { ...manifest, files, pi, ...overrides });
+				await assert.rejects(
+					createRelease(invalid, { root: source, env }),
+					diagnostic,
+				);
+				assert.equal(await exists(invalid), false);
+				assert.deepEqual(
+					await readdir(releases),
+					["valid"],
+					"failed publication removes staging",
+				);
+			}
+		} finally {
+			await rm(base, { recursive: true, force: true });
+		}
+	},
+);
+
+test(
+	"publishes, relocates, and loads better-sqlite3 from the real workspace release",
+	{ timeout: 180_000 },
+	async (t) => {
+		const bunCacheDir =
+			process.env.PI_SERRALY_BUN_CACHE_DIR ??
+			process.env.BUN_INSTALL_CACHE_DIR ??
+			(process.env.BUN_INSTALL
+				? join(process.env.BUN_INSTALL, "install", "cache")
+				: join(homedir(), ".bun/install/cache"));
+		assert.ok(
+			(await stat(bunCacheDir).catch(() => null))?.isDirectory(),
+			"Real release integration requires an offline Bun cache at " +
+				bunCacheDir,
+		);
+		for (const path of [
+			"packages/pi-codex-conversion/dist/index.js",
+			"packages/pi-agent-comms/dist/viewer/server.js",
+			"packages/pi-ui/dist/index.ts",
+		]) {
+			assert.ok(
+				await exists(join(repository, path)),
+				"Run npm run build first; missing " + path,
+			);
+		}
+		const base = await mkdtemp(join(tmpdir(), "serraly-release-sqlite-"));
+		try {
+			const output = join(base, "published");
+			const env = await isolatedEnvironment(base, {
+				BUN_INSTALL_CACHE_DIR: bunCacheDir,
+			});
+			await createRelease(output, { root: repository, env });
+
+			const manifest = await readJson(join(repository, "package.json"));
+			assert.deepEqual(
+				(await readJson(join(output, "package.json"))).pi,
+				emptyPi,
+			);
+			assert.deepEqual(
+				await readFile(join(output, "bun.lock")),
+				await readFile(join(repository, "bun.lock")),
+			);
+			const expectedMembers = {};
+			for (const directory of await readdir(join(repository, "packages"), {
+				withFileTypes: true,
+			})) {
+				if (!directory.isDirectory() || directory.name.startsWith("."))
+					continue;
+				const path = "packages/" + directory.name;
+				const member = await readJson(join(repository, path, "package.json"));
+				expectedMembers[member.name] = { version: member.version, path };
+			}
+			assert.equal(Object.keys(expectedMembers).length, 11);
+			assert.deepEqual(await readJson(join(output, "release.json")), {
+				version: manifest.version,
+				members: expectedMembers,
+			});
+			assert.deepEqual(
+				(await readJson(join(output, "packages/pi-pstack/package.json"))).pi,
+				{ skills: ["./skills"] },
+			);
+			assert.ok(Object.hasOwn(expectedMembers, "pi-extensions"));
+			for (const asset of [
+				"packages/pi-pstack/skills/poteto-mode/SKILL.md",
+				"packages/pi-agent-comms/dist/viewer/server.js",
+				"packages/pi-agent-comms/dist/viewer/web/index.html",
+				"packages/pi-agent-comms/src/notes/history-search-worker.mjs",
+				"packages/pi-codex-conversion/vendor/tree-sitter-bash/tree-sitter-bash.wasm",
+				"packages/pi-extensions/extensions/pi-agent-comms.ts",
+			]) {
+				assert.ok(
+					await exists(join(output, asset)),
+					"Missing packed asset " + asset,
+				);
+			}
+			const pins = Object.entries(manifest.dependencies).filter(([name]) =>
+				name.startsWith("@howaboua/"),
+			);
+			assert.equal(pins.length, 5);
+			for (const [name, version] of pins) {
+				assert.equal(
+					(await readJson(join(output, "node_modules", name, "package.json")))
+						.version,
+					version,
+					name,
+				);
+			}
+			const installed = await installedPackageNames(output);
+			for (const excluded of [
+				"@earendil-works/pi-coding-agent",
+				"@earendil-works/pi-ai",
+				"@earendil-works/pi-tui",
+				"typescript",
+				"oxlint",
+				"oxfmt",
+			]) {
+				assert.equal(
+					installed.has(excluded),
+					false,
+					excluded + " is not a production dependency",
+				);
+			}
+
+			const outputReal = await realpath(output);
+			const repositoryReal = await realpath(repository);
+			const relocated = join(base, "renamed-release");
+			await rename(output, relocated);
+			assert.equal(await exists(output), false);
+			const relocatedReal = await realpath(relocated);
+			const links = await collectLinks(relocated);
+			assert.ok(links.length > 0, "expected installed workspace links");
+			for (const { path, link, target } of links) {
+				assert.equal(isAbsolute(link), false, path);
+				assert.ok(
+					target.startsWith(relocatedReal + sep),
+					path + " must resolve inside the relocated release",
+				);
+				for (const forbidden of [outputReal, repositoryReal]) {
+					assert.ok(
+						target !== forbidden && !target.startsWith(forbidden + sep),
+						path,
+					);
+				}
+			}
+
+			const probe = await run(
+				process.execPath,
+				[
+					"--input-type=module",
+					"-e",
+					`
+					import { realpathSync } from "node:fs";
+					import { createRequire } from "node:module";
+					import { join } from "node:path";
+
+					const require = createRequire(join(process.cwd(), "package.json"));
+					const entryReal = realpathSync(require.resolve("better-sqlite3"));
+					const Database = require("better-sqlite3");
+					const db = new Database(":memory:");
+					let row;
+					try {
+						db.exec("CREATE TABLE probe (value TEXT NOT NULL)");
+						db.prepare("INSERT INTO probe (value) VALUES (?)").run("release-probe");
+						row = db.prepare("SELECT sqlite_version() AS sqlite, value FROM probe").get();
+					} finally {
+						db.close();
+					}
+					const addons = Object.keys(require.cache)
+						.filter((path) => path.endsWith(".node")).map((path) => realpathSync(path));
+					console.log(JSON.stringify({ entryReal, row, addons }));
+				`,
+				],
+				{
+					cwd: join(relocated, "packages/pi-agent-comms"),
+					env,
+					timeout: 15_000,
+				},
+			);
+			const { entryReal, row, addons } = JSON.parse(probe.stdout);
+			assert.ok(entryReal.startsWith(relocatedReal + sep), entryReal);
+			assert.ok(addons.length > 0, "SQLite probe must load a native addon");
+			for (const addon of addons) {
+				assert.ok(addon.startsWith(relocatedReal + sep), addon);
+				t.diagnostic("Relocated better-sqlite3 native addon: " + addon);
+			}
+			assert.equal(row.value, "release-probe");
+			assert.match(row.sqlite, /^\d+\.\d+\.\d+/);
+			t.diagnostic("Relocated SQLite version: " + row.sqlite);
+			assert.equal(await exists(join(env.HOME, ".pi")), false);
+			assert.equal(await exists(join(env.HOME, ".config/pi")), false);
+		} finally {
+			await rm(base, { recursive: true, force: true });
+		}
+	},
+);
 
 describe("release", { concurrency: true }, () => {
 	test(

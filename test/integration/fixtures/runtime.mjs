@@ -48,23 +48,24 @@ function repoPath(directory, path) {
 	return relative(directory, path).split(sep).join("/");
 }
 
-function findPackageEntry(packageEntries, resolved) {
-	return packageEntries.find(
-		(entry) =>
-			resolved === entry.realDirectory ||
-			resolved.startsWith(`${entry.realDirectory}${sep}`),
-	);
-}
-
 async function normalizePackagePath(directory, packageEntries, targetPath) {
-	const resolved = await realpath(targetPath);
-	const entry = findPackageEntry(packageEntries, resolved);
-	return repoPath(
-		directory,
-		entry
-			? join(entry.directory, relative(entry.realDirectory, resolved))
-			: targetPath,
-	);
+	let resolved = targetPath;
+	try {
+		resolved = await realpath(targetPath);
+	} catch (error) {
+		if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+	}
+	for (const entry of packageEntries) {
+		for (const prefix of [entry.realDirectory, entry.directory]) {
+			if (resolved === prefix || resolved.startsWith(prefix + sep)) {
+				return repoPath(
+					directory,
+					join(entry.directory, relative(prefix, resolved)),
+				);
+			}
+		}
+	}
+	return repoPath(directory, targetPath);
 }
 
 function restoreEnvironment(name, value) {
@@ -80,7 +81,15 @@ function restoreEnvironment(name, value) {
  * directories under `directory`, without their optional aggregate. No model is
  * selected or prompted; writes stay inside a disposable temporary directory.
  */
-export async function runRuntimeAcceptance({ directory = root } = {}) {
+export function runRuntimeAcceptance({ directory = root } = {}) {
+	return runAcceptance(directory, false);
+}
+
+export function runAggregateRuntimeAcceptance({ directory = root } = {}) {
+	return runAcceptance(directory, true);
+}
+
+async function runAcceptance(directory, aggregate) {
 	const workspace = await mkdtemp(join(tmpdir(), "pi-serraly-runtime-"));
 	const cwd = join(workspace, "project");
 	const agentDir = join(workspace, "agent");
@@ -110,29 +119,35 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 	let report;
 
 	try {
-		const rootManifest = JSON.parse(
-			await readFile(join(directory, "package.json"), "utf8"),
-		);
 		const packageEntries = [];
 		for (const entry of await packages(directory)) {
-			if (entry.name === "pi-extensions") continue;
+			if ((entry.name === "pi-extensions") !== aggregate) continue;
 			packageEntries.push({
 				name: entry.name,
 				directory: entry.directory,
 				realDirectory: await realpath(entry.directory),
 			});
 		}
-		for (const pkgName of Object.keys(rootManifest.dependencies ?? {})) {
-			const logicalDir = join(directory, "node_modules", ...pkgName.split("/"));
-			const manifest = JSON.parse(
-				await readFile(join(logicalDir, "package.json"), "utf8"),
+		if (!aggregate) {
+			const rootManifest = JSON.parse(
+				await readFile(join(directory, "package.json"), "utf8"),
 			);
-			if (manifest.pi?.extensions?.length || manifest.pi?.skills?.length) {
-				packageEntries.push({
-					name: pkgName.split("/").at(-1),
-					directory: logicalDir,
-					realDirectory: await realpath(logicalDir),
-				});
+			for (const pkgName of Object.keys(rootManifest.dependencies ?? {})) {
+				const logicalDir = join(
+					directory,
+					"node_modules",
+					...pkgName.split("/"),
+				);
+				const manifest = JSON.parse(
+					await readFile(join(logicalDir, "package.json"), "utf8"),
+				);
+				if (manifest.pi?.extensions?.length || manifest.pi?.skills?.length) {
+					packageEntries.push({
+						name: pkgName.split("/").at(-1),
+						directory: logicalDir,
+						realDirectory: await realpath(logicalDir),
+					});
+				}
 			}
 		}
 		packageEntries.sort((left, right) => left.name.localeCompare(right.name));
@@ -183,18 +198,16 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 		const loaded = session.resourceLoader.getExtensions();
 		const extensions = await Promise.all(
 			loaded.extensions.map(async (extension) => {
-				const entry = findPackageEntry(
+				const path = await normalizePackagePath(
+					directory,
 					packageEntries,
-					await realpath(extension.path),
+					extension.path,
 				);
-				return {
-					path: await normalizePackagePath(
-						directory,
-						packageEntries,
-						extension.path,
-					),
-					package: entry?.name,
-				};
+				const entry = packageEntries.find((entry) => {
+					const prefix = repoPath(directory, entry.directory);
+					return path === prefix || path.startsWith(prefix + "/");
+				});
+				return { path, package: entry?.name };
 			}),
 		);
 		extensions.sort((left, right) => left.path.localeCompare(right.path));
@@ -202,7 +215,7 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 		await session.bindExtensions({
 			onError(error) {
 				runtimeErrors.push({
-					extension: repoPath(directory, error.extensionPath),
+					extensionPath: error.extensionPath,
 					event: error.event,
 					error: error.error,
 				});
@@ -210,29 +223,12 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 		});
 
 		const runner = session.extensionRunner;
-		const registeredTools = new Map(
-			runner
-				.getAllRegisteredTools()
-				.map((registered) => [
-					registered.definition.name,
-					registered.definition,
-				]),
-		);
-		const tools = runner
+		const rawTools = runner
 			.getAllRegisteredTools()
-			.map((registered) => registered.definition.name)
-			.sort();
-		const commands = runner
+			.map((registered) => registered.definition.name);
+		const rawCommands = runner
 			.getRegisteredCommands()
-			.map((command) => command.name)
-			.sort();
-		const prompts = session.resourceLoader
-			.getPrompts()
-			.prompts.map((prompt) => prompt.name)
-			.sort();
-		const { skills, diagnostics: skillDiagnostics } =
-			session.resourceLoader.getSkills();
-		const projectEntries = await readdir(cwd);
+			.map((command) => command.name);
 
 		const codeModeProviders = [];
 		extensionEventBus.emit(
@@ -253,132 +249,13 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 				),
 			}),
 		);
-		const abortController = new AbortController();
-		const execTool = registeredTools.get("exec_command");
-		const applyPatchTool = registeredTools.get("apply_patch");
-		if (!execTool || !applyPatchTool) {
-			throw new Error(
-				"conversion tools were not registered before execution probes",
-			);
-		}
-		const execResult = await execTool.execute(
-			"runtime-acceptance-exec",
-			{
-				cmd: "printf 'runtime-probe-ok\\n'",
-				workdir: cwd,
-				yield_time_ms: 30_000,
-			},
-			undefined,
-			undefined,
-			runner.createToolContext(
-				"runtime-acceptance-exec",
-				abortController.signal,
-			),
-		);
-		const patchResult = await applyPatchTool.execute(
-			"runtime-acceptance-patch",
-			{
-				input:
-					"*** Begin Patch\n*** Add File: runtime-probe.txt\n+runtime-probe-ok\n*** End Patch\n",
-			},
-			undefined,
-			undefined,
-			runner.createToolContext(
-				"runtime-acceptance-patch",
-				abortController.signal,
-			),
-		);
-		const patchedFile = await readFile(join(cwd, "runtime-probe.txt"), "utf8");
-		const execution = {
-			execCommand: {
-				exitCode: execResult.details?.exit_code,
-				output: execResult.details?.output,
-				sessionId: execResult.details?.session_id ?? null,
-				isError: execResult.isError ?? false,
-			},
-			applyPatch: {
-				status: patchResult.details?.status,
-				createdFiles: patchResult.details?.result?.createdFiles ?? [],
-				fileText: patchedFile,
-				isError: patchResult.isError ?? false,
-			},
-		};
-		const profilesDir = join(agentDir, "shepherdr", "profiles");
-		const profiles = await readdir(profilesDir, { withFileTypes: true })
-			.then((entries) =>
-				entries
-					.filter((entry) => entry.isDirectory())
-					.map((entry) => entry.name)
-					.sort(),
-			)
-			.catch(() => []);
-
-		const boardDir = packageEntries.find(
-			(entry) => entry.name === "pi-agent-comms",
-		)?.directory;
-		const viewerDir = join(boardDir, "dist", "viewer");
-		const viewerModule = await import(
-			pathToFileURL(join(viewerDir, "server.js")).href
-		);
-		const viewerAssets = {};
-		for (const asset of ["web/index.html", "web/app.js", "web/style.css"]) {
-			viewerAssets[asset] = (await readFile(join(viewerDir, asset))).byteLength;
-		}
-		const conversionDir = packageEntries.find(
-			(entry) => entry.name === "pi-codex-conversion",
-		)?.directory;
-		const bashWasm = await readFile(
-			join(
-				conversionDir,
-				"vendor",
-				"tree-sitter-bash",
-				"tree-sitter-bash.wasm",
-			),
-		);
-		const providerDir = packageEntries.find(
-			(entry) => entry.name === "pi-codex-provider",
-		)?.directory;
-		const tokenizerDir = join(providerDir, "vendor", "js-tiktoken");
-		const [{ Tiktoken }, { default: ranks }] = await Promise.all([
-			import(pathToFileURL(join(tokenizerDir, "lite.js")).href),
-			import(pathToFileURL(join(tokenizerDir, "ranks", "o200k_base.js")).href),
-		]);
-		const tokenizer = new Tiktoken(ranks);
-		const tokens = tokenizer.encode("runtime-probe-ok");
-
-		const voiceDir = packageEntries.find(
-			(entry) => entry.name === "pi-live-voice",
-		)?.directory;
-		const hostSettingsEntry = createRequire(
-			join(voiceDir, "package.json"),
-		).resolve("@howaboua/pi-live-voice/host-settings");
-		const { hostSettings } = await import(
-			pathToFileURL(hostSettingsEntry).href
-		);
-		const voiceSettings = await hostSettings({ agentDir, models: [] });
-
 		report = {
-			packageDirectories: packageEntries
-				.map((entry) => repoPath(directory, entry.directory))
-				.sort(),
-			loadErrors: loaded.errors.map((error) => ({
-				path: repoPath(directory, error.path),
-				error: error.error,
-			})),
-			extensionCount: extensions.length,
 			extensions,
-			tools,
-			commands,
-			prompts,
-			skills: skills.map((skill) => ({
-				name: skill.name,
-				path: repoPath(directory, skill.filePath),
-				explicitOnly: skill.disableModelInvocation,
-			})),
-			skillDiagnostics,
-			runtimeErrors,
-			projectEntries,
-			execution,
+			...(aggregate ? { rawCommands } : {}),
+			tools: aggregate ? [...new Set(rawTools)].sort() : rawTools.sort(),
+			commands: aggregate
+				? [...new Set(rawCommands)].sort()
+				: rawCommands.sort(),
 			optionalIntegrations: {
 				codeMode: {
 					providers: codeModeProviders.length,
@@ -396,48 +273,37 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 					].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
 				},
 			},
-			config: {
-				autoTrees: await readJson(join(agentDir, "pi-auto-trees.json")),
-				ask: await readJson(join(agentDir, "ask.json")),
-			},
-			profiles,
-			profileMarker: await pathExists(
-				join(agentDir, "shepherdr", ".profiles-initialized"),
-			),
-			viewer: {
-				protocol: viewerModule.PROTOCOL,
-				startServer: typeof viewerModule.startServer,
-				assets: viewerAssets,
-				indexReferencesAssets: (
-					await readFile(join(viewerDir, "web", "index.html"), "utf8")
-				).includes('src="/app.js"'),
-			},
-			resources: {
-				bashWasm: {
-					bytes: bashWasm.byteLength,
-					valid: WebAssembly.validate(bashWasm),
-				},
-				codexTokenizer: {
-					tokenCount: tokens.length,
-					text: tokenizer.decode(tokens),
-				},
-				voiceHostSettings: {
-					entry: await normalizePackagePath(
+			...(aggregate
+				? {}
+				: await probeIndividualRuntime(runtime, {
 						directory,
 						packageEntries,
-						hostSettingsEntry,
-					),
-					configFile: repoPath(agentDir, voiceSettings.identity.configPath),
-					scope: voiceSettings.scope,
-				},
-			},
-			authFileExists: await pathExists(authPath),
-			authFile: await readJson(authPath),
-			modelFallbackMessage: runtime.modelFallbackMessage ?? null,
+						cwd,
+						agentDir,
+						authPath,
+						extensions,
+					})),
 		};
 
 		await runtime.dispose();
 		runtime = undefined;
+		report.loadErrors = await Promise.all(
+			loaded.errors.map(async (error) => ({
+				path: await normalizePackagePath(directory, packageEntries, error.path),
+				error: error.error,
+			})),
+		);
+		report.runtimeErrors = await Promise.all(
+			runtimeErrors.map(async (error) => ({
+				extension: await normalizePackagePath(
+					directory,
+					packageEntries,
+					error.extensionPath,
+				),
+				event: error.event,
+				error: error.error,
+			})),
+		);
 		const postShutdownCodeModeProviders = [];
 		extensionEventBus.emit(
 			"@howaboua/pi-codex-conversion.extension-code-mode-tools/v1",
@@ -466,4 +332,176 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 			report.workspaceRemoved = !(await pathExists(workspace));
 		}
 	}
+}
+
+/** @param {Awaited<ReturnType<typeof createAgentSessionRuntime>>} runtime */
+async function probeIndividualRuntime(
+	runtime,
+	{ directory, packageEntries, cwd, agentDir, authPath, extensions },
+) {
+	const { extensionRunner: runner, resourceLoader } = runtime.session;
+	const registeredTools = new Map(
+		runner
+			.getAllRegisteredTools()
+			.map((registered) => [registered.definition.name, registered.definition]),
+	);
+	const prompts = resourceLoader
+		.getPrompts()
+		.prompts.map((prompt) => prompt.name)
+		.sort();
+	const { skills, diagnostics: skillDiagnostics } = resourceLoader.getSkills();
+	const projectEntries = await readdir(cwd);
+	const abortController = new AbortController();
+	const execTool = registeredTools.get("exec_command");
+	const applyPatchTool = registeredTools.get("apply_patch");
+	if (!execTool || !applyPatchTool) {
+		throw new Error(
+			"conversion tools were not registered before execution probes",
+		);
+	}
+	const execResult = await execTool.execute(
+		"runtime-acceptance-exec",
+		{
+			cmd: "printf 'runtime-probe-ok\\n'",
+			workdir: cwd,
+			yield_time_ms: 30_000,
+		},
+		undefined,
+		undefined,
+		runner.createToolContext("runtime-acceptance-exec", abortController.signal),
+	);
+	const patchResult = await applyPatchTool.execute(
+		"runtime-acceptance-patch",
+		{
+			input:
+				"*** Begin Patch\n*** Add File: runtime-probe.txt\n+runtime-probe-ok\n*** End Patch\n",
+		},
+		undefined,
+		undefined,
+		runner.createToolContext(
+			"runtime-acceptance-patch",
+			abortController.signal,
+		),
+	);
+	const patchedFile = await readFile(join(cwd, "runtime-probe.txt"), "utf8");
+	const execution = {
+		execCommand: {
+			exitCode: execResult.details?.exit_code,
+			output: execResult.details?.output,
+			sessionId: execResult.details?.session_id ?? null,
+			isError: execResult.isError ?? false,
+		},
+		applyPatch: {
+			status: patchResult.details?.status,
+			createdFiles: patchResult.details?.result?.createdFiles ?? [],
+			fileText: patchedFile,
+			isError: patchResult.isError ?? false,
+		},
+	};
+	const profilesDir = join(agentDir, "shepherdr", "profiles");
+	const profiles = await readdir(profilesDir, { withFileTypes: true })
+		.then((entries) =>
+			entries
+				.filter((entry) => entry.isDirectory())
+				.map((entry) => entry.name)
+				.sort(),
+		)
+		.catch(() => []);
+
+	const boardDir = packageEntries.find(
+		(entry) => entry.name === "pi-agent-comms",
+	)?.directory;
+	const viewerDir = join(boardDir, "dist", "viewer");
+	const viewerModule = await import(
+		pathToFileURL(join(viewerDir, "server.js")).href
+	);
+	const viewerAssets = {};
+	for (const asset of ["web/index.html", "web/app.js", "web/style.css"]) {
+		viewerAssets[asset] = (await readFile(join(viewerDir, asset))).byteLength;
+	}
+	const conversionDir = packageEntries.find(
+		(entry) => entry.name === "pi-codex-conversion",
+	)?.directory;
+	const bashWasm = await readFile(
+		join(conversionDir, "vendor", "tree-sitter-bash", "tree-sitter-bash.wasm"),
+	);
+	const providerDir = packageEntries.find(
+		(entry) => entry.name === "pi-codex-provider",
+	)?.directory;
+	const tokenizerDir = join(providerDir, "vendor", "js-tiktoken");
+	const [{ Tiktoken }, { default: ranks }] = await Promise.all([
+		import(pathToFileURL(join(tokenizerDir, "lite.js")).href),
+		import(pathToFileURL(join(tokenizerDir, "ranks", "o200k_base.js")).href),
+	]);
+	const tokenizer = new Tiktoken(ranks);
+	const tokens = tokenizer.encode("runtime-probe-ok");
+
+	const voiceDir = packageEntries.find(
+		(entry) => entry.name === "pi-live-voice",
+	)?.directory;
+	const hostSettingsEntry = createRequire(
+		join(voiceDir, "package.json"),
+	).resolve("@howaboua/pi-live-voice/host-settings");
+	const { hostSettings } = await import(pathToFileURL(hostSettingsEntry).href);
+	const voiceSettings = await hostSettings({ agentDir, models: [] });
+
+	return {
+		packageDirectories: packageEntries
+			.map((entry) => repoPath(directory, entry.directory))
+			.sort(),
+		extensionCount: extensions.length,
+		prompts,
+		skills: await Promise.all(
+			skills.map(async (skill) => ({
+				name: skill.name,
+				path: await normalizePackagePath(
+					directory,
+					packageEntries,
+					skill.filePath,
+				),
+				explicitOnly: skill.disableModelInvocation,
+			})),
+		),
+		skillDiagnostics,
+		projectEntries,
+		execution,
+		config: {
+			autoTrees: await readJson(join(agentDir, "pi-auto-trees.json")),
+			ask: await readJson(join(agentDir, "ask.json")),
+		},
+		profiles,
+		profileMarker: await pathExists(
+			join(agentDir, "shepherdr", ".profiles-initialized"),
+		),
+		viewer: {
+			protocol: viewerModule.PROTOCOL,
+			startServer: typeof viewerModule.startServer,
+			assets: viewerAssets,
+			indexReferencesAssets: (
+				await readFile(join(viewerDir, "web", "index.html"), "utf8")
+			).includes('src="/app.js"'),
+		},
+		resources: {
+			bashWasm: {
+				bytes: bashWasm.byteLength,
+				valid: WebAssembly.validate(bashWasm),
+			},
+			codexTokenizer: {
+				tokenCount: tokens.length,
+				text: tokenizer.decode(tokens),
+			},
+			voiceHostSettings: {
+				entry: await normalizePackagePath(
+					directory,
+					packageEntries,
+					hostSettingsEntry,
+				),
+				configFile: repoPath(agentDir, voiceSettings.identity.configPath),
+				scope: voiceSettings.scope,
+			},
+		},
+		authFileExists: await pathExists(authPath),
+		authFile: await readJson(authPath),
+		modelFallbackMessage: runtime.modelFallbackMessage ?? null,
+	};
 }

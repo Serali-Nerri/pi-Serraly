@@ -28,6 +28,10 @@ import {
 
 const commandTimeoutMs = 120_000;
 const emptyPiResources = ["extensions", "skills", "prompts", "themes"];
+const supplementalResources = [
+	["prompts", ".md"],
+	["themes", ".json"],
+];
 const installArgs = [
 	"install",
 	"--offline",
@@ -176,6 +180,28 @@ function validateManifest(manifest, directory) {
 			))
 	) {
 		throw new Error(`${label} must register at least one ./skill directory`);
+	}
+	for (const [key] of supplementalResources) {
+		const entries = manifest.pi[key];
+		if (entries === undefined) continue;
+		if (!Array.isArray(entries) || entries.length === 0) {
+			throw new Error(
+				`${label} has invalid pi.${key}: ${JSON.stringify(entries)}; expected a non-empty array`,
+			);
+		}
+		for (const entry of entries) {
+			if (
+				typeof entry !== "string" ||
+				!entry.startsWith("./") ||
+				entry.length === 2 ||
+				/[*?![\]]/.test(entry) ||
+				entry.split(/[/\\]/).includes("..")
+			) {
+				throw new Error(
+					`${label} has invalid pi.${key} entry ${JSON.stringify(entry)}; expected a ./ path without globs, filters or .. segments`,
+				);
+			}
+		}
 	}
 }
 
@@ -367,6 +393,42 @@ async function packMember(member, work, stage, environments) {
 		if (!entries.some((entry) => entry.isFile() && entry.name === "SKILL.md")) {
 			throw new Error(
 				`Packed ${member.name} has no SKILL.md in skill directory ${skill}; include it in files`,
+			);
+		}
+	}
+	const packageReal = await realpath(packageDirectory);
+	for (const [key, suffix] of supplementalResources) {
+		for (const resource of member.manifest.pi[key] ?? []) {
+			const target = resolve(packageReal, resource.slice(2));
+			const label = `Packed ${member.name} pi.${key} entry ${resource}`;
+			let targetReal;
+			try {
+				targetReal = await realpath(target);
+			} catch (error) {
+				if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+				throw new Error(`${label} is missing; include it in files`, {
+					cause: error,
+				});
+			}
+			if (!targetReal.startsWith(packageReal + sep)) {
+				throw new Error(`${label} must resolve inside the package payload`);
+			}
+			const stats = await lstat(targetReal);
+			if (stats.isFile() && target.endsWith(suffix)) continue;
+			if (stats.isDirectory()) {
+				const descendants = await readdir(targetReal, {
+					recursive: true,
+					withFileTypes: true,
+				});
+				if (
+					descendants.some(
+						(entry) => entry.isFile() && entry.name.endsWith(suffix),
+					)
+				)
+					continue;
+			}
+			throw new Error(
+				`${label} must be a ${suffix} file or a directory containing one`,
 			);
 		}
 	}

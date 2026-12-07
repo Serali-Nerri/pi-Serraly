@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { runRuntimeAcceptance } from "./fixtures/runtime.mjs";
+import {
+	runAggregateRuntimeAcceptance,
+	runRuntimeAcceptance,
+} from "./fixtures/runtime.mjs";
 
 const extensionEntries = [
 	"node_modules/@howaboua/pi-ask/index.ts",
@@ -185,6 +188,69 @@ test(
 			"github_watch",
 			"imagegen",
 		]);
+		assert.equal(report.shutdownCleanup.codeModeProviders, 0);
+		assert.equal(report.runtimeDisposed, true);
+		assert.equal(report.workspaceRemoved, true);
+	},
+);
+
+test(
+	"released Pi loads the pi-extensions aggregate standalone without duplicate registrations",
+	{ timeout: 120_000 },
+	async () => {
+		const aggregateEntries = [
+			"packages/pi-extensions/extensions/pi-agent-comms.ts",
+			"packages/pi-extensions/extensions/pi-ask.ts",
+			"packages/pi-extensions/extensions/pi-auto-trees.ts",
+			"packages/pi-extensions/extensions/pi-codex-conversion.ts",
+			"packages/pi-extensions/extensions/pi-codex-imagegen.ts",
+			"packages/pi-extensions/extensions/pi-codex-provider.ts",
+			"packages/pi-extensions/extensions/pi-github-watch.ts",
+			"packages/pi-extensions/extensions/pi-live-voice.ts",
+			"packages/pi-extensions/extensions/pi-reactions.ts",
+			"packages/pi-extensions/extensions/pi-schedule.ts",
+			"packages/pi-extensions/extensions/pi-session-recap.ts",
+			"packages/pi-extensions/extensions/pi-shepherdr.ts",
+			"packages/pi-extensions/extensions/pi-suggestions.ts",
+			"packages/pi-extensions/extensions/pi-ui.ts",
+		];
+		const report = await runAggregateRuntimeAcceptance();
+
+		assert.deepEqual(report.loadErrors, []);
+		assert.deepEqual(report.runtimeErrors, []);
+		assert.deepEqual(
+			report.extensions.map((entry) => entry.path),
+			aggregateEntries,
+		);
+		assert.ok(
+			report.extensions.every((entry) => entry.package === "pi-extensions"),
+		);
+		assert.equal(new Set(report.rawCommands).size, report.rawCommands.length);
+		for (const tool of [
+			"apply_patch",
+			"ask",
+			"github_watch",
+			"imagegen",
+			"notes",
+			"schedule",
+		]) {
+			assert.ok(report.tools.includes(tool), "missing tool " + tool);
+		}
+		for (const command of [
+			"board",
+			"codex-provider",
+			"live-voice",
+			"marker",
+			"recap",
+			"suggestions",
+			"ui",
+		]) {
+			assert.ok(
+				report.commands.includes(command),
+				"missing command " + command,
+			);
+		}
+		assert.ok(report.optionalIntegrations.codeMode.providers > 0);
 		assert.equal(report.shutdownCleanup.codeModeProviders, 0);
 		assert.equal(report.runtimeDisposed, true);
 		assert.equal(report.workspaceRemoved, true);
