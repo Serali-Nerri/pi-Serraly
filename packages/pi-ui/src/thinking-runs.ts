@@ -10,7 +10,6 @@ export interface SummaryPart {
 
 interface ThinkingRun {
 	start: number;
-	end: number;
 	fullText: string;
 	blocks: {
 		contentIndex: number;
@@ -157,7 +156,6 @@ export function collectThinkingRuns(
 		if (blocks.length > 0)
 			runs.push({
 				start,
-				end: index - 1,
 				fullText: blocks.join("\n\n"),
 				blocks: summaries,
 			});

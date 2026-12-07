@@ -40,8 +40,8 @@ function isCodexTransportModel(
 	);
 }
 
-function isResponsesModel(model: Model<Api> | undefined): model is Model<Api> {
-	return model !== undefined && model.api.includes("responses");
+function isResponsesModel(model: Model<Api>): boolean {
+	return model.api.includes("responses");
 }
 
 function headerValue(
@@ -84,17 +84,17 @@ function resolveOpenAICodexAuthModel(
 	ctx: ExtensionContext,
 ): Model<Api> | undefined {
 	const registry = ctx.modelRegistry;
-	const usable = (model: Model<Api> | undefined): model is Model<Api> =>
+	const usable = (model: Model<Api>): boolean =>
 		isOpenAICodexModel(model) && isResponsesModel(model);
 	const currentId = ctx.model?.id;
 	const direct = currentId
 		? registry.find(OPENAI_CODEX_PROVIDER, currentId)
 		: undefined;
-	if (usable(direct)) return direct;
-	const preferred = PREFERRED_MODELS.map((id) =>
-		registry.find(OPENAI_CODEX_PROVIDER, id),
-	).find(usable);
-	if (preferred) return preferred;
+	if (direct && usable(direct)) return direct;
+	for (const id of PREFERRED_MODELS) {
+		const model = registry.find(OPENAI_CODEX_PROVIDER, id);
+		if (model && usable(model)) return model;
+	}
 	return registry.getAvailable().find(usable) ?? registry.getAll().find(usable);
 }
 
@@ -106,6 +106,7 @@ export function resolveAuthModel(
 	const model = ctx.model;
 	if (model && isConfiguredCodexTransport?.(model)) return model;
 	if (
+		model &&
 		isResponsesModel(model) &&
 		(isCodexTransportModel(model) || allowConfiguredProvider?.(model))
 	)

@@ -2,6 +2,7 @@
 
 The current upstream release notes are in [CHANGELOG.md](CHANGELOG.md). [UPSTREAM.md](UPSTREAM.md) owns the current split.
 
+- Test Responses API support without narrowing non-Responses models away, and check model presence explicitly during authentication fallback.
 - Use Pi's public model registry and narrow the HTTP response header surface to what Imagegen reads.
 - Validate saved-image details before using them as a Code Mode fallback, so malformed results still return their text.
 - Read the outdated Code Mode diagnostic's requirement from Imagegen's peer range so it stays in sync with the manifest.

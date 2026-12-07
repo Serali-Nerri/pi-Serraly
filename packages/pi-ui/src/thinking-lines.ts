@@ -105,27 +105,23 @@ export function headingSegments(
 	if (live) {
 		const text = title ?? label;
 		const tone = title === undefined ? "thinking" : "strong";
-		if (text.includes("\u001b")) {
-			segments.push({ text, tone });
-		} else {
-			const graphemes = Array.from(
-				graphemeSegmenter.segment(text),
-				({ segment }) => segment,
-			);
-			const highlightWidth = Math.max(
-				1,
-				Math.min(5, Math.ceil(graphemes.length * 0.28)),
-			);
-			const start =
-				(frame % (graphemes.length + highlightWidth)) - highlightWidth;
-			const end = start + highlightWidth;
-			for (const [index, grapheme] of graphemes.entries()) {
-				const highlighted = index >= start && index < end;
-				segments.push({
-					text: grapheme,
-					tone: highlighted ? "highlight" : tone,
-				});
-			}
+		const graphemes = Array.from(
+			graphemeSegmenter.segment(text),
+			({ segment }) => segment,
+		);
+		const highlightWidth = Math.max(
+			1,
+			Math.min(5, Math.ceil(graphemes.length * 0.28)),
+		);
+		const start =
+			(frame % (graphemes.length + highlightWidth)) - highlightWidth;
+		const end = start + highlightWidth;
+		for (const [index, grapheme] of graphemes.entries()) {
+			const highlighted = index >= start && index < end;
+			segments.push({
+				text: grapheme,
+				tone: highlighted ? "highlight" : tone,
+			});
 		}
 	} else if (title !== undefined) {
 		segments.push({ text: title, tone: "strong" });

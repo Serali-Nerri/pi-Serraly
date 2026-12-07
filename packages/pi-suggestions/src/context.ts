@@ -89,7 +89,13 @@ export function conversationSnapshot(
 				text = content;
 			} else if (Array.isArray(content)) {
 				text = content
-					.filter((part) => part.type === "text")
+					.filter(
+						(part): part is { type: "text"; text: string } =>
+							typeof part === "object" &&
+							part !== null &&
+							part.type === "text" &&
+							typeof part.text === "string",
+					)
 					.map((part) => part.text)
 					.join("\n");
 			} else {

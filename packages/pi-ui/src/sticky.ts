@@ -57,11 +57,6 @@ interface LayoutFrame {
 	primaryScrollView?: ScrollView;
 }
 
-interface NativeContainerLayout {
-	width: number;
-	children: readonly { component: Component; height: number }[];
-}
-
 interface ContainerChildLines {
 	width: number;
 	children: readonly Component[];
@@ -70,7 +65,6 @@ interface ContainerChildLines {
 
 interface ContainerLayouts {
 	readonly childLines?: ContainerChildLines;
-	readonly mouseLayout?: NativeContainerLayout;
 }
 
 interface PrivateTui {
@@ -162,41 +156,35 @@ function containerLayouts(container: Container): ContainerLayouts {
 	return container as unknown as ContainerLayouts;
 }
 
-function readSourceSlice(
+function readContainerChildLines(
 	component: Component,
-	width: number,
 	tui: TuiAltScreen,
-): SourceSlice<Component> {
-	if (component instanceof UserMessageComponent) return { kind: "user" };
+): ContainerChildLines | undefined {
 	const privateTui = tui as unknown as PrivateTui;
 	const container = component === privateTui.implicitDocument ? tui : component;
 	if (
 		!(container instanceof Container) ||
 		(container !== tui && container.render !== Container.prototype.render)
 	)
-		return { kind: "other" };
+		return undefined;
+	return containerLayouts(container).childLines;
+}
 
-	const layouts = containerLayouts(container);
-	const childLines = layouts.childLines;
-	if (childLines?.width === width) {
-		return {
-			kind: "container",
-			count: childLines.children.length,
-			partAt(index) {
-				const lines = childLines.parts[index];
-				const source = childLines.children[index];
-				return lines && source ? { source, height: lines.length } : undefined;
-			},
-		};
-	}
-	const native = layouts.mouseLayout;
-	if (native?.width !== width) return { kind: "other" };
+function readSourceSlice(
+	component: Component,
+	width: number,
+	tui: TuiAltScreen,
+): SourceSlice<Component> {
+	if (component instanceof UserMessageComponent) return { kind: "user" };
+	const childLines = readContainerChildLines(component, tui);
+	if (childLines?.width !== width) return { kind: "other" };
 	return {
 		kind: "container",
-		count: native.children.length,
+		count: childLines.children.length,
 		partAt(index) {
-			const entry = native.children[index]!;
-			return { source: entry.component, height: entry.height };
+			const lines = childLines.parts[index];
+			const source = childLines.children[index];
+			return lines && source ? { source, height: lines.length } : undefined;
 		},
 	};
 }
@@ -209,10 +197,7 @@ function cacheKey(
 ): InstructionCacheKey | undefined {
 	const content = box.children[0];
 	if (!content) return undefined;
-	const native =
-		content.component instanceof Container
-			? containerLayouts(content.component).mouseLayout
-			: undefined;
+	const childLines = readContainerChildLines(content.component, tui);
 	return {
 		tui,
 		scrollView,
@@ -221,7 +206,8 @@ function cacheKey(
 		top,
 		scrollTop: scrollView.scrollTop,
 		contentHeight: content.rect.height,
-		childCount: native?.children.length ?? 0,
+		childCount:
+			childLines?.width === content.rect.width ? childLines.children.length : 0,
 	};
 }
 
@@ -367,9 +353,11 @@ export function installSticky(options: StickyOptions): StickyHandle {
 			return result;
 		}
 		const scrollView = layout.primaryScrollView;
-		if (!scrollView) return result;
-		const box = scrollViewBox(layout.root, scrollView);
-		if (!box?.scrollContentLines) return result;
+		const box = scrollView && scrollViewBox(layout.root, scrollView);
+		if (!scrollView || !box?.scrollContentLines) {
+			instructionCache = undefined;
+			return result;
+		}
 		const { scrollContentLines } = box;
 		const contentHeight =
 			box.children[0]?.rect.height ?? scrollContentLines.length;
@@ -387,7 +375,10 @@ export function installSticky(options: StickyOptions): StickyHandle {
 			privateTui.scrollToEndIndicatorRect?.row,
 			hasScrollbar,
 		);
-		if (!placement) return result;
+		if (!placement) {
+			instructionCache = undefined;
+			return result;
+		}
 		const { row, top, x, available, padding } = placement;
 		const key = cacheKey(box, scrollView, top, this);
 		const cache =
