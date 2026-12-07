@@ -32,7 +32,8 @@
     "LICENSE",
     "CHANGELOG.md",
     "CHANGELOG.local.md",
-    "tsconfig.json"
+    "tsconfig.json",
+    "!**/AGENTS.md"
   ],
   "scripts": {
     "check": "bun run lint && bun run typecheck",
@@ -42,18 +43,20 @@
   },
   "dependencies": {
     "proxy-from-env": "2.1.0",
-    "undici": "8.13.1",
+    "undici": "8.14.0",
     "@earendil-works/pi-schema": "1.8.0"
   },
   "peerDependencies": {
+    "@earendil-works/pi-ai": ">=1.8.0",
     "@earendil-works/pi-coding-agent": ">=1.8.0",
     "@earendil-works/pi-tui": ">=1.8.0",
     "@howaboua/pi-codex-conversion": ">=5.2.0"
   },
   "devDependencies": {
+    "@earendil-works/pi-ai": "1.8.0",
     "@earendil-works/pi-coding-agent": "1.8.0",
     "@earendil-works/pi-tui": "1.8.0",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "typescript": "7.0.2",
     "@howaboua/pi-codex-conversion": "5.2.0",
     "oxfmt": "0.79.0"

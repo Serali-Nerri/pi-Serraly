@@ -2,6 +2,8 @@
 
 This package is original; [UPSTREAM.md](UPSTREAM.md) records behavioral references rather than an upstream code baseline.
 
+- Use the workspace's formatter and Node type versions so local and root checks use the same tools.
+
 ## 0.1.0
 
 - Add `/schedule` as a natural-language handoff to one `schedule` management tool, with `/tasks` terminal and text management, so deferred instructions do not block the conversation or require shell waits.

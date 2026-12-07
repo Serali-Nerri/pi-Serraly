@@ -2,6 +2,8 @@
 
 The current upstream release notes are in [CHANGELOG.md](CHANGELOG.md). [UPSTREAM.md](UPSTREAM.md) owns the current split.
 
+- Declare Pi AI as a host peer and development dependency for the imported model and header types. Align Undici and Node types with the workspace and keep agent instructions out of the package.
+
 ## Upstream 0.0.19 alignment
 
 - Remove the unused `IMAGE_CONTEXT_GUIDANCE` export from `src/contract.ts`; upstream `SELECTOR_GUIDANCE` covers it.

@@ -2,6 +2,8 @@
 
 Local changes and their background. [UPSTREAM.md](./UPSTREAM.md) pins the current baseline and lists local differences; [CHANGELOG.md](./CHANGELOG.md) retains upstream release history.
 
+- Keep the eight explicit package exports and remove wildcard subpaths so packed implementation files remain private.
+
 ## Prompt alignment with upstream 5.2.0
 
 - Restore upstream `ALL_TOOLS` discovery guidance in `execution-prompt.ts` and `CUSTOM-TOOLS.md`, and flat deferred-tool announcements in `toolkit-updates.ts`.

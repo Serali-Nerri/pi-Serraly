@@ -27,6 +27,9 @@
   ],
   "main": "index.ts",
   "exports": "./index.ts",
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "pi": {
     "extensions": [
       "./index.ts"

@@ -23,7 +23,7 @@
     "session-management"
   ],
   "engines": {
-    "node": ">=20.6.0"
+    "node": ">=22.19.0"
   },
   "files": [
     "index.ts",
@@ -46,10 +46,10 @@
     "@howaboua/pi-codex-conversion": ">=5.2.0"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
+    "typescript": "7.0.2",
     "@earendil-works/pi-coding-agent": "1.8.0",
     "@howaboua/pi-codex-conversion": "5.2.0",
-    "oxfmt": "^0.78.0"
+    "oxfmt": "0.79.0"
   },
   "scripts": {
     "typecheck": "tsrs --noEmit",

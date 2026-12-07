@@ -2,6 +2,8 @@
 
 Local changes relative to upstream 0.0.5. [UPSTREAM.md](UPSTREAM.md) owns current provenance; [CHANGELOG.md](CHANGELOG.md) retains upstream release history.
 
+- Declare the Node 22.19.0 floor required by the Pi 1.8 host.
+
 ## 0.0.5 sync
 
 - Ignore Pi's new usage entries and non-model custom entries together so recording usage or completion timing cannot discard a draft. Keep Notes-window invalidation and the disabled-session fast path.

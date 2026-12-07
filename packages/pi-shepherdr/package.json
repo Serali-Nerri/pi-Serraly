@@ -45,12 +45,16 @@
     "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'"
   },
   "peerDependencies": {
+    "@howaboua/pi-agent-comms": ">=0.0.9",
     "@howaboua/pi-codex-conversion": ">=5.2.0",
     "@earendil-works/pi-ai": ">=1.8.0",
     "@earendil-works/pi-coding-agent": ">=1.8.0",
     "@earendil-works/pi-tui": ">=1.8.0"
   },
   "peerDependenciesMeta": {
+    "@howaboua/pi-agent-comms": {
+      "optional": true
+    },
     "@howaboua/pi-codex-conversion": {
       "optional": true
     }

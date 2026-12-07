@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Declare Agent Comms as an optional runtime peer for saved Notes. Keep the exact development pin for type checking.
 - Sync to Shepherdr 1.0.7 (`596ca1a`) for Pi 1.8.0, optional PCC 5.2.0 and Agent Comms 0.0.9. Keep Core 0.1.21 and preserve local supervision notices, settlement, bounded retries, Windows close handling and helper cleanup while adopting transport-loss reattachment and chunked saved-history transfer.
 - Keep the discovery status pre-filter, affected-session refresh, bounded session cache, Agent Comms-only saved Notes, retained-checkpoint error guidance and watch opt-out documentation. Extend the offline helper tests to cover notice severity and transport-loss reporting together. Use the pinned Codex wire dependency and keep source-workspace installation without npm publishing hooks.
 - Sync to upstream 1.0.6 (`13fedde`) for Pi 1.7.0, optional Pi Codex Conversion 5.1.3 (including `index.ts` Code Mode error alignment) and Agent Comms 0.0.8: adopt the consolidated `send` (`message`/`task`/`wait`), `watch` (`enabled`) and `sharing` (`operation`/`scope`) contracts, `prepareArguments: parseAgentsRequest` and updated `agents`/`hc`/`herdr-app` help while retaining the Core 0.1.21 compatibility floor, watch-restore opt-out behavior/docs, status pre-filtering in discovery, lifecycle/settlement/remote/Windows-close/monitor/cache adaptations, Agent Comms-only integration and offline regression tests.
