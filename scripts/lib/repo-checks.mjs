@@ -306,7 +306,13 @@ const allowedHomes = new Set([
 ]);
 // Consume HTTP(S) links as a unit without changing the offsets in binary scans.
 const homePaths =
-	/https?:\/\/[^\s\p{C}"'`<>]+|(?:[a-z]:[/\\]{1,2}users[/\\]{1,2}|\/(?:Users|home)\/)([^/\\\s\p{C}"'`<>]+)/giu;
+	/https?:\/\/[^\s\p{C}"'`<>]+|([a-z]:[/\\]{1,2}users[/\\]{1,2}|\/(?:Users|home)\/)/giu;
+const quotedHomeComponents = {
+	'"': /[^/\\\p{C}\u2028\u2029"]+/uy,
+	"'": /[^/\\\p{C}\u2028\u2029']+/uy,
+	"`": /[^/\\\p{C}\u2028\u2029`]+/uy,
+};
+const unquotedHomeComponent = /[^/\\\s\p{C}"'`<>]+/uy;
 
 const nativeMagic = {
 	// Mach-O and Fat Mach-O, 32-bit and 64-bit, in both byte orders.
@@ -355,8 +361,13 @@ const applyPatchPathDebt = new Map([
 
 function firstPrivatePath(text) {
 	for (const match of text.matchAll(homePaths)) {
-		if (match[1] !== undefined && !allowedHomes.has(match[1].toLowerCase()))
-			return match.index;
+		const prefix = match[1];
+		if (prefix === undefined) continue;
+		const quote = text[match.index - 1];
+		const component = quotedHomeComponents[quote] ?? unquotedHomeComponent;
+		component.lastIndex = match.index + prefix.length;
+		const home = component.exec(text)?.[0];
+		if (home && !allowedHomes.has(home.toLowerCase())) return match.index;
 	}
 }
 

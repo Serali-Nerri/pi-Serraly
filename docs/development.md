@@ -19,13 +19,13 @@ bun run release -- --output /absolute/path/to/new-release
 
 build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 无需构建，锁定的 npm 扩展使用已发布的产物。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
 
-完整 check 执行各包静态检查及根 `scripts/`、`test/` 下 `.mjs` 文件的语法、格式和类型感知 lint，并验证根资源、清单/转发/来源对齐及 npm packlist。打包检查拒绝私有主目录路径，并要求 PCC 包含全部原生工具和 `apply_patch` provenance，检查原生工具的目标平台文件头。测试源码读取检查覆盖根测试、包测试和 skill 的 `scripts/test/`；Git 工作区扫描已跟踪文件，无 Git 的工作区按相同范围扫描磁盘。
+完整 check 执行各包静态检查及根 `scripts/`、`test/` 下 `.mjs` 文件的语法、格式和类型感知 lint，并验证根资源、清单/转发/来源对齐及 npm packlist。打包检查拒绝私有主目录路径：带引号的路径按完整路径段检查主目录名，未加引号的名称遇空白即结束。打包检查还要求 PCC 包含全部原生工具和 `apply_patch` provenance，并检查原生工具的目标平台文件头。测试源码读取检查覆盖根测试、包测试和 skill 的 `scripts/test/`；Git 工作区扫描已跟踪文件，无 Git 的工作区按相同范围扫描磁盘。
 
 `--package` 运行指定包检查和根语法；完整 check 和指定 `pi-codex-conversion` 时均运行 PCC 离线校验。Code Mode host 离线校验仅检查本地固定表的结构、URL 和 SHA-256 格式；下载产物的完整性由 PCC 的 `verify:code-mode-host-assets` 在线检查。
 
 多个包的测试并行运行，日志按包顺序输出；单包测试实时输出。集成测试文件由 Node 并行运行。Statechart 的快速和完整测试命令见 [pi-pstack 开发文档](../packages/pi-pstack/README.md#development)。
 
-Oxlint 按 [公开入口约定](../AGENTS.md#implementation-principles) 检查 import specifier；相对路径不得包含多余的 `.` 或 `..` 路径段。`.oxlintrc.json` 的局部覆盖会替换整条 import 规则；修改规则时需同步基础与局部配置，并从对应包目录验证。
+Oxlint 按 [公开入口约定](../AGENTS.md#implementation-principles) 检查 import specifier；相对路径不得包含重复的 `/` 分隔符或多余的 `.`、`..` 路径段。`.oxlintrc.json` 的局部覆盖会替换整条 import 规则；修改规则时需同步基础与局部配置，并从对应包目录验证。
 
 单包修改先运行对应 build/check/test；跨包依赖、安装或 release 工具改变时运行完整 verify。包版本跟随各自上游基线，本地差异使用 Git 提交和包内本地 changelog 记录，不要求同步抬升所有包版本；根版本仅标识可选的整仓快照。
 

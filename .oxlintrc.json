@@ -42,8 +42,12 @@
 			{
 				"patterns": [
 					{
-						"regex": "^\\./\\.\\.?(?:/|$)",
+						"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 						"message": "Use a canonical relative import path."
+					},
+					{
+						"regex": "^\\.{1,2}/.*//",
+						"message": "Use canonical relative import paths without repeated '/' separators."
 					},
 					{
 						"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -227,8 +231,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -345,8 +353,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -461,8 +473,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -581,8 +597,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -710,8 +730,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -831,8 +855,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -951,8 +979,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -1068,8 +1100,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -1198,8 +1234,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -1319,8 +1359,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -1442,8 +1486,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -1563,8 +1611,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -1679,8 +1731,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -1801,8 +1857,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
@@ -1922,8 +1982,12 @@
 					{
 						"patterns": [
 							{
-								"regex": "^\\./\\.\\.?(?:/|$)",
+								"regex": "^(?:\\./\\.\\.?(?:/|$)|\\.{1,2}//)",
 								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/.*//",
+								"message": "Use canonical relative import paths without repeated '/' separators."
 							},
 							{
 								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
