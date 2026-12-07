@@ -130,7 +130,7 @@ function run(command, args, { cwd, env }) {
 	});
 }
 
-function assertEmptyRootResources(manifest) {
+export function assertEmptyRootResources(manifest) {
 	for (const key of emptyPiResources) {
 		if (!Array.isArray(manifest.pi?.[key]) || manifest.pi[key].length !== 0) {
 			throw new Error(

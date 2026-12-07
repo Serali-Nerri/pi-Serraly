@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { checkPccOfflineAssets, runRepoChecks } from "./lib/repo-checks.mjs";
 import { packages, requireNode, root, runIsolated } from "./lib/workspace.mjs";
 
 requireNode();
@@ -39,4 +40,12 @@ if (!args.length) {
 			echo: true,
 		},
 	);
+	await runRepoChecks({
+		selectedPackages: selected,
+		allPackages: all,
+		onTiming: (name, elapsedMs) =>
+			console.log(`Check repo: ${name} (${elapsedMs.toFixed(0)}ms)`),
+	});
+} else if (selected[0].name === "pi-codex-conversion") {
+	await checkPccOfflineAssets({ rootDir: root });
 }
