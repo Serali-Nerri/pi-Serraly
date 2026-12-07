@@ -55,11 +55,11 @@ test(
 		assert.deepEqual(
 			[
 				...new Set(report.extensions.map((extension) => extension.package)),
-			].sort(),
+			].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
 			report.packageDirectories
 				.filter((directory) => directory !== "packages/pi-pstack")
 				.map((directory) => directory.split("/").at(-1))
-				.sort(),
+				.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
 		);
 		const pstackSkills = report.skills.filter((skill) =>
 			skill.path.startsWith("packages/pi-pstack/"),

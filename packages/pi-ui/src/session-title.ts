@@ -84,7 +84,7 @@ function title(text: string): string {
 	let result = "";
 	let characters = 0;
 	for (const { segment } of graphemes.segment(plain)) {
-		const length = [...segment].length;
+		const length = Array.from(segment).length;
 		if (characters + length > MAX_TITLE) break;
 		characters += length;
 		result += segment;
@@ -474,7 +474,7 @@ export function registerSessionTitle(pi: ExtensionAPI): {
 				sessionManager: manager,
 				modelRegistry: registry,
 				model,
-				ui: { notify },
+				ui,
 			} = ctx;
 			// The native session title is global across branches, so ownership/attempts are too.
 			const ownership = readOwnership(
@@ -485,7 +485,7 @@ export function registerSessionTitle(pi: ExtensionAPI): {
 				manager,
 				registry,
 				model,
-				notify,
+				notify: (...args) => ui.notify(...args),
 				getConfig,
 				settings: settings(getConfig()),
 				ownership,

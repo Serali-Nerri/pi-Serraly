@@ -77,5 +77,5 @@ export function parseRecap(text: string): Recap {
 }
 
 function codePointLength(text: string): number {
-	return [...text].length;
+	return Array.from(text).length;
 }

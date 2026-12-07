@@ -21,6 +21,8 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 多个包的测试并行运行，日志按包顺序输出；单包测试实时输出。集成测试文件由 Node 并行运行。Statechart 的快速和完整测试命令见 [pi-pstack 开发文档](../packages/pi-pstack/README.md#development)。
 
+Oxlint 按 [公开入口约定](../AGENTS.md#implementation-principles) 检查 import specifier。`.oxlintrc.json` 的局部覆盖会替换整条 import 规则；升级 Pi 或修改 workspace 公开导出时，需同步更新基础与局部的允许列表，并从对应包目录验证。
+
 单包修改先运行对应 build/check/test；跨包依赖、安装或 release 工具改变时运行完整 verify。包版本跟随各自上游基线，本地差异使用 Git 提交和包内本地 changelog 记录，不要求同步抬升所有包版本；根版本仅标识可选的整仓快照。
 
 不使用 Changesets、全仓发布工作流或 npm 发布命令。原生源码改变时显式运行 conversion 对应构建脚本，普通 TS 构建不重新编译跨平台原生程序。

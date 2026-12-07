@@ -32,19 +32,21 @@ const selectedPiTools = options.selectedPiTools ?? [
 ];
 const deselectNestedTools = options.deselectNestedTools ?? [];
 const expectedFallbackTools = options.expectedFallbackTools ?? [];
-const expectedToolkitTools = ["models", ...expectedFallbackTools].sort();
+const expectedToolkitTools = ["models", ...expectedFallbackTools].sort((a, b) =>
+	a < b ? -1 : a > b ? 1 : 0,
+);
 // Pi keeps nested adapter tools and selected Pi tools admitted; PCC hides their declarations from model requests.
 const expectedActive = [
 	...expected,
 	...nestedAdapterTools,
 	...selectedPiTools,
-].sort();
+].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 const expectedAfter = options.expectedAfter ?? expected;
 const expectedActiveAfter = [
 	...expectedAfter,
 	...nestedAdapterTools.filter((name) => !deselectNestedTools.includes(name)),
 	...selectedPiTools,
-].sort();
+].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 const cwd = join(process.env.HOME, "work");
 const agentDir = process.env.PI_CODING_AGENT_DIR;
 await mkdir(cwd, { recursive: true });

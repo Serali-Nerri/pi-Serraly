@@ -390,7 +390,7 @@ describe("release", { concurrency: true }, () => {
 					);
 				}
 				assert.deepEqual(
-					[...localDependencies].sort(),
+					[...localDependencies].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
 					["@fx/p-a", "@fx/p-c", "@fx/p-e", "@fx/p-prod"],
 					"runtime dependencies and supplied workspace peers remain importable",
 				);

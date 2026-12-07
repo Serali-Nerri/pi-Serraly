@@ -386,14 +386,14 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 						...new Set(
 							resolvedCodeModeProviders.flatMap(({ toolNames }) => toolNames),
 						),
-					].sort(),
+					].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
 					activeToolNames: [
 						...new Set(
 							resolvedCodeModeProviders
 								.filter(({ active }) => active)
 								.flatMap(({ toolNames }) => toolNames),
 						),
-					].sort(),
+					].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
 				},
 			},
 			config: {

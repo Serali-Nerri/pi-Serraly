@@ -1,7 +1,9 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
 	"plugins": ["typescript", "unicorn", "oxc", "react", "jsx-a11y"],
-	"categories": { "correctness": "error" },
+	"categories": {
+		"correctness": "error"
+	},
 	"options": {
 		"typeAware": true,
 		"denyWarnings": true,
@@ -25,20 +27,1822 @@
 		"typescript/unbound-method": "off",
 		"typescript/no-base-to-string": "off",
 		"typescript/restrict-template-expressions": "off",
-		"typescript/await-thenable": "off",
+		"typescript/await-thenable": "error",
 		"typescript/no-duplicate-type-constituents": "off",
 		"typescript/no-redundant-type-constituents": "off",
-		"typescript/require-array-sort-compare": "off",
-		"typescript/no-misused-spread": "off",
+		"typescript/require-array-sort-compare": "error",
+		"typescript/no-misused-spread": "error",
 		"unicorn/no-useless-spread": "off",
 		"unicorn/no-useless-fallback-in-spread": "off",
 		"unicorn/prefer-string-starts-ends-with": "off",
-		"typescript/no-useless-default-assignment": "off"
+		"typescript/no-useless-default-assignment": "off",
+		"typescript/no-explicit-any": "error",
+		"eslint/no-restricted-imports": [
+			"error",
+			{
+				"patterns": [
+					{
+						"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+						"message": "Use the workspace package's public exports."
+					},
+					{
+						"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+						"message": "Use the workspace package's public exports."
+					},
+					{
+						"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+						"message": "Use a public export of the installed Pi SDK."
+					},
+					{
+						"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+						"message": "Use a public export of the installed Pi SDK."
+					},
+					{
+						"group": [
+							"@earendil-works/pi-*/**",
+							"!@earendil-works/pi-agent-core/package.json",
+							"!@earendil-works/pi-coding-agent/rpc-entry",
+							"!@earendil-works/pi-schema/formats",
+							"!@earendil-works/pi-ai/models",
+							"!@earendil-works/pi-ai/session-resources",
+							"!@earendil-works/pi-ai/compat",
+							"!@earendil-works/pi-ai/oauth",
+							"!@earendil-works/pi-ai/bedrock-provider",
+							"!@earendil-works/pi-ai/bun-oauth",
+							"!@earendil-works/pi-ai/lazy-bedrock-provider",
+							"!@earendil-works/pi-ai/lazy-oauth",
+							"!@earendil-works/pi-ai/api",
+							"!@earendil-works/pi-ai/api/**",
+							"!@earendil-works/pi-ai/providers",
+							"!@earendil-works/pi-ai/providers/**",
+							"!@earendil-works/pi-ai/utils",
+							"!@earendil-works/pi-ai/utils/**"
+						],
+						"caseSensitive": true,
+						"message": "Use a public export of the installed Pi SDK."
+					},
+					{
+						"group": [
+							"@howaboua/pi-agent-comms/**",
+							"!@howaboua/pi-agent-comms/context-sharing",
+							"!@howaboua/pi-agent-comms/saved-session",
+							"!@howaboua/pi-agent-comms/saved-session-index",
+							"!@howaboua/pi-agent-comms/runtime",
+							"!@howaboua/pi-agent-comms/integration"
+						],
+						"caseSensitive": true,
+						"message": "Use the workspace package's public exports."
+					},
+					{
+						"group": [
+							"@howaboua/pi-codex-conversion/**",
+							"!@howaboua/pi-codex-conversion/code-mode-hooks",
+							"!@howaboua/pi-codex-conversion/code-mode-preflight",
+							"!@howaboua/pi-codex-conversion/code-mode",
+							"!@howaboua/pi-codex-conversion/developer-messages",
+							"!@howaboua/pi-codex-conversion/compaction",
+							"!@howaboua/pi-codex-conversion/agent-relationship",
+							"!@howaboua/pi-codex-conversion/apply-patch-display"
+						],
+						"caseSensitive": true,
+						"message": "Use the workspace package's public exports."
+					},
+					{
+						"group": [
+							"@howaboua/pi-shepherdr/**",
+							"!@howaboua/pi-shepherdr/worker-api"
+						],
+						"caseSensitive": true,
+						"message": "Use the workspace package's public exports."
+					},
+					{
+						"group": [
+							"@howaboua/pi-auto-trees/**",
+							"@howaboua/pi-codex-imagegen/**",
+							"@howaboua/pi-suggestions/**",
+							"pi-extensions/**",
+							"pi-pstack/**",
+							"pi-schedule/**",
+							"pi-session-recap/**",
+							"pi-ui/**"
+						],
+						"caseSensitive": true,
+						"message": "Use the workspace package's public exports."
+					}
+				]
+			}
+		]
 	},
 	"overrides": [
 		{
 			"files": ["**/*.ts", "**/*.tsx"],
-			"rules": { "typescript/no-useless-default-assignment": "error" }
+			"rules": {
+				"typescript/no-useless-default-assignment": "error"
+			}
+		},
+		{
+			"files": [
+				"packages/pi-codex-conversion/src/tools/code-mode/public-tools.ts"
+			],
+			"rules": {
+				"typescript/no-explicit-any": "off"
+			}
+		},
+		{
+			"files": [
+				"packages/pi-agent-comms/src/board/runtime/owner.ts",
+				"packages/pi-agent-comms/src/notes/index.ts",
+				"packages/pi-shepherdr/src/ancestry-record.ts",
+				"packages/pi-shepherdr/src/core/remote-helper.ts"
+			],
+			"rules": {
+				"typescript/await-thenable": "off"
+			}
+		},
+		{
+			"files": [
+				"packages/pi-agent-comms/src/notes/saved-session-index.mjs",
+				"packages/pi-codex-conversion/examples/custom-tools/skills/skills.mjs",
+				"packages/pi-pstack/skills/statechart/scripts/test/chart.test.ts"
+			],
+			"rules": {
+				"typescript/require-array-sort-compare": "off"
+			}
+		},
+		{
+			"files": [
+				"packages/pi-codex-conversion/src/shell/bash.ts",
+				"packages/pi-pstack/skills/statechart/scripts/backends/mermaid.ts"
+			],
+			"rules": {
+				"typescript/no-misused-spread": "off"
+			}
+		},
+		{
+			"files": [
+				"packages/pi-ui/**/*",
+				"packages/pi-session-recap/**/*",
+				"packages/pi-schedule/**/*",
+				"packages/pi-auto-trees/**/*",
+				"packages/pi-suggestions/**/*",
+				"packages/pi-codex-imagegen/**/*",
+				"packages/pi-extensions/**/*",
+				"scripts/**/*.mjs",
+				"test/**/*.mjs"
+			],
+			"rules": {
+				"typescript/unbound-method": "error",
+				"typescript/no-base-to-string": "error",
+				"typescript/restrict-template-expressions": "error",
+				"typescript/no-duplicate-type-constituents": "error",
+				"typescript/no-redundant-type-constituents": "error"
+			}
+		},
+		{
+			"files": ["packages/pi-ui/test/lifecycle.test.ts"],
+			"rules": {
+				"typescript/unbound-method": "off"
+			}
+		},
+		{
+			"files": [
+				"test/integration/cards.test.mjs",
+				"test/integration/fixtures/cards-lifetime.mjs"
+			],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"**/pi-*/dist",
+									"**/pi-*/dist/**",
+									"!**/pi-codex-conversion/dist",
+									"!**/pi-codex-conversion/dist/**"
+								],
+								"caseSensitive": true,
+								"message": "Only compiled PCC is allowed in these integration fixtures."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-codex-conversion/**/*"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-provider(?:/|$)",
+								"message": "Use the optional Pi event protocol instead of importing Codex Provider."
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-codex-conversion/src/tools/vm-mode/**/*"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-provider(?:/|$)",
+								"message": "Use the optional Pi event protocol instead of importing Codex Provider."
+							},
+							{
+								"regex": "^(?:node:)?repl$",
+								"message": "Keep the VM evaluator independent of the Node REPL."
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-codex-conversion/src/code-mode-preflight.ts"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-provider(?:/|$)",
+								"message": "Use the optional Pi event protocol instead of importing Codex Provider."
+							},
+							{
+								"regex": "^\\./(?:adapter|extension|index(?:\\.[^/]+)?)(?:/|$)",
+								"message": "Keep preflight outside the PCC extension graph."
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"./tools/**",
+									"!./tools/code-mode",
+									"!./tools/code-mode/preflight-protocol.js"
+								],
+								"caseSensitive": true,
+								"message": "Preflight may import only the lightweight preflight protocol from tools."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-agent-comms/src/notes/**/*"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-provider(?:/|$)",
+								"message": "Use the optional Pi event protocol instead of importing Codex Provider."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-conversion(?:/|$)",
+								"message": "Use the optional integration protocol instead of loading PCC at runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-agent-comms/src/notes/compaction-protocol.ts"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-provider(?:/|$)",
+								"message": "Use the optional Pi event protocol instead of importing Codex Provider."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-conversion(?:/|$)",
+								"message": "Keep this module independent of PCC; use its Pi event protocol where needed."
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-agent-comms/src/notes/integrations.ts"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-provider(?:/|$)",
+								"message": "Use the optional Pi event protocol instead of importing Codex Provider."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-conversion$",
+								"message": "Use the optional integration protocol instead of importing the PCC extension."
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"pi-codex-conversion/**",
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode"
+								],
+								"caseSensitive": true,
+								"message": "Only the public Code Mode binding belongs in Notes tool integration."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": [
+				"packages/pi-agent-comms/src/notes/{saved-session,saved-session-index,tree-archive-manifest}.mjs"
+			],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-provider(?:/|$)",
+								"message": "Use the optional Pi event protocol instead of importing Codex Provider."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-conversion(?:/|$)",
+								"message": "Use the optional integration protocol instead of loading PCC at runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"regex": "^@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Keep this module usable without the Pi runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"regex": "\\.(?:ts|tsx|cts|mts)(?:[?#].*)?$",
+								"message": "Saved Notes readers must run in Node without a TypeScript loader."
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-agent-comms/src/board/viewer/*.{ts,tsx,mjs,js}"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^\\.\\.(?:/|$)",
+								"message": "Keep viewer runtime imports within the viewer or its packaged dependencies."
+							},
+							{
+								"regex": "^@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Keep this module usable without the Pi runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-agent-comms/src/board/viewer/*/*.{ts,tsx,mjs,js}"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:\\.\\./){2}",
+								"message": "Keep viewer runtime imports within the viewer or its packaged dependencies."
+							},
+							{
+								"regex": "^@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Keep this module usable without the Pi runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": [
+				"packages/pi-agent-comms/src/board/{integration,config,identity,protocol}.ts"
+			],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^\\./(?:runtime|engine)(?:/|\\.|$)",
+								"message": "Keep Board discovery and contracts independent of runtime activation."
+							},
+							{
+								"regex": "^@howaboua/agent-comms-core/(?:pi|storage)(?:/|$)",
+								"message": "Keep Board discovery and contracts independent of the engine.",
+								"allowTypeImports": true
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-shepherdr/index.ts"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-conversion$",
+								"message": "Use the optional integration protocol instead of importing the PCC extension."
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-shepherdr/src/**/*"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-conversion(?:/|$)",
+								"message": "Use the optional integration protocol instead of loading PCC at runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-agent-comms(?:$|/(?:runtime|context-sharing|integration)$)",
+								"message": "Use the loaded Agent Comms owner instead of importing its runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-shepherdr/src/worker-role.ts"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-conversion(?:/|$)",
+								"message": "Keep this module independent of PCC; use its Pi event protocol where needed."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-agent-comms(?:$|/(?:runtime|context-sharing|integration)$)",
+								"message": "Use the loaded Agent Comms owner instead of importing its runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["packages/pi-shepherdr/src/remote/shepherdr-checkpoints.mjs"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"regex": "(?:^|/)node_modules/@earendil-works/pi-[^/]+(?:/|$)",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^@earendil-works/pi-ai/(?:api|providers|utils)$",
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-codex-conversion(?:/|$)",
+								"message": "Use the optional integration protocol instead of loading PCC at runtime.",
+								"allowTypeImports": true
+							},
+							{
+								"regex": "^(?:@howaboua/)?pi-agent-comms(?:/|$)",
+								"message": "Use the local Notes reader for remote checkpoints.",
+								"allowTypeImports": true
+							},
+							{
+								"group": [
+									"@earendil-works/pi-*/**",
+									"!@earendil-works/pi-agent-core/package.json",
+									"!@earendil-works/pi-coding-agent/rpc-entry",
+									"!@earendil-works/pi-schema/formats",
+									"!@earendil-works/pi-ai/models",
+									"!@earendil-works/pi-ai/session-resources",
+									"!@earendil-works/pi-ai/compat",
+									"!@earendil-works/pi-ai/oauth",
+									"!@earendil-works/pi-ai/bedrock-provider",
+									"!@earendil-works/pi-ai/bun-oauth",
+									"!@earendil-works/pi-ai/lazy-bedrock-provider",
+									"!@earendil-works/pi-ai/lazy-oauth",
+									"!@earendil-works/pi-ai/api",
+									"!@earendil-works/pi-ai/api/**",
+									"!@earendil-works/pi-ai/providers",
+									"!@earendil-works/pi-ai/providers/**",
+									"!@earendil-works/pi-ai/utils",
+									"!@earendil-works/pi-ai/utils/**"
+								],
+								"caseSensitive": true,
+								"message": "Use a public export of the installed Pi SDK."
+							},
+							{
+								"group": [
+									"@howaboua/pi-agent-comms/**",
+									"!@howaboua/pi-agent-comms/context-sharing",
+									"!@howaboua/pi-agent-comms/saved-session",
+									"!@howaboua/pi-agent-comms/saved-session-index",
+									"!@howaboua/pi-agent-comms/runtime",
+									"!@howaboua/pi-agent-comms/integration"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-codex-conversion/**",
+									"!@howaboua/pi-codex-conversion/code-mode-hooks",
+									"!@howaboua/pi-codex-conversion/code-mode-preflight",
+									"!@howaboua/pi-codex-conversion/code-mode",
+									"!@howaboua/pi-codex-conversion/developer-messages",
+									"!@howaboua/pi-codex-conversion/compaction",
+									"!@howaboua/pi-codex-conversion/agent-relationship",
+									"!@howaboua/pi-codex-conversion/apply-patch-display"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-shepherdr/**",
+									"!@howaboua/pi-shepherdr/worker-api"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							},
+							{
+								"group": [
+									"@howaboua/pi-auto-trees/**",
+									"@howaboua/pi-codex-imagegen/**",
+									"@howaboua/pi-suggestions/**",
+									"pi-extensions/**",
+									"pi-pstack/**",
+									"pi-schedule/**",
+									"pi-session-recap/**",
+									"pi-ui/**"
+								],
+								"caseSensitive": true,
+								"message": "Use the workspace package's public exports."
+							}
+						]
+					}
+				]
+			}
 		}
 	]
 }

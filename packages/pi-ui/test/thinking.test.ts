@@ -8,7 +8,11 @@ import {
 	type SessionEntry,
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
-import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
+import {
+	stripTerminalSequences,
+	visibleWidth,
+	type MouseRegion,
+} from "@earendil-works/pi-tui";
 import { installThinking } from "../src/thinking.js";
 
 initTheme("dark");
@@ -22,6 +26,15 @@ type Config = {
 	animationIntervalMs: number;
 	stickyUserMessage: boolean;
 };
+type DurationData = {
+	messageTimestamp: number;
+	contentIndex: number;
+	durationMs: number;
+};
+const assistantPrototype: {
+	updateContent: AssistantMessageComponent["updateContent"];
+	setHideThinkingBlock: AssistantMessageComponent["setHideThinkingBlock"];
+} = AssistantMessageComponent.prototype;
 
 const theme = {
 	fg: (_color: string, text: string) => text,
@@ -122,10 +135,17 @@ function rendered(component: AssistantMessageComponent, width = 80): string {
 		.join("\n");
 }
 
-function regions(component: AssistantMessageComponent): any[] {
-	return (component as any).contentContainer.children.filter(
-		(child: any) =>
-			child && "child" in child && typeof child.onMouse === "function",
+function regions(component: AssistantMessageComponent): MouseRegion[] {
+	const { contentContainer } = component as unknown as {
+		contentContainer: { children: unknown[] };
+	};
+	return contentContainer.children.filter(
+		(child): child is MouseRegion =>
+			child !== null &&
+			typeof child === "object" &&
+			"child" in child &&
+			"onMouse" in child &&
+			typeof child.onMouse === "function",
 	);
 }
 
@@ -439,15 +459,16 @@ test("persists plain timing data, restores the branch record, and never fabricat
 		assert.equal(runtime.entries.length, 1);
 		const firstEntry = runtime.entries[0];
 		assert.ok(firstEntry);
-		const { customType, data } = firstEntry;
-		assert.deepEqual(Object.keys(data as object).sort(), [
+		const { customType } = firstEntry;
+		const data = firstEntry.data as DurationData;
+		assert.deepEqual(Object.keys(data).sort(), [
 			"contentIndex",
 			"durationMs",
 			"messageTimestamp",
 		]);
-		assert.equal((data as any).messageTimestamp, 2000);
-		assert.equal((data as any).contentIndex, 0);
-		assert.ok((data as any).durationMs >= 1);
+		assert.equal(data.messageTimestamp, 2000);
+		assert.equal(data.contentIndex, 0);
+		assert.ok(data.durationMs >= 1);
 		assert.ok(JSON.stringify(data).length < 160);
 
 		runtime.controller.restore([customEntry(customType, data)]);
@@ -590,7 +611,7 @@ test("agent_settled finalizes an active duration and stops animation", (t) => {
 		assert.equal(runtime.entries.length, 1);
 		const entry = runtime.entries[0];
 		assert.ok(entry);
-		const data = entry.data as any;
+		const data = entry.data as DurationData;
 		assert.equal(data.messageTimestamp, 6001);
 		assert.equal(data.contentIndex, 0);
 		assert.ok(data.durationMs >= 1);
@@ -635,7 +656,7 @@ test("wraps narrow CJK and emoji content without exceeding the render width", ()
 });
 
 test("dispose unsubscribes once and restores only its own prototype patch", () => {
-	const prototype = AssistantMessageComponent.prototype as any;
+	const prototype = assistantPrototype;
 	const base = prototype.updateContent;
 	const baseSetHide = prototype.setHideThinkingBlock;
 	const runtime = createRuntime();
@@ -656,11 +677,14 @@ test("dispose unsubscribes once and restores only its own prototype patch", () =
 });
 
 test("leaves a later extension patch in place when disposed", () => {
-	const prototype = AssistantMessageComponent.prototype as any;
+	const prototype = assistantPrototype;
 	const base = prototype.updateContent;
 	const runtime = createRuntime();
 	const ours = prototype.updateContent;
-	const foreign = function (this: unknown, ...args: unknown[]) {
+	const foreign = function (
+		this: AssistantMessageComponent,
+		...args: Parameters<typeof ours>
+	) {
 		return ours.apply(this, args);
 	};
 	try {

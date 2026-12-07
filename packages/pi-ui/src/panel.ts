@@ -28,11 +28,12 @@ export async function showSettings(
 			]),
 		);
 		const value = (key: keyof UiConfig): string => {
-			const current = store.get()[key];
+			const settings = store.get();
 			if (key === "sessionNameModel") {
-				const model = store.get().sessionNameModel;
+				const model = settings[key];
 				return model ? `${model.provider}/${model.id}` : "Follow chat model";
 			}
+			const current = settings[key];
 			return typeof current === "boolean"
 				? current
 					? "on"
