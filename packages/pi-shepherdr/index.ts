@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import manifest from "./package.json" with { type: "json" };
 import { isBlockingAgentsCall } from "./src/agents-contract.js";
 import { acceptFocus, registerFocusArrivals } from "./src/agents-focus.js";
 import { createAgentsTool } from "./src/agents-tool.js";
@@ -77,10 +78,13 @@ async function registerAgentsInCodeMode(
 	} catch (error) {
 		if (isMissingCodeModeExtension(error)) return undefined;
 		if (isOutdatedCodeModeExtension(error)) {
+			const range = manifest.peerDependencies[CODE_MODE_PACKAGE];
+			const minimum = /^>=(\d+\.\d+\.\d+)$/.exec(range)?.[1];
+			const requirement = minimum
+				? `to ${minimum} or newer`
+				: `to a version matching ${range}`;
 			throw new Error(
-				"Update " +
-					CODE_MODE_PACKAGE +
-					" to 5.2.0 or newer to use Shepherdr with it",
+				`Update ${CODE_MODE_PACKAGE} ${requirement} to use Shepherdr with it`,
 				{ cause: error },
 			);
 		}

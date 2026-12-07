@@ -2,6 +2,7 @@
 
 The current upstream release notes are in [CHANGELOG.md](CHANGELOG.md). [UPSTREAM.md](UPSTREAM.md) owns the current split.
 
+- Read the outdated Code Mode diagnostic's requirement from Imagegen's peer range so it stays in sync with the manifest.
 - Declare Pi AI as a host peer and development dependency for the imported model and header types. Align Undici and Node types with the workspace and keep agent instructions out of the package.
 
 ## Upstream 0.0.19 alignment
