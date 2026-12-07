@@ -1,14 +1,32 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { AssistantMessageComponent } from "@earendil-works/pi-coding-agent";
-import type { ExtensionAPI, SessionEntry, Theme } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, MessageEndEvent, MessageUpdateEvent, SessionEntry, Theme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
-import { Container, Spacer, stripTerminalSequences, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { Container, Spacer, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { UiConfig } from "./config.js";
+import {
+	clipTitle,
+	fitLine,
+	headingSegments,
+	lineBudget,
+	makePreview,
+	normalizePreviewLines,
+	type LineBudget,
+	type PreviewResult,
+} from "./thinking-lines.js";
+import {
+	collectThinkingRuns,
+	durationKey,
+	readDurationData,
+	sanitizeThinkingText,
+	summarizeRun,
+	thinkingRunStart,
+	type ReasoningMemo,
+	type SummaryPart,
+} from "./thinking-runs.js";
 
 const DURATION_ENTRY_TYPE = "pi-ui-thinking-duration";
 const MAX_DURATION_ENTRIES = 2048;
-const PREVIEW_BUDGET_LIMIT = 16_000;
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 type ThinkingConfig = Pick<UiConfig, "useSummaryTitlesAsThinkingTitle" | "previewLines" | "animationIntervalMs">;
 
@@ -47,23 +65,6 @@ interface ActiveRun {
 	startedAt: number;
 }
 
-interface SummaryPart {
-	title: string;
-	body: string;
-}
-
-interface ThinkingRun {
-	start: number;
-	end: number;
-	fullText: string;
-	blocks: { contentIndex: number; live: SummaryPart | undefined; structured: SummaryPart | undefined }[];
-}
-
-interface ReasoningMemo {
-	sources: { contentIndex: number; thinking: string; signature: string | undefined }[];
-	runs: ThinkingRun[];
-}
-
 interface RunViewData {
 	messageTimestamp: number;
 	start: number;
@@ -81,11 +82,6 @@ interface ThinkingReader {
 	config(): ThinkingConfig;
 	theme(): Theme | undefined;
 	viewState(messageTimestamp: number, runStart: number): ViewState;
-}
-
-interface PreviewResult {
-	lines: string[];
-	truncated: boolean;
 }
 
 interface PreviewMemo extends PreviewResult {
@@ -109,125 +105,13 @@ interface LayoutMemo {
 	lines: string[];
 }
 
-interface DurationData {
-	messageTimestamp: number;
-	contentIndex: number;
-	durationMs: number;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
-}
-
-const RESIDUAL_CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g;
-
-function sanitizeThinkingText(text: string): string {
-	return stripTerminalSequences(text).replace(RESIDUAL_CONTROL, "");
 }
 
 function isHostRegion(value: unknown): value is { child: Component } {
 	if (!isRecord(value)) return false;
 	return "child" in value && value["child"] !== undefined && typeof value["onMouse"] === "function";
-}
-
-function parseSummaryPartSanitized(text: string): SummaryPart | undefined {
-	const match = /^\s*\*\*([^\n]+?)\*\*[ \t]*(?:\r?\n(?:\r?\n)?([\s\S]*))?\s*$/.exec(text);
-	const title = match?.[1]?.trim();
-	if (!title) return undefined;
-	return { title, body: match?.[2]?.trim() ?? "" };
-}
-
-function parseSummaryPart(text: string): SummaryPart | undefined {
-	return parseSummaryPartSanitized(sanitizeThinkingText(text));
-}
-
-function parseLatestStreamingSummarySanitized(text: string): SummaryPart | undefined {
-	const pattern = /(?:^|\r?\n)\s*\*\*([^\n*]+?)\*\*[ \t]*(?:\r?\n)?/g;
-	let last: RegExpExecArray | undefined;
-	for (const match of text.matchAll(pattern)) last = match;
-	if (!last) return parseSummaryPartSanitized(text);
-	const title = last[1]?.trim();
-	if (!title) return undefined;
-	const bodyStart = (last.index ?? 0) + (last[0]?.length ?? 0);
-	return { title, body: text.slice(bodyStart).trim() };
-}
-
-function getLatestOpenAiSummary(signature: string | undefined): SummaryPart | undefined {
-	if (!signature) return undefined;
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(signature);
-	} catch {
-		return undefined;
-	}
-	if (!isRecord(parsed) || parsed["type"] !== "reasoning" || !Array.isArray(parsed["summary"])) return undefined;
-	const summary = parsed["summary"];
-	for (let index = summary.length - 1; index >= 0; index -= 1) {
-		const part = summary[index];
-		if (!isRecord(part) || part["type"] !== "summary_text" || typeof part["text"] !== "string") continue;
-		const parsedPart = parseSummaryPart(part["text"]);
-		if (parsedPart) return parsedPart;
-	}
-	return undefined;
-}
-
-function collectThinkingRuns(content: AssistantMessage["content"], previous: ReasoningMemo | undefined): ReasoningMemo {
-	if (previous) {
-		let sourceIndex = 0;
-		let unchanged = true;
-		for (let index = 0; index < content.length; index += 1) {
-			const block = content[index];
-			if (block?.type !== "thinking") continue;
-			const source = previous.sources[sourceIndex];
-			if (!source || source.contentIndex !== index || source.thinking !== block.thinking || source.signature !== block.thinkingSignature) {
-				unchanged = false;
-				break;
-			}
-			sourceIndex += 1;
-		}
-		if (unchanged && sourceIndex === previous.sources.length) return previous;
-	}
-	const sources: ReasoningMemo["sources"] = [];
-	const runs: ThinkingRun[] = [];
-	for (let index = 0; index < content.length;) {
-		if (content[index]?.type !== "thinking") {
-			index += 1;
-			continue;
-		}
-		const start = index;
-		const blocks: string[] = [];
-		const summaries: ThinkingRun["blocks"] = [];
-		while (index < content.length && content[index]?.type === "thinking") {
-			const block = content[index];
-			if (block?.type === "thinking") {
-				sources.push({ contentIndex: index, thinking: block.thinking, signature: block.thinkingSignature });
-				const text = sanitizeThinkingText(block.thinking).trim();
-				if (text) {
-					blocks.push(text);
-					summaries.push({
-						contentIndex: index,
-						live: parseLatestStreamingSummarySanitized(text),
-						structured: getLatestOpenAiSummary(block.thinkingSignature),
-					});
-				}
-			}
-			index += 1;
-		}
-		if (blocks.length > 0) runs.push({ start, end: index - 1, fullText: blocks.join("\n\n"), blocks: summaries });
-	}
-	return { sources, runs };
-}
-
-function summarizeRun(
-	run: ThinkingRun,
-	activeContentIndex: number | undefined,
-): SummaryPart | undefined {
-	let summary: SummaryPart | undefined;
-	for (const block of run.blocks) {
-		if (block.contentIndex === activeContentIndex) summary = block.live ?? block.structured ?? summary;
-		else summary = block.structured ?? block.live ?? summary;
-	}
-	return summary;
 }
 
 function assertHostShape(probe: unknown): void {
@@ -250,16 +134,6 @@ function assertHostShape(probe: unknown): void {
 	}
 }
 
-function formatDuration(durationMs: number): string {
-	if (durationMs < 1000) return `${Math.max(1, Math.round(durationMs))}ms`;
-	const totalSeconds = Math.max(1, Math.round(durationMs / 1000));
-	const minutes = Math.floor(totalSeconds / 60);
-	const seconds = totalSeconds % 60;
-	if (minutes === 0) return `${seconds}s`;
-	if (seconds === 0) return `${minutes}m`;
-	return `${minutes}m ${seconds}s`;
-}
-
 function styleThinking(text: string, theme: Theme | undefined, bold: boolean): string {
 	if (!theme) return text;
 	let result = text;
@@ -280,46 +154,6 @@ function styleDim(text: string, theme: Theme | undefined): string {
 	} catch {
 		return text;
 	}
-}
-
-function animateThinking(text: string, theme: Theme | undefined, frame: number, baseBold: boolean): string {
-	if (!theme || text.length === 0) return text;
-	if (text.includes("\u001b")) return styleThinking(text, theme, baseBold);
-	const graphemes = Array.from(graphemeSegmenter.segment(text), ({ segment }) => segment);
-	const highlightWidth = Math.max(1, Math.min(5, Math.ceil(graphemes.length * 0.28)));
-	const start = (frame % (graphemes.length + highlightWidth)) - highlightWidth;
-	const end = start + highlightWidth;
-	let result = "";
-	for (let index = 0; index < graphemes.length; index += 1) {
-		const grapheme = graphemes[index] ?? "";
-		const highlighted = index >= start && index < end;
-		const styled = highlighted
-			? theme.italic(theme.bold(theme.fg("text", grapheme)))
-			: styleThinking(grapheme, theme, baseBold);
-		result += styled;
-	}
-	return result;
-}
-
-function durationKey(messageTimestamp: number, runStart: number): string {
-	return `${messageTimestamp}:${runStart}`;
-}
-
-function readDurationData(value: unknown): DurationData | undefined {
-	if (!isRecord(value)) return undefined;
-	const messageTimestamp = value["messageTimestamp"];
-	const contentIndex = value["contentIndex"];
-	const durationMs = value["durationMs"];
-	if (typeof messageTimestamp !== "number" || !Number.isFinite(messageTimestamp)) return undefined;
-	if (typeof contentIndex !== "number" || !Number.isInteger(contentIndex) || contentIndex < 0) return undefined;
-	if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 1) return undefined;
-	return { messageTimestamp, contentIndex, durationMs };
-}
-
-function fitLine(line: string, width: number, inset: number, available: number): string {
-	const clipped = truncateToWidth(line, available);
-	const padding = Math.max(0, width - inset - visibleWidth(clipped));
-	return `${" ".repeat(inset)}${clipped}${" ".repeat(padding)}`;
 }
 
 class ThinkingView implements Component {
@@ -352,17 +186,14 @@ class ThinkingView implements Component {
 	}
 
 	render(width: number): string[] {
-		const safeWidth = Math.max(1, Math.floor(width));
-		const inset = Math.min(this.padding, Math.max(0, Math.floor((safeWidth - 1) / 2)));
-		const available = Math.max(1, safeWidth - inset * 2);
+		const budget = lineBudget(width, this.padding);
+		const { width: safeWidth, available } = budget;
 		const config = this.reader.config();
 		const useTitles = config.useSummaryTitlesAsThinkingTitle;
 		const selectedSummary = useTitles ? this.data.summary : undefined;
 		const title = selectedSummary?.title;
 		const body = selectedSummary ? selectedSummary.body : this.data.fullText;
-		const previewLines = Number.isFinite(config.previewLines)
-			? Math.max(0, Math.min(20, Math.round(config.previewLines)))
-			: 3;
+		const previewLines = normalizePreviewLines(config.previewLines);
 		const state = this.reader.viewState(this.data.messageTimestamp, this.data.start);
 		const theme = this.reader.theme();
 		const cached = this.layoutMemo;
@@ -371,9 +202,9 @@ class ThinkingView implements Component {
 		}
 		this.layoutMemo = undefined;
 		const preview = this.hidden ? this.preview(body, available, previewLines) : undefined;
-		const heading = this.renderHeading(title, theme, state, inset, available, safeWidth, this.hidden && preview?.truncated === true);
+		const heading = this.renderHeading(title, theme, state, budget, this.hidden && preview?.truncated === true);
 		const bodyLines = this.hidden
-			? (preview?.lines ?? []).map((line) => fitLine(styleThinking(line, theme, false), safeWidth, inset, available))
+			? (preview?.lines ?? []).map((line) => fitLine(styleThinking(line, theme, false), budget))
 			: this.nativeBody.render(safeWidth);
 		const lines = [...heading, ...bodyLines];
 		if (!state.live) this.layoutMemo = { width: safeWidth, theme, useTitles, previewLines, durationMs: state.durationMs, lines };
@@ -384,35 +215,25 @@ class ThinkingView implements Component {
 		title: string | undefined,
 		theme: Theme | undefined,
 		state: ViewState,
-		inset: number,
-		available: number,
-		width: number,
+		budget: LineBudget,
 		truncated: boolean,
 	): string[] {
-		let heading: string;
-		const duration = state.durationMs === undefined ? undefined : formatDuration(state.durationMs);
-		if (state.live) {
-			const liveText = title ?? (this.hiddenLabel || "Thinking...");
-			const clippedTitle = this.clipTitle(liveText, available);
-			heading = animateThinking(clippedTitle, theme, state.frame, title !== undefined);
-			if (duration) heading += styleDim(` · ${duration}`, theme);
-		} else if (title) {
-			heading = styleThinking(this.clipTitle(title, available), theme, true);
-			if (duration) heading += styleDim(` · ${duration}`, theme);
-		} else if (duration) {
-			heading = styleThinking(`Thought for ${duration}`, theme, false);
-		} else {
-			heading = styleThinking("Thought", theme, false);
+		const clippedTitle = title === undefined ? undefined : this.clipTitle(title, budget.available);
+		const label = state.live && title === undefined ? this.clipTitle(this.hiddenLabel, budget.available) : "";
+		const segments = headingSegments(clippedTitle, label, state.live, state.durationMs, state.frame, truncated);
+		let heading = "";
+		for (const { text, tone } of segments) {
+			if (tone === "dim") heading += styleDim(text, theme);
+			else if (tone === "highlight") heading += theme ? theme.italic(theme.bold(theme.fg("text", text))) : text;
+			else heading += styleThinking(text, theme, tone === "strong");
 		}
-		if (truncated) heading += styleDim(" • click to expand", theme);
-		const wrapped = wrapTextWithAnsi(heading, available);
-		return wrapped.map((line) => fitLine(line, width, inset, available));
+		return wrapTextWithAnsi(heading, budget.available).map((line) => fitLine(line, budget));
 	}
 
 	private clipTitle(text: string, available: number): string {
 		const cached = this.titleMemo;
 		if (cached && cached.source === text && cached.width === available) return cached.text;
-		const clipped = stripTerminalSequences(truncateToWidth(text, Math.max(1, available)));
+		const clipped = clipTitle(text, available);
 		this.titleMemo = { source: text, width: available, text: clipped };
 		return clipped;
 	}
@@ -420,26 +241,8 @@ class ThinkingView implements Component {
 	private preview(body: string, available: number, previewLines: number): PreviewResult {
 		const cached = this.previewMemo;
 		if (cached && cached.body === body && cached.width === available && cached.previewLines === previewLines) return cached;
-		if (!body || previewLines === 0) {
-			const result: PreviewMemo = { body, width: available, previewLines, lines: [], truncated: body.length > 0 };
-			this.previewMemo = result;
-			return result;
-		}
-		const budget = Math.min(PREVIEW_BUDGET_LIMIT, Math.max(2000, available * (previewLines + 2)));
-		let source = body;
-		let cut = 0;
-		if (source.length > budget) {
-			cut = source.length - budget;
-			const newline = source.indexOf("\n", cut);
-			source = newline === -1 ? source.slice(cut) : source.slice(newline + 1);
-		}
-		source = source.replace(/\t/g, "   ");
-		const wrapped = source.length > 0 ? wrapTextWithAnsi(source, available) : [];
-		const truncated = cut > 0 || wrapped.length > previewLines;
-		const lines = previewLines > 0 ? wrapped.slice(-previewLines) : [];
-		const result: PreviewMemo = { body, width: available, previewLines, lines, truncated };
-		this.previewMemo = result;
-		return result;
+		this.previewMemo = { body, width: available, previewLines, ...makePreview(body, available, previewLines) };
+		return this.previewMemo;
 	}
 }
 
@@ -450,7 +253,7 @@ class ThinkingControllerImpl implements ThinkingReader {
 	private reasoningMemo = new WeakMap<HostAssistant, ReasoningMemo>();
 	private readonly durations = new Map<string, number>();
 	private readonly unsubscribe: (() => void)[] = [];
-	private timer: ReturnType<typeof setInterval> | undefined;
+	private timer: NodeJS.Timeout | undefined;
 	private timerInterval = 0;
 	private frame = 0;
 	private disposed = false;
@@ -618,14 +421,12 @@ class ThinkingControllerImpl implements ThinkingReader {
 		}
 	}
 
-	private handleMessageUpdate(event: { message: unknown; assistantMessageEvent: { type: string; contentIndex?: number } }): void {
-		const message = asAssistantMessage(event.message);
-		if (!message) return;
-		const update = event.assistantMessageEvent;
+	private handleMessageUpdate({ message, assistantMessageEvent: update }: MessageUpdateEvent): void {
+		if (message.role !== "assistant") return;
 		switch (update.type) {
 			case "thinking_start":
 			case "thinking_delta":
-				if (typeof update.contentIndex === "number") this.startThinking(message, update.contentIndex);
+				this.startThinking(message, update.contentIndex);
 				return;
 			case "text_start":
 			case "text_delta":
@@ -641,10 +442,8 @@ class ThinkingControllerImpl implements ThinkingReader {
 		}
 	}
 
-	private handleMessageEnd(event: { message: unknown }): void {
-		const message = asAssistantMessage(event.message);
-		if (!message) return;
-		this.finishActive();
+	private handleMessageEnd({ message }: MessageEndEvent): void {
+		if (message.role === "assistant") this.finishActive();
 	}
 
 	private startThinking(message: AssistantMessage, contentIndex: number): void {
@@ -695,7 +494,7 @@ class ThinkingControllerImpl implements ThinkingReader {
 		if (!force && this.timer !== undefined && this.timerInterval === interval) return;
 		this.clearTimer();
 		this.timerInterval = interval;
-		const timer = setInterval(() => {
+		this.timer = setInterval(() => {
 			if (this.disposed || !this.active) {
 				this.clearTimer();
 				return;
@@ -703,9 +502,7 @@ class ThinkingControllerImpl implements ThinkingReader {
 			this.frame = (this.frame + 1) >>> 0;
 			this.requestRender();
 		}, interval);
-		this.timer = timer;
-		const unref = (timer as unknown as { unref?: () => void }).unref;
-		if (typeof unref === "function") unref.call(timer);
+		this.timer.unref();
 	}
 
 	private clearTimer(): void {
@@ -718,20 +515,6 @@ class ThinkingControllerImpl implements ThinkingReader {
 		if (this.disposed) return;
 		this.services?.requestRender();
 	}
-}
-
-function thinkingRunStart(content: AssistantMessage["content"], index: number): number | undefined {
-	if (!Number.isInteger(index) || index < 0 || index >= content.length) return undefined;
-	if (content[index]?.type !== "thinking") return undefined;
-	let start = index;
-	while (start > 0 && content[start - 1]?.type === "thinking") start -= 1;
-	return start;
-}
-
-function asAssistantMessage(value: unknown): AssistantMessage | undefined {
-	if (!isRecord(value)) return undefined;
-	if (value["role"] !== "assistant" || typeof value["timestamp"] !== "number" || !Array.isArray(value["content"])) return undefined;
-	return value as unknown as AssistantMessage;
 }
 
 export interface ThinkingController {

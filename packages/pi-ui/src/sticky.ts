@@ -6,14 +6,26 @@ import {
 	Container,
 	TuiAltScreen,
 	compositeTuiLine,
-	sliceByColumn,
-	stripTerminalSequences,
-	visibleWidth,
 	type Component,
 	type ScrollView,
 	type TUI,
 	type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
+import {
+	cachedLineStillMatches,
+	hitAt,
+	sameCache,
+	sameTarget,
+	selectInstructionAbove,
+	stickyLine,
+	stickyPlacement,
+	type BoxSlice,
+	type Instruction,
+	type InstructionCacheKey,
+	type Rect,
+	type SourceSlice,
+	type StickyTargetKey,
+} from "./sticky-policy.js";
 
 export interface StickyOptions {
 	getTui: () => TUI | undefined;
@@ -26,20 +38,12 @@ export interface StickyHandle {
 	dispose(): void;
 }
 
-interface Rect {
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-}
-
-// Pi layout internals are imported as private shapes here. The methods below are
-// the only host hooks this presentation depends on.
+// Pi has no public reader for the fullscreen layout frame or cached partitions.
 interface LayoutBox {
 	component: Component;
 	rect: Rect;
 	clip: Rect;
-	children: LayoutBox[];
+	children: readonly LayoutBox[];
 	lines?: readonly string[];
 	lineOffset?: number;
 	scrollView?: ScrollView;
@@ -55,7 +59,7 @@ interface LayoutFrame {
 
 interface NativeContainerLayout {
 	width: number;
-	children: Array<{ component: Component; height: number }>;
+	children: readonly { component: Component; height: number }[];
 }
 
 interface ContainerChildLines {
@@ -64,12 +68,16 @@ interface ContainerChildLines {
 	parts: readonly (readonly string[])[];
 }
 
+interface ContainerLayouts {
+	readonly childLines?: ContainerChildLines;
+	readonly mouseLayout?: NativeContainerLayout;
+}
+
 interface PrivateTui {
 	mode: string;
 	terminal: { columns: number; rows: number };
 	currentLayout?: LayoutFrame;
 	implicitDocument?: Component;
-	mouseLayout?: NativeContainerLayout;
 	scrollToEndIndicatorRect?: { row: number };
 	mouseCapture?: { component: Component };
 	mousePressTarget?: { component: Component };
@@ -78,33 +86,14 @@ interface PrivateTui {
 	clearComponentMouseGesture(): void;
 }
 
-interface Hit {
+interface Hit extends StickyTargetKey {
 	tui: TuiAltScreen;
 	layout: LayoutFrame;
 	scrollView: ScrollView;
-	top: number;
-	row: number;
-	x: number;
-	right: number;
-	sourceRow: number;
-	text: string;
-}
-
-interface Instruction {
-	text: string;
-	sourceRow: number;
-	bodyRow: number;
 }
 
 interface InstructionCache {
-	tui: TuiAltScreen;
-	scrollView: ScrollView;
-	component: Component;
-	width: number;
-	top: number;
-	scrollTop: number;
-	contentHeight: number;
-	childCount: number;
+	key: InstructionCacheKey;
 	instruction: Instruction | undefined;
 }
 
@@ -156,119 +145,60 @@ function scrollViewBox(
 	return undefined;
 }
 
-/**
- * Finds the newest user body line above the viewport. Transcript Containers are opaque
- * layout leaves, so their cached child line partitions supply provenance without a
- * second render or a scan over stored messages.
- */
-function instructionAbove(
-	box: LayoutBox,
-	scrollView: ScrollView,
-	top: number,
+function readBoxSlice(box: LayoutBox): BoxSlice<LayoutBox, Component> {
+	return {
+		y: box.rect.y,
+		height: box.rect.height,
+		width: box.rect.width,
+		nestedScroll: box.scrollView !== undefined,
+		children: box.children,
+		lines: box.lines ?? [],
+		lineOffset: box.lineOffset ?? 0,
+		source: box.component,
+	};
+}
+
+function containerLayouts(container: Container): ContainerLayouts {
+	return container as unknown as ContainerLayouts;
+}
+
+function readSourceSlice(
+	component: Component,
+	width: number,
 	tui: TuiAltScreen,
-): Instruction | undefined {
-	let selected: Instruction | undefined;
-	let blocked = false;
+): SourceSlice<Component> {
+	if (component instanceof UserMessageComponent) return { kind: "user" };
 	const privateTui = tui as unknown as PrivateTui;
-	function visitBox(child: LayoutBox) {
-		if (blocked || child.scrollView) return;
-		const sourceRow = child.rect.y - box.rect.y + scrollView.scrollTop;
-		if (
-			sourceRow >= top ||
-			(selected && sourceRow + child.rect.height <= selected.sourceRow)
-		)
-			return;
-		if (child.children.length > 0) {
-			for (
-				let index = child.children.length - 1;
-				index >= 0 && !blocked;
-				index--
-			) {
-				visitBox(child.children[index]!);
-			}
-			return;
-		}
-		const lines = child.lines ?? [];
-		const offset = child.lineOffset ?? 0;
-		const limit = Math.min(lines.length, offset + child.rect.height);
-		function visitComponent(component: Component, start: number, end: number) {
-			if (blocked) return;
-			const row = sourceRow + start - offset;
-			if (
-				row >= top ||
-				end <= offset ||
-				start >= limit ||
-				(selected && sourceRow + end - offset <= selected.sourceRow)
-			)
-				return;
-			if (component instanceof UserMessageComponent) {
-				let first: Instruction | undefined;
-				for (let index = Math.max(start, offset); index < end; index++) {
-					const text = stripTerminalSequences(lines[index] ?? "").trim();
-					if (!text) continue;
-					first = { text, sourceRow: row, bodyRow: sourceRow + index - offset };
-					break;
-				}
-				if (!first) return;
-				if (first.bodyRow >= top) {
-					blocked = true;
-					return;
-				}
-				if (!selected || first.bodyRow > selected.bodyRow) selected = first;
-				blocked = true;
-				return;
-			}
-			const container =
-				component === privateTui.implicitDocument ? tui : component;
-			if (
-				!(container instanceof Container) ||
-				(container !== tui && container.render !== Container.prototype.render)
-			)
-				return;
-			const childLines = (
-				container as unknown as { childLines?: ContainerChildLines }
-			).childLines;
-			if (childLines?.width === child.rect.width) {
-				let childEnd = end;
-				for (
-					let index = childLines.children.length - 1;
-					index >= 0 && !blocked;
-					index--
-				) {
-					if (selected && sourceRow + childEnd - offset <= selected.sourceRow)
-						break;
-					const componentLines = childLines.parts[index];
-					const component = childLines.children[index];
-					if (!componentLines || !component) continue;
-					const childStart = childEnd - componentLines.length;
-					visitComponent(component, childStart, childEnd);
-					childEnd = childStart;
-				}
-				return;
-			}
-			const native = (
-				container as unknown as { mouseLayout?: NativeContainerLayout }
-			).mouseLayout;
-			if (native?.width !== child.rect.width) return;
-			let childEnd = end;
-			for (
-				let index = native.children.length - 1;
-				index >= 0 && !blocked;
-				index--
-			) {
-				if (selected && sourceRow + childEnd - offset <= selected.sourceRow)
-					break;
-				const entry = native.children[index]!;
-				const childStart = childEnd - entry.height;
-				visitComponent(entry.component, childStart, childEnd);
-				childEnd = childStart;
-			}
-		}
-		visitComponent(child.component, 0, lines.length);
+	const container = component === privateTui.implicitDocument ? tui : component;
+	if (
+		!(container instanceof Container) ||
+		(container !== tui && container.render !== Container.prototype.render)
+	)
+		return { kind: "other" };
+
+	const layouts = containerLayouts(container);
+	const childLines = layouts.childLines;
+	if (childLines?.width === width) {
+		return {
+			kind: "container",
+			count: childLines.children.length,
+			partAt(index) {
+				const lines = childLines.parts[index];
+				const source = childLines.children[index];
+				return lines && source ? { source, height: lines.length } : undefined;
+			},
+		};
 	}
-	for (let index = box.children.length - 1; index >= 0 && !blocked; index--)
-		visitBox(box.children[index]!);
-	return selected;
+	const native = layouts.mouseLayout;
+	if (native?.width !== width) return { kind: "other" };
+	return {
+		kind: "container",
+		count: native.children.length,
+		partAt(index) {
+			const entry = native.children[index]!;
+			return { source: entry.component, height: entry.height };
+		},
+	};
 }
 
 function cacheKey(
@@ -276,16 +206,12 @@ function cacheKey(
 	scrollView: ScrollView,
 	top: number,
 	tui: TuiAltScreen,
-): Omit<InstructionCache, "instruction"> | undefined {
+): InstructionCacheKey | undefined {
 	const content = box.children[0];
 	if (!content) return undefined;
 	const native =
 		content.component instanceof Container
-			? (
-					content.component as unknown as {
-						mouseLayout?: NativeContainerLayout;
-					}
-				).mouseLayout
+			? containerLayouts(content.component).mouseLayout
 			: undefined;
 	return {
 		tui,
@@ -297,34 +223,6 @@ function cacheKey(
 		contentHeight: content.rect.height,
 		childCount: native?.children.length ?? 0,
 	};
-}
-
-function sameCache(
-	cache: InstructionCache,
-	key: Omit<InstructionCache, "instruction">,
-): boolean {
-	return (
-		cache.tui === key.tui &&
-		cache.scrollView === key.scrollView &&
-		cache.component === key.component &&
-		cache.width === key.width &&
-		cache.top === key.top &&
-		cache.scrollTop === key.scrollTop &&
-		cache.contentHeight === key.contentHeight &&
-		cache.childCount === key.childCount
-	);
-}
-
-function cachedLineStillMatches(
-	cache: InstructionCache,
-	box: LayoutBox,
-): boolean {
-	if (!cache.instruction) return true;
-	const line = box.scrollContentLines?.[cache.instruction.bodyRow];
-	return (
-		line !== undefined &&
-		stripTerminalSequences(line).trim() === cache.instruction.text
-	);
 }
 
 export function installSticky(options: StickyOptions): StickyHandle {
@@ -369,23 +267,6 @@ export function installSticky(options: StickyOptions): StickyHandle {
 		);
 	}
 
-	function sameTarget(previous: Hit | undefined, current: Hit): boolean {
-		return (
-			!!previous &&
-			previous.tui === current.tui &&
-			previous.scrollView === current.scrollView &&
-			previous.layout.root.component === current.layout.root.component &&
-			previous.layout.width === current.layout.width &&
-			previous.layout.height === current.layout.height &&
-			previous.top === current.top &&
-			previous.row === current.row &&
-			previous.x === current.x &&
-			previous.right === current.right &&
-			previous.sourceRow === current.sourceRow &&
-			previous.text === current.text
-		);
-	}
-
 	function valid(hit: Hit | undefined, event: TuiMouseEvent): hit is Hit {
 		const privateTui = hit?.tui as unknown as PrivateTui | undefined;
 		return (
@@ -398,12 +279,7 @@ export function installSticky(options: StickyOptions): StickyHandle {
 			hit.scrollView.scrollTop === hit.top &&
 			hit.layout.width === privateTui.terminal.columns &&
 			hit.layout.height === privateTui.terminal.rows &&
-			!event.shift &&
-			!event.alt &&
-			!event.ctrl &&
-			event.screenY === hit.row &&
-			event.screenX >= hit.x &&
-			event.screenX < hit.right
+			hitAt(hit, event)
 		);
 	}
 
@@ -493,45 +369,54 @@ export function installSticky(options: StickyOptions): StickyHandle {
 		const scrollView = layout.primaryScrollView;
 		if (!scrollView) return result;
 		const box = scrollViewBox(layout.root, scrollView);
-		if (!box?.scrollContentLines || box.clip.height < 1) return result;
-		const row = Math.max(0, box.clip.y);
-		if ((this as unknown as PrivateTui).scrollToEndIndicatorRect?.row === row)
-			return result;
-		const top = scrollView.scrollTop + row - box.rect.y;
-		const key = cacheKey(box, scrollView, top, this);
-		let instruction: Instruction | undefined;
-		let cacheHit = false;
-		if (key && instructionCache && sameCache(instructionCache, key)) {
-			cacheHit = true;
-			if (cachedLineStillMatches(instructionCache, box))
-				instruction = instructionCache.instruction;
-			else cacheHit = false;
-		}
-		if (!cacheHit) instruction = instructionAbove(box, scrollView, top, this);
-		if (key) instructionCache = { ...key, instruction };
-		if (!instruction) return result;
-		const x = Math.max(0, box.clip.x);
-		let right = Math.min(width, box.clip.x + box.clip.width);
+		if (!box?.scrollContentLines) return result;
+		const { scrollContentLines } = box;
 		const contentHeight =
-			box.children[0]?.rect.height ?? box.scrollContentLines.length;
+			box.children[0]?.rect.height ?? scrollContentLines.length;
 		const hasScrollbar =
 			scrollView.isScrollbarVisible ||
 			(scrollView.scrollbar === "auto" && contentHeight > box.rect.height);
-		const scrollbarColumn = box.rect.x + box.rect.width - 1;
-		if (hasScrollbar && scrollbarColumn >= x && scrollbarColumn < right)
-			right = scrollbarColumn;
-		const available = right - x;
-		if (available < 1 || row >= result.length) return result;
-		const padding = available > 1 ? 1 : 0;
-		const body = sliceByColumn(instruction.text, 0, available - padding, true);
-		const line = " ".repeat(padding) + body;
+		const scrollTop = scrollView.scrollTop;
+		const privateTui = this as unknown as PrivateTui;
+		const placement = stickyPlacement(
+			box.rect,
+			box.clip,
+			width,
+			result.length,
+			scrollTop,
+			privateTui.scrollToEndIndicatorRect?.row,
+			hasScrollbar,
+		);
+		if (!placement) return result;
+		const { row, top, x, available, padding } = placement;
+		const key = cacheKey(box, scrollView, top, this);
+		const cache =
+			key && instructionCache && sameCache(instructionCache.key, key)
+				? instructionCache
+				: undefined;
+		const cached = cache?.instruction;
+		const instruction =
+			cache &&
+			cachedLineStillMatches(
+				cached,
+				cached && scrollContentLines[cached.bodyRow],
+			)
+				? cached
+				: selectInstructionAbove(
+						box.rect.y,
+						scrollTop,
+						top,
+						box.children,
+						readBoxSlice,
+						(source, width) => readSourceSlice(source, width, this),
+					);
+		if (key) instructionCache = { key, instruction };
+		if (!instruction) return result;
+		const line = stickyLine(instruction.text, available, padding);
 		const theme = options.getTheme();
 		const styled = theme.bg(
 			"userMessageBg",
-			theme.fg(
-				"userMessageText",
-				line + " ".repeat(Math.max(0, available - visibleWidth(line))),
-			),
+			theme.fg("userMessageText", line.text),
 		);
 		const painted = result.slice();
 		painted[row] = compositeTuiLine(
@@ -545,10 +430,13 @@ export function installSticky(options: StickyOptions): StickyHandle {
 			tui: this,
 			layout,
 			scrollView,
-			top: scrollView.scrollTop,
+			root: layout.root.component,
+			width: layout.width,
+			height: layout.height,
+			top: scrollTop,
 			row,
 			x: x + padding,
-			right: x + padding + visibleWidth(body),
+			right: x + padding + line.bodyWidth,
 			sourceRow: instruction.sourceRow,
 			text: instruction.text,
 		};
