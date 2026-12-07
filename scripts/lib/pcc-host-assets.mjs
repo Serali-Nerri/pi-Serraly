@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// Run in PCC's directory under the offline process guard, not the download verifier.
+// Check the local pin table's schema, URLs and SHA-256 format without downloading.
+// Online download integrity belongs to PCC's verify:code-mode-host-assets.
 const { HOST_ASSETS, HOST_RELEASE, hostAssetUrl } = await import(
 	pathToFileURL(resolve("scripts/code-mode/host-assets.mjs")).href
 );
@@ -47,5 +48,5 @@ for (const [platform, [target, extension]] of Object.entries(targets)) {
 	}
 }
 console.log(
-	`Validated six pinned Code Mode host assets for ${HOST_RELEASE} (offline).`,
+	`Checked local Code Mode host-asset table schema, URLs, and SHA-256 format for ${HOST_RELEASE} (offline; no downloads verified).`,
 );

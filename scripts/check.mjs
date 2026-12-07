@@ -41,8 +41,7 @@ if (!args.length) {
 		},
 	);
 	await runRepoChecks({
-		selectedPackages: selected,
-		allPackages: all,
+		workspacePackages: all,
 		onTiming: (name, elapsedMs) =>
 			console.log(`Check repo: ${name} (${elapsedMs.toFixed(0)}ms)`),
 	});

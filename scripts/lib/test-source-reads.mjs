@@ -1,3 +1,5 @@
+import { existsSync, realpathSync } from "node:fs";
+import { glob } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as ts from "typescript/unstable/ast";
@@ -17,18 +19,21 @@ const modules = new Map([
 	["path", "path"],
 	["url", "url"],
 ]);
+const maxConstHops = 8;
+const testDirectories = [
+	"test",
+	"packages/*/test*",
+	"packages/pi-pstack/skills/*/scripts/test",
+];
+const prunedDirectories = new Set(["node_modules", "dist", "vendor"]);
+const workspaceSource = /^packages\/[^/]+\/src(?:\/|$)/;
 
-function requireModule(node) {
-	if (
-		node &&
-		ts.isCallExpression(node) &&
-		ts.isIdentifier(node.expression) &&
-		node.expression.text === "require" &&
-		node.arguments.length === 1 &&
-		ts.isStringLiteral(node.arguments[0])
-	) {
-		return modules.get(node.arguments[0].text.replace(/^node:/, ""));
-	}
+function skipDirectory(name) {
+	return name.startsWith(".") || prunedDirectories.has(name);
+}
+
+function repoPath(rootDir, path) {
+	return relative(rootDir, path).split(sep).join("/");
 }
 
 function isConst(node) {
@@ -71,23 +76,12 @@ function localBindings(source) {
 				}
 			}
 		} else if (ts.isVariableOrParameterDeclaration(node)) {
-			const from =
-				ts.isVariableDeclaration(node) && isConst(node)
-					? requireModule(node.initializer)
-					: undefined;
 			if (ts.isIdentifier(node.name)) {
-				bindings.set(node.name.text, from ?? node);
+				bindings.set(node.name.text, node);
 			} else if (ts.isObjectBindingPattern(node.name)) {
-				for (const { name, propertyName, dotDotDotToken } of node.name
-					.elements) {
-					if (ts.isIdentifier(name)) {
-						bindings.set(
-							name.text,
-							from && !dotDotDotToken
-								? `${from}.${(propertyName ?? name).text}`
-								: null,
-						);
-					}
+				for (const element of node.name.elements) {
+					if (ts.isIdentifier(element.name))
+						bindings.set(element.name.text, element);
 				}
 			}
 		}
@@ -113,44 +107,75 @@ function filePath(url) {
 
 function findSourceReads(source, rootDir, testPath) {
 	const lookup = localBindings(source);
-	const [, packageName] = /^packages\/([^/]+)\//.exec(testPath) ?? [];
-	const cwd = packageName ? join(rootDir, "packages", packageName) : rootDir;
+	const skillRunner =
+		/^(packages\/pi-pstack\/skills\/[^/]+\/scripts)\/test\//.exec(
+			testPath,
+		)?.[1];
+	const packageDir = /^packages\/[^/]+/.exec(testPath)?.[0];
+	const cwd = join(rootDir, skillRunner ?? packageDir ?? "");
 	const sourceDir = dirname(source.fileName);
 	const sourceUrl = pathToFileURL(source.fileName).href;
 	const violations = [];
 
-	function builtIn(node, allowAlias = true) {
+	function builtIn(node, constHops = maxConstHops) {
 		if (ts.isIdentifier(node)) {
 			const binding = lookup(node);
 			if (typeof binding === "string") return binding;
 			if (binding === undefined && (node.text === "Bun" || node.text === "URL"))
 				return node.text;
+			if (!binding || constHops === 0) return undefined;
 			if (
-				allowAlias &&
-				binding &&
 				ts.isVariableDeclaration(binding) &&
 				isConst(binding) &&
 				binding.initializer
 			)
-				return builtIn(binding.initializer, false);
+				return builtIn(binding.initializer, constHops - 1);
+			if (ts.isBindingElement(binding) && !binding.dotDotDotToken) {
+				const declaration = binding.parent.parent;
+				const property = binding.propertyName ?? binding.name;
+				if (
+					ts.isVariableDeclaration(declaration) &&
+					isConst(declaration) &&
+					declaration.initializer &&
+					(ts.isIdentifier(property) || ts.isStringLiteral(property))
+				) {
+					const owner = builtIn(declaration.initializer, constHops - 1);
+					if (owner) return `${owner}.${property.text}`;
+				}
+			}
 		} else if (ts.isPropertyAccessExpression(node)) {
-			const owner = builtIn(node.expression, allowAlias);
+			const owner = builtIn(node.expression, constHops);
 			if (owner) return `${owner}.${node.name.text}`;
 		} else if (
 			ts.isElementAccessExpression(node) &&
 			ts.isStringLiteral(node.argumentExpression)
 		) {
-			const owner = builtIn(node.expression, allowAlias);
+			const owner = builtIn(node.expression, constHops);
 			if (owner) return `${owner}.${node.argumentExpression.text}`;
+		} else if (
+			ts.isCallExpression(node) &&
+			ts.isIdentifier(node.expression) &&
+			node.expression.text === "require" &&
+			lookup(node.expression) === undefined &&
+			node.arguments.length === 1 &&
+			ts.isStringLiteral(node.arguments[0])
+		) {
+			return modules.get(node.arguments[0].text.replace(/^node:/, ""));
 		}
 	}
 
 	// Resolve literals, local constants and simple one-return path helpers,
 	// not arbitrary calls or values that depend on test execution.
-	function value(node, parameters, allowHelper = true, depth = 12) {
+	function value(
+		node,
+		parameters,
+		allowHelper = true,
+		depth = 12,
+		constHops = maxConstHops,
+	) {
 		if (!node || depth === 0) return undefined;
 		const inner = (expression) =>
-			value(expression, parameters, allowHelper, depth - 1);
+			value(expression, parameters, allowHelper, depth - 1, constHops);
 		if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
 			return node.text;
 		if (
@@ -160,6 +185,25 @@ function findSourceReads(source, rootDir, testPath) {
 			ts.isNonNullExpression(node)
 		)
 			return inner(node.expression);
+		if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.PlusToken
+		) {
+			const left = inner(node.left);
+			const right = inner(node.right);
+			if (typeof left === "string" && typeof right === "string")
+				return left + right;
+			return undefined;
+		}
+		if (ts.isTemplateExpression(node)) {
+			let text = node.head.text;
+			for (const span of node.templateSpans) {
+				const part = inner(span.expression);
+				if (typeof part !== "string") return undefined;
+				text += part + span.literal.text;
+			}
+			return text;
+		}
 		if (ts.isIdentifier(node)) {
 			const binding = lookup(node);
 			if (binding === undefined) {
@@ -168,8 +212,18 @@ function findSourceReads(source, rootDir, testPath) {
 			}
 			if (binding && typeof binding !== "string") {
 				if (ts.isParameterDeclaration(binding)) return parameters?.get(binding);
-				if (ts.isVariableDeclaration(binding) && isConst(binding))
-					return inner(binding.initializer);
+				if (
+					ts.isVariableDeclaration(binding) &&
+					isConst(binding) &&
+					constHops > 0
+				)
+					return value(
+						binding.initializer,
+						parameters,
+						allowHelper,
+						depth,
+						constHops - 1,
+					);
 			}
 		}
 		if (
@@ -232,25 +286,35 @@ function findSourceReads(source, rootDir, testPath) {
 		const argumentsByParameter = new Map(
 			helper.parameters.map((parameter, index) => [parameter, args[index]]),
 		);
-		return value(returned, argumentsByParameter, false, depth - 1);
+		return value(returned, argumentsByParameter, false, depth - 1, constHops);
+	}
+
+	function sourceTarget(path) {
+		const absolute = resolve(cwd, path);
+		const target = repoPath(rootDir, absolute);
+		if (workspaceSource.test(target)) return target;
+		if (!target.split("/").includes("node_modules")) return undefined;
+		// A registry copy in node_modules still resolves outside workspace source.
+		try {
+			const linked = repoPath(rootDir, realpathSync(absolute));
+			if (workspaceSource.test(linked)) return linked;
+		} catch (error) {
+			if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+		}
 	}
 
 	function visit(node) {
 		if (ts.isCallExpression(node) && readCalls.has(builtIn(node.expression))) {
 			const argument = value(node.arguments[0]);
 			const path = argument instanceof URL ? filePath(argument) : argument;
-			if (path !== undefined) {
-				const target = relative(rootDir, resolve(cwd, path))
-					.split(sep)
-					.join("/");
-				if (/^packages\/[^/]+\/src(?:\/|$)/.test(target)) {
-					const { line, character } = source.getLineAndCharacterOfPosition(
-						node.getStart(),
-					);
-					violations.push(
-						`${testPath}:${line + 1}:${character + 1}: reads workspace source ${target}`,
-					);
-				}
+			const target = path === undefined ? undefined : sourceTarget(path);
+			if (target) {
+				const { line, character } = source.getLineAndCharacterOfPosition(
+					node.getStart(),
+				);
+				violations.push(
+					`${testPath}:${line + 1}:${character + 1}: reads workspace source ${target}`,
+				);
 			}
 		}
 		node.forEachChild(visit);
@@ -259,28 +323,54 @@ function findSourceReads(source, rootDir, testPath) {
 	return violations;
 }
 
+export async function discoverTestPaths(rootDir) {
+	let paths = [];
+	if (existsSync(join(rootDir, ".git"))) {
+		const { stdout } = await runIsolated(
+			"git",
+			[
+				"ls-files",
+				"--cached",
+				"--deduplicate",
+				"-z",
+				"--",
+				...testDirectories.map((dir) => `:(glob)${dir}/**/*`),
+			],
+			{ cwd: rootDir },
+		);
+		paths = stdout.split("\0");
+	} else {
+		// Git's wildmatch includes dotfiles; fs.glob needs an explicit alternative.
+		const entries = glob(
+			testDirectories.map((dir) => `${dir}/**/{*,.*}`),
+			{
+				cwd: rootDir,
+				withFileTypes: true,
+				exclude: (entry) => entry.isDirectory() && skipDirectory(entry.name),
+			},
+		);
+		for await (const entry of entries) {
+			if (entry.isFile() || entry.isSymbolicLink())
+				paths.push(repoPath(rootDir, join(entry.parentPath, entry.name)));
+		}
+	}
+	return paths
+		.filter(
+			(path) =>
+				/\.(?:[mc]?[jt]s|[jt]sx)$/.test(path) &&
+				!path.split("/").slice(0, -1).some(skipDirectory),
+		)
+		.sort();
+}
+
 export async function checkNoTestSourceReads({ rootDir }) {
-	const { stdout } = await runIsolated(
-		"git",
-		[
-			"ls-files",
-			"--cached",
-			"--deduplicate",
-			"-z",
-			"--",
-			":(glob)test/**/*.mjs",
-			":(glob)packages/*/test*/**",
-		],
-		{ cwd: rootDir },
-	);
-	const paths = stdout
-		.split("\0")
-		.filter((path) => /\.(?:[mc]?[jt]s)$/.test(path));
+	const canonicalRoot = realpathSync(rootDir);
+	const paths = await discoverTestPaths(canonicalRoot);
 	const sources = paths.length
-		? await parseSources(paths.map((path) => resolve(rootDir, path)))
+		? await parseSources(paths.map((path) => join(canonicalRoot, path)))
 		: [];
 	const violations = sources.flatMap((source, index) =>
-		findSourceReads(source, rootDir, paths[index]),
+		findSourceReads(source, canonicalRoot, paths[index]),
 	);
 	if (violations.length)
 		throw new Error(

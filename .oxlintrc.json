@@ -42,6 +42,18 @@
 			{
 				"patterns": [
 					{
+						"regex": "^\\./\\.\\.?(?:/|$)",
+						"message": "Use a canonical relative import path."
+					},
+					{
+						"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+						"message": "Use a canonical relative import path."
+					},
+					{
+						"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+						"message": "Use a canonical relative import path."
+					},
+					{
 						"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 						"message": "Use the workspace package's public exports."
 					},
@@ -215,6 +227,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -321,6 +345,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -424,6 +460,18 @@
 					"error",
 					{
 						"patterns": [
+							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
 							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
@@ -532,6 +580,18 @@
 					"error",
 					{
 						"patterns": [
+							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
 							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
@@ -650,6 +710,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -759,6 +831,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -867,6 +951,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -971,6 +1067,18 @@
 					"error",
 					{
 						"patterns": [
+							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
 							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
@@ -1090,6 +1198,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -1198,6 +1318,18 @@
 					"error",
 					{
 						"patterns": [
+							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
 							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
@@ -1310,6 +1442,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -1419,6 +1563,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -1522,6 +1678,18 @@
 					"error",
 					{
 						"patterns": [
+							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
 							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
@@ -1633,6 +1801,18 @@
 					{
 						"patterns": [
 							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
@@ -1741,6 +1921,18 @@
 					"error",
 					{
 						"patterns": [
+							{
+								"regex": "^\\./\\.\\.?(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
+							{
+								"regex": "^\\.{1,2}/(?:[^/]*/)*(?:[^/]*[^./][^/]*|\\.{3,})/\\.\\.(?:/|$)",
+								"message": "Use a canonical relative import path."
+							},
 							{
 								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."

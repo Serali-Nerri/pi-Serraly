@@ -13,3 +13,4 @@
 - Retain Statechart and the decision-log helper. Give terminal users actual screenshot and video paths, and present Mermaid diagrams in fenced blocks.
 - Run `test:watch-pr-core` and the in-memory `test:statechart-fast` suites by default to shorten workspace tests. Keep the full offline Statechart CLI/replay suite in `test:statechart-offline` for changes to Statechart scripts.
 - Run the watch-pr fork identity fixture asynchronously under Node, matching the launcher and avoiding intermittent synchronous subprocess timeouts.
+- Keep the Statechart scripts and watch-pr type fixtures clean under repository-wide Oxlint while preserving sparse graph indexes and compile-time assertions.

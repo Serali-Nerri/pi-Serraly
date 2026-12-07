@@ -3,6 +3,7 @@
 Local changes and their background. [UPSTREAM.md](./UPSTREAM.md) pins the current baseline and lists local differences; [CHANGELOG.md](./CHANGELOG.md) retains upstream release history.
 
 - Keep the eight explicit package exports and remove wildcard subpaths so packed implementation files remain private.
+- Share the native helper inventory between the binary verifier and workspace packlist check so all shipped helpers and retained apply_patch provenance are required. The packlist check also rejects invalid platform magic bytes.
 
 ## Prompt alignment with upstream 5.2.0
 

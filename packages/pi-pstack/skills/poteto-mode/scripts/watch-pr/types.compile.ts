@@ -62,8 +62,6 @@ const ready = {
   scope: { kind: "single", pr: readyPr },
 } satisfies ReadyVerdict;
 
-void ready;
-
 // PR 179929's shape. Each assertion below stays a single short statement so a
 // reformat cannot drift the directive away from the line that actually errors.
 const refused = {
@@ -74,20 +72,15 @@ const refused = {
 } as const;
 
 // @ts-expect-error BLOCKED with a failing rollup is a refusal, not an allowance.
-const refusalIsNotAllowed: GitHubMergeAllowed = refused;
+const _refusalIsNotAllowed: GitHubMergeAllowed = refused;
 
 // @ts-expect-error CI cannot be clean while GitHub refuses the merge.
-const refusalIsNotClean: CiClean = { ...cleanCi, github: refused };
+const _refusalIsNotClean: CiClean = { ...cleanCi, github: refused };
 
 // @ts-expect-error READY cannot carry the failing-checks exit code.
-const readyWithBlockerExit: ReadyVerdict = { ...ready, exitCode: 4 };
+const _readyWithBlockerExit: ReadyVerdict = { ...ready, exitCode: 4 };
 
 const unprovenPr = { kind: "ready-pr", context } as const;
 
 // @ts-expect-error An open READY row must carry positive readiness proof.
-const readyWithoutProof: ReadyPr = unprovenPr;
-
-void refusalIsNotAllowed;
-void refusalIsNotClean;
-void readyWithBlockerExit;
-void readyWithoutProof;
+const _readyWithoutProof: ReadyPr = unprovenPr;

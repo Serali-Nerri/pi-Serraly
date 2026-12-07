@@ -7,26 +7,15 @@ import {
 	applyPatchSource,
 	sha256File,
 } from "./build-apply-patch-binary.mjs";
-
-const platforms = [
-	"linux-x64",
-	"linux-arm64",
-	"darwin-x64",
-	"darwin-arm64",
-	"win32-x64",
-	"win32-arm64",
-];
-const tools = [
-	{ dir: "apply-patch", unix: "apply_patch", win: "apply_patch.exe" },
-	{ dir: "exec", unix: "exec_bridge", win: "exec_bridge.exe" },
-	{ dir: "view-image", unix: "view_image", win: "view_image.exe" },
-];
+import { bundledCodexToolBinaries } from "./bundled-codex-tool-binaries.mjs";
 
 const missing = [];
 const notExecutable = [];
 const invalidProvenance = [];
-const sourceRoot = fileURLToPath(new URL("../src/tools/", import.meta.url));
-const expectedApplyPatchSource = applyPatchSource(sourceRoot);
+const packageRoot = fileURLToPath(new URL("../", import.meta.url));
+const expectedApplyPatchSource = applyPatchSource(
+	join(packageRoot, "src/tools"),
+);
 // The retained helpers predate thin LTO and removal of the exec-only
 // pretty_assertions dependency. Accept their original inputs only against
 // this exact successor digest; any further patch source change needs a rebuild.
@@ -36,8 +25,7 @@ const retainedApplyPatchInputsSha256 =
 		? "f2c61bbe22ca70a08acf2c5cc4d70d45804cdb3a87ced7478f7bca86f32ca31c"
 		: undefined;
 
-function checkApplyPatchProvenance(binaryPath, platformArch) {
-	const provenancePath = `${binaryPath}.provenance.json`;
+function checkApplyPatchProvenance(provenancePath, binaryPath, platformArch) {
 	if (!existsSync(provenancePath)) {
 		missing.push(provenancePath);
 		return;
@@ -86,22 +74,23 @@ function checkApplyPatchProvenance(binaryPath, platformArch) {
 	}
 }
 
-for (const platformArch of platforms) {
-	for (const tool of tools) {
-		const exe = platformArch.startsWith("win32-") ? tool.win : tool.unix;
-		const path = join(sourceRoot, tool.dir, "bin", platformArch, exe);
-		if (!existsSync(path)) {
-			missing.push(path);
-			continue;
-		}
-		if (
-			!platformArch.startsWith("win32-") &&
-			(statSync(path).mode & 0o111) === 0
-		)
-			notExecutable.push(path);
-		if (tool.dir === "apply-patch")
-			checkApplyPatchProvenance(path, platformArch);
+for (const { platformArch, path, provenancePath } of bundledCodexToolBinaries) {
+	const binaryPath = join(packageRoot, path);
+	if (!existsSync(binaryPath)) {
+		missing.push(binaryPath);
+		continue;
 	}
+	if (
+		!platformArch.startsWith("win32-") &&
+		(statSync(binaryPath).mode & 0o111) === 0
+	)
+		notExecutable.push(binaryPath);
+	if (provenancePath)
+		checkApplyPatchProvenance(
+			join(packageRoot, provenancePath),
+			binaryPath,
+			platformArch,
+		);
 }
 
 if (

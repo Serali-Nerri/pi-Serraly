@@ -4,16 +4,13 @@ import { readFile, readdir } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as ts from "typescript/unstable/ast";
+import { bundledCodexToolBinaries } from "../../packages/pi-codex-conversion/scripts/bundled-codex-tool-binaries.mjs";
 import { assertEmptyRootResources } from "./release.mjs";
 import { checkNoTestSourceReads } from "./test-source-reads.mjs";
 import { parseSources } from "./typescript-ast.mjs";
 import { root, runIsolated } from "./workspace.mjs";
 
 export { checkNoTestSourceReads };
-
-export function checkRootResources(rootManifest) {
-	assertEmptyRootResources(rootManifest);
-}
 
 async function readJson(path) {
 	return JSON.parse(await readFile(path, "utf8"));
@@ -44,7 +41,7 @@ function checkProvenance(markdown, versions, label) {
 			!/^(?:@howaboua\/)?pi-[a-z0-9-]+$/.test(name ?? "")
 		)
 			continue;
-		const version = versionCell?.trim().split(/[；（]/, 1)[0];
+		const version = versionCell?.split(/[;；(（]/, 1)[0].trim();
 		rows.push(name);
 		if (versions.has(name) && version !== versions.get(name))
 			throw new Error(
@@ -159,11 +156,15 @@ function checkRuntimeAssertions(source, entryPaths, directories) {
 		throw new Error(
 			`${label}: expected one extension entry assertion and one package directory assertion`,
 		);
-	assertExact(
-		readPaths(directoryAssertions[0], "package directories"),
-		directories,
-		`${label}: package directories`,
-	);
+	const expected = readPaths(directoryAssertions[0], "package directories");
+	const sorted = directories.toSorted();
+	if (
+		expected.length !== sorted.length ||
+		expected.some((directory, index) => directory !== sorted[index])
+	)
+		throw new Error(
+			`${label}: package directories must match manifest directories in code-unit order`,
+		);
 }
 
 export async function checkManifestAlignment({
@@ -303,8 +304,25 @@ const allowedHomes = new Set([
 	"username",
 	"example",
 ]);
-const homePrefix =
-	/\/(?:Users|home)\/([^/\\\p{C}]+)\/|[A-Za-z]:\\{1,2}[Uu][Ss][Ee][Rr][Ss]\\{1,2}([^/\\\p{C}]+)\\{1,2}/gu;
+// Consume HTTP(S) links as a unit without changing the offsets in binary scans.
+const homePaths =
+	/https?:\/\/[^\s\p{C}"'`<>]+|(?:[a-z]:[/\\]{1,2}users[/\\]{1,2}|\/(?:Users|home)\/)([^/\\\s\p{C}"'`<>]+)/giu;
+
+const nativeMagic = {
+	// Mach-O and Fat Mach-O, 32-bit and 64-bit, in both byte orders.
+	darwin: [
+		"feedface",
+		"cefaedfe",
+		"feedfacf",
+		"cffaedfe",
+		"cafebabe",
+		"bebafeca",
+		"cafebabf",
+		"bfbafeca",
+	],
+	linux: ["7f454c46"],
+	win32: ["4d5a"],
+};
 
 // Existing PCC apply_patch binaries only. Rebuild with --remap-path-prefix
 // and retire the matching entries when publishing clean binaries.
@@ -336,14 +354,20 @@ const applyPatchPathDebt = new Map([
 ]);
 
 function firstPrivatePath(text) {
-	for (const match of text.matchAll(homePrefix)) {
-		if (!allowedHomes.has(match[1] ?? match[2])) return match.index;
+	for (const match of text.matchAll(homePaths)) {
+		if (match[1] !== undefined && !allowedHomes.has(match[1].toLowerCase()))
+			return match.index;
 	}
 }
 
-async function checkPackedPath(pkg, path) {
+async function checkPackedPath(pkg, path, platform) {
 	const label = `packages/${pkg.name}/${path}`;
 	const bytes = await readFile(join(pkg.directory, path));
+	if (platform) {
+		const magic = bytes.toString("hex", 0, 4);
+		if (!nativeMagic[platform].some((expected) => magic.startsWith(expected)))
+			throw new Error(`${label}: invalid ${platform} binary header`);
+	}
 	const text = isUtf8(bytes) && !bytes.includes(0);
 	let offset;
 	if (text) {
@@ -417,9 +441,21 @@ export async function checkPacklistsAndPaths({ workspacePackages }) {
 					`${label}: npm pack did not report one packlist for this package`,
 				);
 			const paths = pack[0].files.map(({ path }) => path);
-			const missing = ["LICENSE", "UPSTREAM.md"].filter(
-				(file) => !paths.includes(file),
-			);
+			const required = ["LICENSE", "UPSTREAM.md"];
+			const platformByPath = new Map();
+			if (pkg.name === "pi-codex-conversion") {
+				for (const {
+					platformArch,
+					path,
+					provenancePath,
+				} of bundledCodexToolBinaries) {
+					required.push(path);
+					if (provenancePath) required.push(provenancePath);
+					platformByPath.set(path, platformArch.split("-")[0]);
+				}
+			}
+			const packed = new Set(paths);
+			const missing = required.filter((path) => !packed.has(path));
 			if (missing.length)
 				throw new Error(`${label}: packlist is missing ${missing.join(", ")}`);
 			const instructions = paths.filter((path) =>
@@ -429,7 +465,8 @@ export async function checkPacklistsAndPaths({ workspacePackages }) {
 				throw new Error(
 					`${label}: packlist includes ${instructions.join(", ")}`,
 				);
-			for (const path of paths) await checkPackedPath(pkg, path);
+			for (const path of paths)
+				await checkPackedPath(pkg, path, platformByPath.get(path));
 			return paths.length;
 		}),
 	);
@@ -456,26 +493,22 @@ export async function checkPccOfflineAssets({ rootDir }) {
 	);
 }
 
-export async function runRepoChecks({
-	selectedPackages,
-	allPackages,
-	onTiming,
-}) {
+export async function runRepoChecks({ workspacePackages, onTiming }) {
 	const rootManifest = await readJson(join(root, "package.json"));
 	const gates = [
-		["root Pi resources", () => checkRootResources(rootManifest)],
+		["root Pi resources", () => assertEmptyRootResources(rootManifest)],
 		[
 			"manifest alignment",
 			() =>
 				checkManifestAlignment({
 					rootDir: root,
 					rootManifest,
-					workspacePackages: allPackages,
+					workspacePackages,
 				}),
 		],
 		[
 			"packlists and private paths",
-			() => checkPacklistsAndPaths({ workspacePackages: selectedPackages }),
+			() => checkPacklistsAndPaths({ workspacePackages }),
 		],
 		["test source reads", () => checkNoTestSourceReads({ rootDir: root })],
 		["PCC offline assets", () => checkPccOfflineAssets({ rootDir: root })],

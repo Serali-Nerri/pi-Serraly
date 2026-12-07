@@ -70,9 +70,9 @@ export function ask(graph: Graph, { states: tla, nameOf, from, to }: Walk, view:
   const n = nameOf.length;
   const m = from.length;
   const state = view.state;
-  const shapes = new Array<Shape>(n);
+  const shapes: Shape[] = [];
   for (let i = 0; i < n; i++)
-    shapes[i] = shapeOf(state ? state(tla[i].vars) : nameOf[i], tla[i].vars);
+    shapes.push(shapeOf(state ? state(tla[i].vars) : nameOf[i], tla[i].vars));
   const names = Object.keys(shapes[0] ?? { "": [] });
   const regionsKey = tupleKey(names);
   for (let i = 0; i < n; i++)
@@ -81,10 +81,11 @@ export function ask(graph: Graph, { states: tla, nameOf, from, to }: Walk, view:
         `The view's state() returned the regions ${names.join(", ")} for one state and ${Object.keys(shapes[i]).join(", ")} for the state ${stateText(tla[i].vars)}. Return the same regions for every state.`,
       );
   const step = stepOf(view);
-  const labels = new Array<string | Hidden>(m);
+  const labels: (string | Hidden)[] = [];
   for (let j = 0; j < m; j++)
-    labels[j] = step(graph.steps[j].action, tla[from[j]].vars, tla[to[j]].vars);
-  const groups = new Array<unknown>(n);
+    labels.push(step(graph.steps[j].action, tla[from[j]].vars, tla[to[j]].vars));
+  const groups: unknown[] = [];
+  groups.length = n;
   const asked = new Uint8Array(n);
   const group = (i: number) => {
     if (view.group && !asked[i]) {
@@ -100,11 +101,11 @@ export function asParents(
   { states: tla }: Walk,
   { names, shapes, labels, group }: Answers,
 ): Answers {
-  const parents = new Array<Shape>(shapes.length);
+  const parents: Shape[] = [];
   for (let i = 0; i < shapes.length; i++) {
     const path: string[] = [];
     for (const n of names) for (const p of shapes[i][n]) path.push(`${n} ${p}`);
-    parents[i] = shapeOf(path, tla[i].vars);
+    parents.push(shapeOf(path, tla[i].vars));
   }
   return { names: [""], shapes: parents, labels, group };
 }
@@ -130,7 +131,7 @@ export function labelGraph(
   const kinds: Int32Array[] = [];
   const sizes: number[] = [];
   for (const name of names) {
-    const key = new Array<string>(n);
+    const key: string[] = [];
     const kind = new Int32Array(n);
     const tops = new Map<string, number>();
     const nested = new Map<string, number>();
@@ -145,7 +146,7 @@ export function labelGraph(
         seen.set(k, (c = keyOf.length));
         keyOf.push(top ? tupleKey(path) : k);
       }
-      key[i] = keyOf[c];
+      key.push(keyOf[c]);
       kind[i] = c;
     }
     keys.push(key);
@@ -171,7 +172,8 @@ export function labelGraph(
     if (t) unlabeled(t.action, must(graph.states, t.from).vars, must(graph.states, t.to).vars, b);
   }
   const drawn: number[] = [];
-  const drawnLabels = new Array<string>(m);
+  const drawnLabels: string[] = [];
+  drawnLabels.length = m;
   for (let j = 0; j < m; j++) {
     const label = stepLabels[j];
     if (label === null) continue;
