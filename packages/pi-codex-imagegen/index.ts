@@ -76,8 +76,30 @@ async function registerImagegenInCodeMode(
 			];
 		});
 	} catch (error) {
-		if (isMissingCodeModeExtension(error)) return undefined;
-		if (isOutdatedCodeModeExtension(error)) {
+		if (
+			error === null ||
+			typeof error !== "object" ||
+			!("code" in error) ||
+			!("message" in error) ||
+			typeof error.message !== "string"
+		)
+			throw error;
+
+		const { code, message } = error;
+		if (code === "ERR_MODULE_NOT_FOUND" || code === "MODULE_NOT_FOUND") {
+			const missing = message.match(
+				/Cannot find (?:package|module) ['"]([^'"]+)['"]/,
+			)?.[1];
+			if (missing === CODE_MODE_PACKAGE || missing === CODE_MODE_MODULE)
+				return undefined;
+		}
+		if (
+			(code === "ERR_PACKAGE_PATH_NOT_EXPORTED" ||
+				code === "ERR_UNSUPPORTED_DIR_IMPORT") &&
+			(message.includes(CODE_MODE_MODULE) ||
+				(message.includes("Package subpath './code-mode'") &&
+					message.includes(CODE_MODE_PACKAGE)))
+		) {
 			const range = manifest.peerDependencies[CODE_MODE_PACKAGE];
 			const minimum = /^>=(\d+\.\d+\.\d+)$/.exec(range)?.[1];
 			const requirement = minimum
@@ -90,42 +112,4 @@ async function registerImagegenInCodeMode(
 		}
 		throw error;
 	}
-}
-
-function isMissingCodeModeExtension(error: unknown): boolean {
-	if (
-		!error ||
-		typeof error !== "object" ||
-		!("code" in error) ||
-		!("message" in error) ||
-		typeof error.message !== "string"
-	)
-		return false;
-	if (
-		error.code !== "ERR_MODULE_NOT_FOUND" &&
-		error.code !== "MODULE_NOT_FOUND"
-	)
-		return false;
-	const missing = error.message.match(
-		/Cannot find (?:package|module) ['"]([^'"]+)['"]/,
-	)?.[1];
-	return missing === CODE_MODE_PACKAGE || missing === CODE_MODE_MODULE;
-}
-
-function isOutdatedCodeModeExtension(error: unknown): boolean {
-	if (
-		!error ||
-		typeof error !== "object" ||
-		!("code" in error) ||
-		!("message" in error) ||
-		typeof error.message !== "string"
-	)
-		return false;
-	return (
-		(error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED" ||
-			error.code === "ERR_UNSUPPORTED_DIR_IMPORT") &&
-		(error.message.includes(CODE_MODE_MODULE) ||
-			(error.message.includes("Package subpath './code-mode'") &&
-				error.message.includes(CODE_MODE_PACKAGE)))
-	);
 }

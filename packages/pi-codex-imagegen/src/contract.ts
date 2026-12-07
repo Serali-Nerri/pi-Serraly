@@ -143,7 +143,7 @@ export interface ImageGenerationToolOptions {
 }
 
 export function supportsImageInputs(model: ExtensionContext["model"]): boolean {
-	return !Array.isArray(model?.input) || model.input.includes("image");
+	return model === undefined || model.input.includes("image");
 }
 
 function supportsNativeImageGeneration(

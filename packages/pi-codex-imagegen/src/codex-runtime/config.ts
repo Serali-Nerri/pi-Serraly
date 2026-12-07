@@ -18,10 +18,10 @@ function codexToolRouteConfigPath(): string {
 	return join(agentDir, "pi-codex-tools.json");
 }
 
-function nonEmptyName(value: unknown, field: string): string {
-	if (typeof value !== "string" || !value.trim())
-		throw new Error(field + " must be a non-empty string");
-	return value.trim();
+function nonEmptyName(value: string, field: string): string {
+	const name = value.trim();
+	if (!name) throw new Error(field + " must be a non-empty string");
+	return name;
 }
 
 function normalizeCodexToolRouteConfig(value: unknown): CodexToolRouteConfig {
@@ -49,7 +49,10 @@ function normalizeCodexToolRouteConfig(value: unknown): CodexToolRouteConfig {
 		for (const [canonical, alias] of Object.entries(rawModels)) {
 			models[
 				nonEmptyName(canonical, "pi-codex-tools model name").toLowerCase()
-			] = nonEmptyName(alias, "pi-codex-tools model alias");
+			] = nonEmptyName(
+				typeof alias === "string" ? alias : "",
+				"pi-codex-tools model alias",
+			);
 		}
 		providers[providerName] = models;
 	}

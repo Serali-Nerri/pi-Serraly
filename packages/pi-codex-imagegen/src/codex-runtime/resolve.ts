@@ -1,4 +1,4 @@
-import type { Model, ProviderHeaders } from "@earendil-works/pi-ai";
+import type { Api, Model, ProviderHeaders } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	codexLoginDiagnostic,
@@ -24,26 +24,24 @@ const PREFERRED_MODELS = [
 	"gpt-5.4-mini",
 ];
 
-function isOpenAICodexModel(
-	model: Partial<Model<any>> | null | undefined,
-): boolean {
+function isOpenAICodexModel(model: Partial<Model<Api>> | undefined): boolean {
 	return (model?.provider ?? "").trim().toLowerCase() === OPENAI_CODEX_PROVIDER;
 }
 
 function isCodexTransportModel(
-	model: Partial<Model<any>> | null | undefined,
+	model: Model<Api> | undefined,
 	isConfiguredCodexTransport?: AllowConfiguredCodexToolProvider,
 ): boolean {
 	return Boolean(
 		model &&
 		(isOpenAICodexModel(model) ||
-			(model.api ?? "").trim().toLowerCase() === "openai-codex-responses" ||
-			isConfiguredCodexTransport?.(model as ExtensionContext["model"])),
+			model.api.trim().toLowerCase() === "openai-codex-responses" ||
+			isConfiguredCodexTransport?.(model)),
 	);
 }
 
-function isResponsesModel(model: ExtensionContext["model"]): boolean {
-	return Boolean(model?.api?.includes("responses"));
+function isResponsesModel(model: Model<Api> | undefined): model is Model<Api> {
+	return model !== undefined && model.api.includes("responses");
 }
 
 function headerValue(
@@ -53,8 +51,7 @@ function headerValue(
 	if (!headers) return undefined;
 	const lowerName = name.toLowerCase();
 	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === lowerName)
-			return typeof value === "string" ? value : undefined;
+		if (key.toLowerCase() === lowerName) return value ?? undefined;
 	}
 	return undefined;
 }
@@ -85,38 +82,34 @@ function extractAccountId(token: string, legacy: boolean): string {
 
 function resolveOpenAICodexAuthModel(
 	ctx: ExtensionContext,
-): Model<any> | undefined {
-	const registry = ctx.modelRegistry as {
-		find?: (provider: string, modelId: string) => Model<any> | undefined;
-		getAvailable?: () => Model<any>[];
-		getAll?: () => Model<any>[];
-	};
-	const usable = (model: ExtensionContext["model"]): model is Model<any> =>
+): Model<Api> | undefined {
+	const registry = ctx.modelRegistry;
+	const usable = (model: Model<Api> | undefined): model is Model<Api> =>
 		isOpenAICodexModel(model) && isResponsesModel(model);
 	const currentId = ctx.model?.id;
 	const direct = currentId
-		? registry.find?.(OPENAI_CODEX_PROVIDER, currentId)
+		? registry.find(OPENAI_CODEX_PROVIDER, currentId)
 		: undefined;
 	if (usable(direct)) return direct;
 	const preferred = PREFERRED_MODELS.map((id) =>
-		registry.find?.(OPENAI_CODEX_PROVIDER, id),
+		registry.find(OPENAI_CODEX_PROVIDER, id),
 	).find(usable);
 	if (preferred) return preferred;
-	return (
-		registry.getAvailable?.().find(usable) ?? registry.getAll?.().find(usable)
-	);
+	return registry.getAvailable().find(usable) ?? registry.getAll().find(usable);
 }
 
 export function resolveAuthModel(
 	ctx: ExtensionContext,
 	allowConfiguredProvider?: AllowConfiguredCodexToolProvider,
 	isConfiguredCodexTransport?: AllowConfiguredCodexToolProvider,
-): Model<any> {
-	if (isConfiguredCodexTransport?.(ctx.model)) return ctx.model as Model<any>;
-	if (isCodexTransportModel(ctx.model) && isResponsesModel(ctx.model))
-		return ctx.model as Model<any>;
-	if (isResponsesModel(ctx.model) && allowConfiguredProvider?.(ctx.model))
-		return ctx.model as Model<any>;
+): Model<Api> {
+	const model = ctx.model;
+	if (model && isConfiguredCodexTransport?.(model)) return model;
+	if (
+		isResponsesModel(model) &&
+		(isCodexTransportModel(model) || allowConfiguredProvider?.(model))
+	)
+		return model;
 	const fallback = resolveOpenAICodexAuthModel(ctx);
 	if (fallback) return fallback;
 	throw new Error(codexLoginDiagnostic());

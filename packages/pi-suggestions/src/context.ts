@@ -77,19 +77,26 @@ export function conversationSnapshot(
 	const messages = entries.flatMap((entry) => entry.messages);
 	const latest = messages.findLast((message) => message.role === "assistant");
 	const turns: ConversationTurn[] = [];
+	let latestHasText = false;
 	for (const entry of entries) {
 		for (const [index, message] of entry.messages.entries()) {
 			if (message.role !== "user" && message.role !== "assistant") continue;
 			if (message.role === "assistant" && message.stopReason !== "stop")
 				continue;
-			const text =
-				typeof message.content === "string"
-					? message.content
-					: message.content
-							.filter((part) => part.type === "text")
-							.map((part) => part.text)
-							.join("\n");
+			const { content } = message;
+			let text: string;
+			if (message.role === "user" && typeof content === "string") {
+				text = content;
+			} else if (Array.isArray(content)) {
+				text = content
+					.filter((part) => part.type === "text")
+					.map((part) => part.text)
+					.join("\n");
+			} else {
+				continue;
+			}
 			if (!text.trim()) continue;
+			if (message === latest) latestHasText = true;
 			turns.push({
 				key: `${entry.sourceEntry.id}:${index}:${createHash("sha256").update(text).digest("hex")}`,
 				role: message.role,
@@ -116,13 +123,7 @@ export function conversationSnapshot(
 		...(summary?.role === "compactionSummary"
 			? { summary: summary.summary.slice(0, 3000) }
 			: {}),
-		ready:
-			latest?.role === "assistant" &&
-			latest.stopReason === "stop" &&
-			latest.content.some(
-				(part) => part.type === "text" && !!part.text.trim(),
-			) &&
-			turns.some((turn) => turn.role === "user"),
+		ready: latestHasText && turns.some((turn) => turn.role === "user"),
 	};
 }
 

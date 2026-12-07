@@ -15,7 +15,7 @@ const cloudflareCookies = new ChatGptCloudflareCookieStore();
 export interface CodexToolHttpResponse {
 	status: number;
 	statusText: string;
-	headers: Headers;
+	headers: Pick<Headers, "get">;
 	text: string;
 }
 
@@ -67,7 +67,7 @@ export async function fetchCodexTool(
 				return {
 					status: response.status,
 					statusText: response.statusText,
-					headers: response.headers as unknown as Headers,
+					headers: response.headers,
 					text: await readBoundedText(
 						response,
 						options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES,

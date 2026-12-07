@@ -2,6 +2,7 @@
 
 Local changes relative to upstream 0.0.5. [UPSTREAM.md](UPSTREAM.md) owns current provenance; [CHANGELOG.md](CHANGELOG.md) retains upstream release history.
 
+- Skip malformed assistant content in persisted sessions so Suggestions can read the branch without treating an invalid reply as ready.
 - Declare the Node 22.19.0 floor required by the Pi 1.8 host.
 
 ## 0.0.5 sync
