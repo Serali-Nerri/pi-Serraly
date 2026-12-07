@@ -80,7 +80,10 @@ function visible(line: string): string {
 	return stripTerminalSequences(line);
 }
 
-function firstBody(component: UserMessageComponent, width: number): { offset: number; text: string } {
+function firstBody(
+	component: UserMessageComponent,
+	width: number,
+): { offset: number; text: string } {
 	const lines = component.render(width);
 	const offset = lines.findIndex((line) => visible(line).trim().length > 0);
 	assert.notEqual(offset, -1, "user message must render a body line");
@@ -100,18 +103,38 @@ function createFixture(options: {
 		mouse: true,
 		scrollToEndIndicator: () => "JUMP TO END",
 	});
-	const first = new UserMessageComponent("First question", getMarkdownTheme(), 0);
-	const second = new UserMessageComponent("Second question", getMarkdownTheme(), 0);
+	const first = new UserMessageComponent(
+		"First question",
+		getMarkdownTheme(),
+		0,
+	);
+	const second = new UserMessageComponent(
+		"Second question",
+		getMarkdownTheme(),
+		0,
+	);
 	const head = new Text("head", 0, 0);
-	const fillerA = new Text(Array.from({ length: 10 }, (_, index) => `a${index}`).join("\n"), 0, 0);
-	const fillerB = new Text(Array.from({ length: 12 }, (_, index) => `b${index}`).join("\n"), 0, 0);
+	const fillerA = new Text(
+		Array.from({ length: 10 }, (_, index) => `a${index}`).join("\n"),
+		0,
+		0,
+	);
+	const fillerB = new Text(
+		Array.from({ length: 12 }, (_, index) => `b${index}`).join("\n"),
+		0,
+		0,
+	);
 	const chat = new Container();
 	chat.addChild(head);
 	chat.addChild(first);
 	chat.addChild(fillerA);
 	chat.addChild(second);
 	chat.addChild(fillerB);
-	const scroll = new ScrollView(chat, { follow: "end", primary: true, scrollbar: "always" });
+	const scroll = new ScrollView(chat, {
+		follow: "end",
+		primary: true,
+		scrollbar: "always",
+	});
 	const root = new VStack([
 		{ component: scroll, basis: 0, grow: 1, minSize: 1 },
 		{ component: new Text("footer", 0, 0), basis: 1 },
@@ -120,13 +143,19 @@ function createFixture(options: {
 	tui.start();
 	tui.renderNow(true);
 
-	const secondStart = head.render(width).length + first.render(width).length + fillerA.render(width).length;
+	const secondStart =
+		head.render(width).length +
+		first.render(width).length +
+		fillerA.render(width).length;
 	const firstBodyLine = firstBody(first, width);
 	const secondBody = firstBody(second, width);
 	const sourceRow = secondStart;
 	const scrolledTop = sourceRow + secondBody.offset + 1;
 	const maxTop = chat.render(width).length - scroll.viewportHeight;
-	assert.ok(scrolledTop <= maxTop, `test transcript needs more content after the second message (${scrolledTop} > ${maxTop})`);
+	assert.ok(
+		scrolledTop <= maxTop,
+		`test transcript needs more content after the second message (${scrolledTop} > ${maxTop})`,
+	);
 
 	const sticky = installSticky({
 		getTui: () => tui,
@@ -158,11 +187,18 @@ test("paints the nearest user body at the transcript top once it scrolls out", (
 
 	fixture.scroll.scrollTo(fixture.sourceRow);
 	fixture.tui.renderNow(true);
-	assert.ok(!visible(fixture.tui.getScreenLines()[0] ?? "").includes(fixture.secondBody.text), "a visible user message is not sticky");
+	assert.ok(
+		!visible(fixture.tui.getScreenLines()[0] ?? "").includes(
+			fixture.secondBody.text,
+		),
+		"a visible user message is not sticky",
+	);
 	fixture.scroll.scrollTo(fixture.sourceRow + fixture.secondBody.offset);
 	fixture.tui.renderNow(true);
 	assert.ok(
-		!visible(fixture.tui.getScreenLines()[0] ?? "").includes(fixture.firstBody.text),
+		!visible(fixture.tui.getScreenLines()[0] ?? "").includes(
+			fixture.firstBody.text,
+		),
 		"a user body on the top row is still visible, so an older message is not sticky",
 	);
 
@@ -170,10 +206,24 @@ test("paints the nearest user body at the transcript top once it scrolls out", (
 	fixture.tui.renderNow(true);
 	const screen = fixture.tui.getScreenLines();
 	const top = visible(screen[0] ?? "");
-	assert.ok(top.includes(fixture.secondBody.text), "the nearest scrolled-out user body is shown at the top");
-	assert.ok(!top.includes("First question"), "an older user message never replaces the nearest one");
-	assert.ok(["│", "┃", "█"].includes(top.at(-1) ?? ""), "the sticky row leaves the scrollbar column untouched");
-	assert.ok(visible(screen[fixture.scroll.viewportHeight - 1] ?? "").includes("JUMP TO END"), "the native jump-to-end label remains available");
+	assert.ok(
+		top.includes(fixture.secondBody.text),
+		"the nearest scrolled-out user body is shown at the top",
+	);
+	assert.ok(
+		!top.includes("First question"),
+		"an older user message never replaces the nearest one",
+	);
+	assert.ok(
+		["│", "┃", "█"].includes(top.at(-1) ?? ""),
+		"the sticky row leaves the scrollbar column untouched",
+	);
+	assert.ok(
+		visible(screen[fixture.scroll.viewportHeight - 1] ?? "").includes(
+			"JUMP TO END",
+		),
+		"the native jump-to-end label remains available",
+	);
 });
 
 test("a sticky click jumps to the exact source line of the original user message", (t) => {
@@ -210,7 +260,11 @@ for (const [name, modifiers] of [
 		fixture.terminal.release(1, 0, modifiers);
 		fixture.tui.renderNow(true);
 
-		assert.equal(fixture.scroll.scrollTop, fixture.scrolledTop, "a modified click never navigates the transcript");
+		assert.equal(
+			fixture.scroll.scrollTop,
+			fixture.scrolledTop,
+			"a modified click never navigates the transcript",
+		);
 	});
 }
 
@@ -220,14 +274,21 @@ test("native drag selection survives a drag across the sticky row", (t) => {
 
 	fixture.scroll.scrollTo(fixture.scrolledTop);
 	fixture.tui.renderNow(true);
-	assert.ok(visible(fixture.tui.getScreenLines()[0] ?? "").includes(fixture.secondBody.text));
+	assert.ok(
+		visible(fixture.tui.getScreenLines()[0] ?? "").includes(
+			fixture.secondBody.text,
+		),
+	);
 
 	fixture.terminal.press(2, 2);
 	fixture.terminal.drag(2, 0);
 	fixture.terminal.release(2, 0);
 	fixture.tui.renderNow(true);
 
-	assert.ok(fixture.tui.hasActiveSelection(), "the native selection still owns the drag gesture");
+	assert.ok(
+		fixture.tui.hasActiveSelection(),
+		"the native selection still owns the drag gesture",
+	);
 });
 
 test("reads the current theme for every sticky frame", (t) => {
@@ -252,14 +313,25 @@ test("recomputes the sticky row after a terminal resize", (t) => {
 
 	fixture.scroll.scrollTo(fixture.scrolledTop);
 	fixture.tui.renderNow(true);
-	assert.ok(visible(fixture.tui.getScreenLines()[0] ?? "").includes(fixture.secondBody.text));
+	assert.ok(
+		visible(fixture.tui.getScreenLines()[0] ?? "").includes(
+			fixture.secondBody.text,
+		),
+	);
 
 	fixture.terminal.columns = 30;
 	fixture.terminal.rows = 10;
 	fixture.tui.renderNow(true);
 	const top = visible(fixture.tui.getScreenLines()[0] ?? "");
-	assert.ok(top.includes(fixture.secondBody.text), "the sticky body survives a resize");
-	assert.equal(top.length, 30, "the sticky row uses the resized terminal width");
+	assert.ok(
+		top.includes(fixture.secondBody.text),
+		"the sticky body survives a resize",
+	);
+	assert.equal(
+		top.length,
+		30,
+		"the sticky row uses the resized terminal width",
+	);
 });
 
 test("disabled sticky leaves the scrolled transcript untouched", (t) => {
@@ -274,9 +346,15 @@ test("disabled sticky leaves the scrolled transcript untouched", (t) => {
 
 test("rejects an incompatible fullscreen renderer before installing", () => {
 	const proto = TuiAltScreen.prototype;
-	const descriptor = Object.getOwnPropertyDescriptor(proto, "dispatchMouseToLayout");
+	const descriptor = Object.getOwnPropertyDescriptor(
+		proto,
+		"dispatchMouseToLayout",
+	);
 	assert.ok(descriptor);
-	Object.defineProperty(proto, "dispatchMouseToLayout", { ...descriptor, value: undefined });
+	Object.defineProperty(proto, "dispatchMouseToLayout", {
+		...descriptor,
+		value: undefined,
+	});
 	try {
 		assert.throws(
 			() =>
@@ -294,21 +372,24 @@ test("rejects an incompatible fullscreen renderer before installing", () => {
 
 test("rejects a renderer without the primary scroll view capability before installing", () => {
 	const proto = TuiAltScreen.prototype;
-	const descriptor = Object.getOwnPropertyDescriptor(proto, "getPrimaryScrollView");
+	const descriptor = Object.getOwnPropertyDescriptor(
+		proto,
+		"getPrimaryScrollView",
+	);
 	assert.ok(descriptor);
-	Object.defineProperty(proto, "getPrimaryScrollView", { ...descriptor, value: undefined });
+	Object.defineProperty(proto, "getPrimaryScrollView", {
+		...descriptor,
+		value: undefined,
+	});
 	let installed: ReturnType<typeof installSticky> | undefined;
 	try {
-		assert.throws(
-			() => {
-				installed = installSticky({
-					getTui: () => undefined,
-					getTheme: () => fakeTheme("44"),
-					enabled: () => true,
-				});
-			},
-			/getPrimaryScrollView/,
-		);
+		assert.throws(() => {
+			installed = installSticky({
+				getTui: () => undefined,
+				getTheme: () => fakeTheme("44"),
+				enabled: () => true,
+			});
+		}, /getPrimaryScrollView/);
 	} finally {
 		installed?.dispose();
 		Object.defineProperty(proto, "getPrimaryScrollView", descriptor);

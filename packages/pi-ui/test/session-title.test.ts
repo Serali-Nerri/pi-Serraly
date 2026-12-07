@@ -21,7 +21,11 @@ const config: UiConfig = {
 };
 
 const noUsage: AssistantMessage["usage"] = {
-	input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
+	input: 0,
+	output: 0,
+	cacheRead: 0,
+	cacheWrite: 0,
+	totalTokens: 0,
 	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 };
 
@@ -39,18 +43,35 @@ const named: AssistantMessage = {
 
 function harness(t: TestContext, onUsage?: () => void) {
 	const session = SessionManager.inMemory("/fixture");
-	session.appendMessage({ role: "user", content: "How does this work?", timestamp: 0 });
+	session.appendMessage({
+		role: "user",
+		content: "How does this work?",
+		timestamp: 0,
+	});
 	let current = session;
 	const { promise, resolve } = Promise.withResolvers<AssistantMessage>();
 	const handlers = new Map<string, () => void>();
 	const records: UsageRecord[] = [];
 	const notices: string[] = [];
-	let rename: Parameters<ExtensionAPI["registerCommand"]>[1]["handler"] | undefined;
+	let rename:
+		| Parameters<ExtensionAPI["registerCommand"]>[1]["handler"]
+		| undefined;
 	const pi = {
-		on(name: string, handler: () => void) { handlers.set(name, handler); },
-		registerCommand(_name: string, command: Parameters<ExtensionAPI["registerCommand"]>[1]) { rename = command.handler; },
-		setSessionName(name: string) { current.appendSessionInfo(name); },
-		appendEntry(type: string, data: unknown) { current.appendCustomEntry(type, data); },
+		on(name: string, handler: () => void) {
+			handlers.set(name, handler);
+		},
+		registerCommand(
+			_name: string,
+			command: Parameters<ExtensionAPI["registerCommand"]>[1],
+		) {
+			rename = command.handler;
+		},
+		setSessionName(name: string) {
+			current.appendSessionInfo(name);
+		},
+		appendEntry(type: string, data: unknown) {
+			current.appendCustomEntry(type, data);
+		},
 		appendUsage(record: UsageRecord) {
 			records.push(record);
 			onUsage?.();
@@ -58,18 +79,23 @@ function harness(t: TestContext, onUsage?: () => void) {
 	} as unknown as ExtensionAPI;
 	const titles = registerSessionTitle(pi);
 	t.after(() => titles.stop());
-	const context = () => ({
-		hasUI: true,
-		mode: "tui",
-		sessionManager: current,
-		model: { id: "requested-model", reasoning: false, maxTokens: 256 },
-		modelRegistry: { streamSimple: () => ({ result: () => promise }) },
-		ui: { notify: (message: string) => notices.push(message) },
-	}) as unknown as ExtensionCommandContext;
+	const context = () =>
+		({
+			hasUI: true,
+			mode: "tui",
+			sessionManager: current,
+			model: { id: "requested-model", reasoning: false, maxTokens: 256 },
+			modelRegistry: { streamSimple: () => ({ result: () => promise }) },
+			ui: { notify: (message: string) => notices.push(message) },
+		}) as unknown as ExtensionCommandContext;
 	titles.start(context(), () => config);
 	return {
-		session, records, notices,
-		shutdown() { handlers.get("session_shutdown")?.(); },
+		session,
+		records,
+		notices,
+		shutdown() {
+			handlers.get("session_shutdown")?.();
+		},
 		switchSession() {
 			current = SessionManager.inMemory("/fixture");
 			titles.start(context(), () => config);
@@ -89,13 +115,15 @@ test("successful automatic naming records the provider's reported model and usag
 	const h = harness(t);
 	await h.complete();
 	assert.equal(h.session.getSessionName(), "Explain usage accounting");
-	assert.deepEqual(h.records, [{
-		kind: "session-title",
-		provider: "fixture",
-		model: "reported-model",
-		usage: named.usage,
-		note: "api: openai-responses",
-	}]);
+	assert.deepEqual(h.records, [
+		{
+			kind: "session-title",
+			provider: "fixture",
+			model: "reported-model",
+			usage: named.usage,
+			note: "api: openai-responses",
+		},
+	]);
 });
 
 test("manual renaming keeps the name but records a response that arrives after cancellation", async (t) => {
@@ -103,7 +131,10 @@ test("manual renaming keeps the name but records a response that arrives after c
 	await h.rename("My title");
 	await h.complete({ ...named, stopReason: "aborted" });
 	assert.equal(h.session.getSessionName(), "My title");
-	assert.deepEqual(h.records.map(record => record.usage), [named.usage]);
+	assert.deepEqual(
+		h.records.map((record) => record.usage),
+		[named.usage],
+	);
 });
 
 test("a response after timeout records spent tokens without replacing the fallback", async (t) => {
@@ -114,7 +145,10 @@ test("a response after timeout records spent tokens without replacing the fallba
 	assert.match(h.notices[0] ?? "", /timed out/);
 	await h.complete();
 	assert.equal(h.session.getSessionName(), "How does this work");
-	assert.deepEqual(h.records.map(record => record.usage), [named.usage]);
+	assert.deepEqual(
+		h.records.map((record) => record.usage),
+		[named.usage],
+	);
 });
 
 for (const transition of ["shutdown", "switchSession"] as const) {
@@ -139,12 +173,17 @@ for (const stopReason of ["stop", "error"] as const) {
 		const usage = { ...noUsage, cost: { ...noUsage.cost, total: 0.001 } };
 		await h.complete({ ...named, content: [], stopReason, usage });
 		assert.equal(h.session.getSessionName(), "How does this work");
-		assert.deepEqual(h.records.map(record => record.usage), [usage]);
+		assert.deepEqual(
+			h.records.map((record) => record.usage),
+			[usage],
+		);
 	});
 }
 
 test("a failing usage write does not break title generation", async (t) => {
-	const h = harness(t, () => { throw new Error("Usage write failed"); });
+	const h = harness(t, () => {
+		throw new Error("Usage write failed");
+	});
 	await h.complete();
 	assert.equal(h.session.getSessionName(), "Explain usage accounting");
 	assert.deepEqual(h.notices, []);

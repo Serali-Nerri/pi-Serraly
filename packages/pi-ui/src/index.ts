@@ -39,19 +39,36 @@ export default function piUi(pi: ExtensionAPI): void {
 		const getTheme = () => ui.theme;
 		completion.start();
 		try {
-			thinking = installThinking(pi, { getConfig: config.get, getTheme, requestRender: render });
+			thinking = installThinking(pi, {
+				getConfig: config.get,
+				getTheme,
+				requestRender: render,
+			});
 			thinking.restore(ctx.sessionManager.getBranch());
 		} catch (error) {
 			thinking?.dispose();
 			thinking = undefined;
-			ui.notify(`pi-ui: Thinking disabled: ${error instanceof Error ? error.message : String(error)}`, "warning");
+			ui.notify(
+				`pi-ui: Thinking disabled: ${error instanceof Error ? error.message : String(error)}`,
+				"warning",
+			);
 		}
 		try {
-			sticky = installSticky({ getTui: () => tui, getTheme, enabled: () => config.get().stickyUserMessage });
+			sticky = installSticky({
+				getTui: () => tui,
+				getTheme,
+				enabled: () => config.get().stickyUserMessage,
+			});
 		} catch (error) {
-			ui.notify(`pi-ui: Sticky message disabled: ${error instanceof Error ? error.message : String(error)}`, "warning");
+			ui.notify(
+				`pi-ui: Sticky message disabled: ${error instanceof Error ? error.message : String(error)}`,
+				"warning",
+			);
 		}
-		unmountFooter = installFooter(pi, ctx, (mounted) => { tui = mounted; sticky?.refresh(); });
+		unmountFooter = installFooter(pi, ctx, (mounted) => {
+			tui = mounted;
+			sticky?.refresh();
+		});
 		sessionTitle.start(ctx, config.get);
 	});
 	pi.on("session_tree", (_event, ctx) => {
@@ -73,7 +90,17 @@ export default function piUi(pi: ExtensionAPI): void {
 				return;
 			}
 			store ??= createUiConfig();
-			await showSettings(ctx.ui, store, () => { thinking?.refresh(); sticky?.refresh(); sessionTitle.refresh(); render(); }, ctx.modelRegistry.getAvailable());
+			await showSettings(
+				ctx.ui,
+				store,
+				() => {
+					thinking?.refresh();
+					sticky?.refresh();
+					sessionTitle.refresh();
+					render();
+				},
+				ctx.modelRegistry.getAvailable(),
+			);
 		},
 	});
 }

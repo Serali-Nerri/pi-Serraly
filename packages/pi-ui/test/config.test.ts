@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+	mkdtempSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -15,8 +23,12 @@ test("settings load without creating files and save bounded values privately", (
 	const path = fixture(t);
 	const store = createUiConfig(path);
 	assert.equal(store.get().previewLines, 3);
-	assert.equal(readdirSync(join(path, "../.." )).length, 0);
-	store.update({ previewLines: 200, animationIntervalMs: 1, stickyUserMessage: false });
+	assert.equal(readdirSync(join(path, "../..")).length, 0);
+	store.update({
+		previewLines: 200,
+		animationIntervalMs: 1,
+		stickyUserMessage: false,
+	});
 	assert.equal(store.get().previewLines, 20);
 	assert.equal(store.get().animationIntervalMs, 40);
 	assert.equal(store.get().stickyUserMessage, false);
@@ -29,7 +41,12 @@ test("settings load without creating files and save bounded values privately", (
 test("invalid or oversized settings fall back read-only and cannot be overwritten", (t) => {
 	const path = fixture(t);
 	mkdirSync(join(path, ".."));
-	for (const contents of [Buffer.from("{"), Buffer.from("[]"), Buffer.from([0xff]), Buffer.alloc(65_537, 32)]) {
+	for (const contents of [
+		Buffer.from("{"),
+		Buffer.from("[]"),
+		Buffer.from([0xff]),
+		Buffer.alloc(65_537, 32),
+	]) {
 		writeFileSync(path, contents);
 		const store = createUiConfig(path);
 		assert.equal(store.get().previewLines, 3);
@@ -53,5 +70,8 @@ test("saving merges current settings without retaining caller mutations", (t) =>
 	writeFileSync(path, JSON.stringify({ previewLines: 7, extra: "changed" }));
 	store.update({ useSummaryTitlesAsThinkingTitle: false });
 	assert.equal(JSON.parse(readFileSync(path, "utf8")).extra, "changed");
-	assert.equal(createUiConfig(path).get().useSummaryTitlesAsThinkingTitle, false);
+	assert.equal(
+		createUiConfig(path).get().useSummaryTitlesAsThinkingTitle,
+		false,
+	);
 });

@@ -37,6 +37,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
 }
 
+// oxlint-disable-next-line eslint/no-control-regex -- Strip controls left after ANSI sequences are removed, keeping tabs and newlines.
 const RESIDUAL_CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g;
 
 export function sanitizeThinkingText(text: string): string {

@@ -1,7 +1,10 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
-import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
+import {
+	stripTerminalSequences,
+	truncateToWidth,
+} from "@earendil-works/pi-tui";
 
 const execFileAsync = promisify(execFile);
 const GIT_TIMEOUT_MS = 2_000;
@@ -36,7 +39,11 @@ export function emptyGitStatus(): GitStatus {
 	};
 }
 
-async function gitExec(args: string[], cwd: string, signal: AbortSignal): Promise<string | null> {
+async function gitExec(
+	args: string[],
+	cwd: string,
+	signal: AbortSignal,
+): Promise<string | null> {
 	if (signal.aborted) return null;
 	const result = await execFileAsync("git", ["--no-optional-locks", ...args], {
 		cwd,
@@ -48,8 +55,15 @@ async function gitExec(args: string[], cwd: string, signal: AbortSignal): Promis
 	return result?.stdout ?? null;
 }
 
-export async function readGitStatus(cwd: string, signal: AbortSignal): Promise<GitStatus> {
-	const stdout = await gitExec(["status", "--porcelain=v1", "--branch"], cwd, signal);
+export async function readGitStatus(
+	cwd: string,
+	signal: AbortSignal,
+): Promise<GitStatus> {
+	const stdout = await gitExec(
+		["status", "--porcelain=v1", "--branch"],
+		cwd,
+		signal,
+	);
 	const status = emptyGitStatus();
 	if (stdout === null) return status;
 
@@ -59,9 +73,12 @@ export async function readGitStatus(cwd: string, signal: AbortSignal): Promise<G
 			if (branchPart.startsWith("HEAD (no branch)")) {
 				status.commit = { oid: null };
 			} else {
-				const branchMatch = branchPart.match(/^(\S+?)(?:\.\.\.(\S+))?(?:\s+\[(.*)\])?$/);
+				const branchMatch = branchPart.match(
+					/^(\S+?)(?:\.\.\.(\S+))?(?:\s+\[(.*)\])?$/,
+				);
 				if (branchMatch) {
 					status.branch = stripTerminalSequences(branchMatch[1]!)
+						// oxlint-disable-next-line eslint/no-control-regex -- Branch names are rendered in the terminal.
 						.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
 					const ahead = branchMatch[3]?.match(/\bahead (\d+)\b/);
 					const behind = branchMatch[3]?.match(/\bbehind (\d+)\b/);
@@ -75,7 +92,12 @@ export async function readGitStatus(cwd: string, signal: AbortSignal): Promise<G
 		if (line.length < 3) continue;
 		const x = line[0]!;
 		const y = line[1]!;
-		if (x === "U" || y === "U" || (x === "A" && y === "A") || (x === "D" && y === "D")) {
+		if (
+			x === "U" ||
+			y === "U" ||
+			(x === "A" && y === "A") ||
+			(x === "D" && y === "D")
+		) {
 			status.conflicted++;
 		} else if (x === "?" && y === "?") {
 			status.untracked++;
@@ -93,7 +115,9 @@ export async function readGitStatus(cwd: string, signal: AbortSignal): Promise<G
 
 	const stashOut = await gitExec(["stash", "list", "--format=%H"], cwd, signal);
 	if (stashOut !== null) {
-		status.stashed = stashOut.split("\n").filter((line) => line.trim() !== "").length;
+		status.stashed = stashOut
+			.split("\n")
+			.filter((line) => line.trim() !== "").length;
 	}
 	if (status.commit) {
 		const oid = await gitExec(["rev-parse", "HEAD"], cwd, signal);
@@ -103,14 +127,49 @@ export async function readGitStatus(cwd: string, signal: AbortSignal): Promise<G
 }
 
 function gitGlyphs() {
-	const locale = [process.env["LC_ALL"], process.env["LC_CTYPE"], process.env["LANG"]].find(Boolean);
-	if (process.env["TERM"] === "dumb" || process.stdout.isTTY !== true || (locale && !/utf-?8/i.test(locale))) {
-		return { git: "*", ahead: "^", behind: "v", diverged: "^v", stashed: "S", staged: "A", renamed: "r", deleted: "x" };
+	const locale = [
+		process.env["LC_ALL"],
+		process.env["LC_CTYPE"],
+		process.env["LANG"],
+	].find(Boolean);
+	if (
+		process.env["TERM"] === "dumb" ||
+		process.stdout.isTTY !== true ||
+		(locale && !/utf-?8/i.test(locale))
+	) {
+		return {
+			git: "*",
+			ahead: "^",
+			behind: "v",
+			diverged: "^v",
+			stashed: "S",
+			staged: "A",
+			renamed: "r",
+			deleted: "x",
+		};
 	}
 	if (process.env["SSH_TTY"] || process.env["SSH_CONNECTION"]) {
-		return { git: "🌿", ahead: "↑", behind: "↓", diverged: "↕", stashed: "$", staged: "+", renamed: "→", deleted: "✗" };
+		return {
+			git: "🌿",
+			ahead: "↑",
+			behind: "↓",
+			diverged: "↕",
+			stashed: "$",
+			staged: "+",
+			renamed: "→",
+			deleted: "✗",
+		};
 	}
-	return { git: "", ahead: "↑", behind: "↓", diverged: "⇕", stashed: "$", staged: "+", renamed: "»", deleted: "✘" };
+	return {
+		git: "",
+		ahead: "↑",
+		behind: "↓",
+		diverged: "⇕",
+		stashed: "$",
+		staged: "+",
+		renamed: "»",
+		deleted: "✘",
+	};
 }
 
 export function renderGitStatus(theme: Theme, git: GitStatus): string {
@@ -136,12 +195,17 @@ export function renderGitStatus(theme: Theme, git: GitStatus): string {
 	addStatus(git.untracked, "?", "muted");
 	addStatus(git.stashed, glyphs.stashed, "muted");
 	if (git.ahead > 0 && git.behind > 0) {
-		icons.push(theme.fg("warning", `${glyphs.diverged}${git.ahead}/${git.behind}`));
+		icons.push(
+			theme.fg("warning", `${glyphs.diverged}${git.ahead}/${git.behind}`),
+		);
 	} else if (git.ahead > 0) {
 		icons.push(theme.fg("success", `${glyphs.ahead}${git.ahead}`));
 	} else if (git.behind > 0) {
 		icons.push(theme.fg("warning", `${glyphs.behind}${git.behind}`));
 	}
-	if (icons.length > 0) parts.push(`${theme.fg("dim", "[")}${icons.join(" ")}${theme.fg("dim", "]")}`);
+	if (icons.length > 0)
+		parts.push(
+			`${theme.fg("dim", "[")}${icons.join(" ")}${theme.fg("dim", "]")}`,
+		);
 	return parts.join(" ");
 }

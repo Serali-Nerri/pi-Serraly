@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
-import { initTheme, AssistantMessageComponent, type ExtensionAPI, type SessionEntry, type Theme } from "@earendil-works/pi-coding-agent";
+import {
+	initTheme,
+	AssistantMessageComponent,
+	type ExtensionAPI,
+	type SessionEntry,
+	type Theme,
+} from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { installThinking } from "../src/thinking.js";
 
 initTheme("dark");
 
-type Message = NonNullable<ConstructorParameters<typeof AssistantMessageComponent>[0]>;
+type Message = NonNullable<
+	ConstructorParameters<typeof AssistantMessageComponent>[0]
+>;
 type Config = {
 	useSummaryTitlesAsThinkingTitle: boolean;
 	previewLines: number;
@@ -24,7 +32,11 @@ const theme = {
 	strikethrough: (text: string) => text,
 } as unknown as Theme;
 
-function assistant(timestamp: number, content: unknown[], overrides: Record<string, unknown> = {}): Message {
+function assistant(
+	timestamp: number,
+	content: unknown[],
+	overrides: Record<string, unknown> = {},
+): Message {
 	return {
 		role: "assistant",
 		timestamp,
@@ -39,7 +51,9 @@ function assistant(timestamp: number, content: unknown[], overrides: Record<stri
 }
 
 function thinking(text: string, thinkingSignature?: string) {
-	return thinkingSignature === undefined ? { type: "thinking", thinking: text } : { type: "thinking", thinking: text, thinkingSignature };
+	return thinkingSignature === undefined
+		? { type: "thinking", thinking: text }
+		: { type: "thinking", thinking: text, thinkingSignature };
 }
 
 function text(value: string) {
@@ -69,14 +83,18 @@ function createRuntime() {
 	} as unknown as ExtensionAPI;
 	const controller = installThinking(pi, {
 		getConfig: () => config,
-		requestRender: () => { renders += 1; },
+		requestRender: () => {
+			renders += 1;
+		},
 		getTheme: () => theme,
 	});
 	return {
 		config,
 		controller,
 		entries,
-		get renders() { return renders; },
+		get renders() {
+			return renders;
+		},
 		handlerCount() {
 			let count = 0;
 			for (const set of handlers.values()) count += set.size;
@@ -87,37 +105,75 @@ function createRuntime() {
 		},
 		update(message: Message, event: Record<string, unknown>) {
 			const assistantMessageEvent = { ...event, partial: message };
-			for (const handler of handlers.get("message_update") ?? []) handler({ type: "message_update", message, assistantMessageEvent });
+			for (const handler of handlers.get("message_update") ?? [])
+				handler({ type: "message_update", message, assistantMessageEvent });
 		},
 		end(message: Message) {
-			for (const handler of handlers.get("message_end") ?? []) handler({ type: "message_end", message });
+			for (const handler of handlers.get("message_end") ?? [])
+				handler({ type: "message_end", message });
 		},
 	};
 }
 
 function rendered(component: AssistantMessageComponent, width = 80): string {
-	return component.render(width).map((line) => stripTerminalSequences(line)).join("\n");
+	return component
+		.render(width)
+		.map((line) => stripTerminalSequences(line))
+		.join("\n");
 }
 
 function regions(component: AssistantMessageComponent): any[] {
-	return (component as any).contentContainer.children.filter((child: any) => child && "child" in child && typeof child.onMouse === "function");
+	return (component as any).contentContainer.children.filter(
+		(child: any) =>
+			child && "child" in child && typeof child.onMouse === "function",
+	);
 }
 
 function click(component: AssistantMessageComponent, index = 0): void {
 	const region = regions(component)[index];
 	assert.ok(region, `missing thinking region ${index}`);
-	region.handleMouse({ type: "click", button: "left", x: 0, y: 0, screenX: 0, screenY: 0, width: 80, height: 10, shift: false, alt: false, ctrl: false, clickCount: 1 });
+	region.handleMouse({
+		type: "click",
+		button: "left",
+		x: 0,
+		y: 0,
+		screenX: 0,
+		screenY: 0,
+		width: 80,
+		height: 10,
+		shift: false,
+		alt: false,
+		ctrl: false,
+		clickCount: 1,
+	});
 }
 
-function customEntry(customType: string, data: unknown, id = "entry"): SessionEntry {
-	return { type: "custom", id, parentId: null, timestamp: new Date(1_700_000_000_000).toISOString(), customType, data } as SessionEntry;
+function customEntry(
+	customType: string,
+	data: unknown,
+	id = "entry",
+): SessionEntry {
+	return {
+		type: "custom",
+		id,
+		parentId: null,
+		timestamp: new Date(1_700_000_000_000).toISOString(),
+		customType,
+		data,
+	} as SessionEntry;
 }
 
 test("decorates hidden and expanded runs, preserving title and per-run native expansion", () => {
 	const runtime = createRuntime();
 	try {
-		const first = Array.from({ length: 12 }, (_, index) => `FIRST_LINE_${index}`).join("\n");
-		const second = Array.from({ length: 12 }, (_, index) => `SECOND_LINE_${index}`).join("\n");
+		const first = Array.from(
+			{ length: 12 },
+			(_, index) => `FIRST_LINE_${index}`,
+		).join("\n");
+		const second = Array.from(
+			{ length: 12 },
+			(_, index) => `SECOND_LINE_${index}`,
+		).join("\n");
 		const message = assistant(1000, [
 			thinking(`**Alpha plan**\n\n${first}`),
 			text("ANSWER_BETWEEN_RUNS"),
@@ -163,8 +219,14 @@ test("decorates hidden and expanded runs, preserving title and per-run native ex
 test("preserves native initial expansion when hideThinkingBlock is false", () => {
 	const runtime = createRuntime();
 	try {
-		const body = Array.from({ length: 6 }, (_, index) => `NATIVE_LINE_${index}`).join("\n");
-		const component = new AssistantMessageComponent(assistant(1006, [thinking(`**Native plan**\n\n${body}`)]), false);
+		const body = Array.from(
+			{ length: 6 },
+			(_, index) => `NATIVE_LINE_${index}`,
+		).join("\n");
+		const component = new AssistantMessageComponent(
+			assistant(1006, [thinking(`**Native plan**\n\n${body}`)]),
+			false,
+		);
 		const output = rendered(component);
 		assert.match(output, /Native plan/);
 		assert.match(output, /NATIVE_LINE_0\b/);
@@ -178,12 +240,23 @@ test("preserves native initial expansion when hideThinkingBlock is false", () =>
 test("same-value global hide does not clear local expansion; a real global transition does", () => {
 	const runtime = createRuntime();
 	try {
-		const message = assistant(1001, [thinking(`**Plan**\n\n${["LOCAL_FIRST", ...Array.from({ length: 8 }, (_, index) => `LOCAL_LINE_${index}`), "LOCAL_BODY"].join("\n")}`)]);
+		const message = assistant(1001, [
+			thinking(
+				`**Plan**\n\n${["LOCAL_FIRST", ...Array.from({ length: 8 }, (_, index) => `LOCAL_LINE_${index}`), "LOCAL_BODY"].join("\n")}`,
+			),
+		]);
 		const component = new AssistantMessageComponent(message, true);
 		click(component);
 		assert.match(rendered(component), /LOCAL_FIRST/);
 		assert.match(rendered(component), /LOCAL_BODY/);
-		component.updateContent(assistant(1001, [thinking(`**Plan**\n\n${["LOCAL_FIRST", ...Array.from({ length: 8 }, (_, index) => `LOCAL_LINE_${index}`), "LOCAL_BODY", "STREAMED_TAIL"].join("\n")}`)]), true);
+		component.updateContent(
+			assistant(1001, [
+				thinking(
+					`**Plan**\n\n${["LOCAL_FIRST", ...Array.from({ length: 8 }, (_, index) => `LOCAL_LINE_${index}`), "LOCAL_BODY", "STREAMED_TAIL"].join("\n")}`,
+				),
+			]),
+			true,
+		);
 		assert.match(rendered(component), /STREAMED_TAIL/);
 
 		component.setHideThinkingBlock(true);
@@ -208,10 +281,14 @@ test("same-value global hide does not clear local expansion; a real global trans
 test("preserves assistant text and errors across decoration", () => {
 	const runtime = createRuntime();
 	try {
-		const message = assistant(1002, [thinking("**Plan**\n\nBODY"), text("VISIBLE_ANSWER")], {
-			stopReason: "error",
-			errorMessage: "BOOM",
-		});
+		const message = assistant(
+			1002,
+			[thinking("**Plan**\n\nBODY"), text("VISIBLE_ANSWER")],
+			{
+				stopReason: "error",
+				errorMessage: "BOOM",
+			},
+		);
 		const component = new AssistantMessageComponent(message, false);
 		const output = rendered(component);
 		assert.match(output, /VISIBLE_ANSWER/);
@@ -225,7 +302,12 @@ test("preserves assistant text and errors across decoration", () => {
 test("uses structured summary titles, latest live title, and config refresh without rebuild", () => {
 	const runtime = createRuntime();
 	try {
-		const signature = JSON.stringify({ type: "reasoning", summary: [{ type: "summary_text", text: "**Signature title**\n\nSIGNATURE_BODY" }] });
+		const signature = JSON.stringify({
+			type: "reasoning",
+			summary: [
+				{ type: "summary_text", text: "**Signature title**\n\nSIGNATURE_BODY" },
+			],
+		});
 		const message = assistant(1003, [thinking("RAW_HIDDEN_TEXT", signature)]);
 		const component = new AssistantMessageComponent(message, true);
 		assert.match(rendered(component), /Signature title/);
@@ -243,18 +325,32 @@ test("uses structured summary titles, latest live title, and config refresh with
 		runtime.controller.refresh();
 		assert.match(rendered(component), /Signature title/);
 
-		const live = assistant(1004, [thinking("**First title**\n\nOne\n\n**Latest title**\n\nTwo")]);
+		const live = assistant(1004, [
+			thinking("**First title**\n\nOne\n\n**Latest title**\n\nTwo"),
+		]);
 		runtime.update(live, { type: "thinking_start", contentIndex: 0 });
 		const liveComponent = new AssistantMessageComponent(live, true);
 		assert.match(rendered(liveComponent), /Latest title/);
 
-		const plainProvider = assistant(1005, [thinking("**Plain provider plan**\n\nPLAIN_BODY")], { api: "anthropic-messages" });
-		const plainOutput = rendered(new AssistantMessageComponent(plainProvider, true));
+		const plainProvider = assistant(
+			1005,
+			[thinking("**Plain provider plan**\n\nPLAIN_BODY")],
+			{ api: "anthropic-messages" },
+		);
+		const plainOutput = rendered(
+			new AssistantMessageComponent(plainProvider, true),
+		);
 		assert.match(plainOutput, /Plain provider plan/);
 		assert.match(plainOutput, /PLAIN_BODY/);
 
-		const plainStructured = assistant(1007, [thinking("RAW_PROVIDER_TEXT", signature)], { api: "anthropic-messages" });
-		const plainStructuredOutput = rendered(new AssistantMessageComponent(plainStructured, true));
+		const plainStructured = assistant(
+			1007,
+			[thinking("RAW_PROVIDER_TEXT", signature)],
+			{ api: "anthropic-messages" },
+		);
+		const plainStructuredOutput = rendered(
+			new AssistantMessageComponent(plainStructured, true),
+		);
 		assert.match(plainStructuredOutput, /Signature title/);
 		assert.match(plainStructuredOutput, /SIGNATURE_BODY/);
 	} finally {
@@ -274,7 +370,10 @@ test("strips terminal controls from summary headings and previews before renderi
 			"BELL\u0007C0",
 			"NUL\u0000/DEL\u007f",
 		].join("\n");
-		const component = new AssistantMessageComponent(assistant(1008, [thinking(`${title}\n\n${body}`)]), true);
+		const component = new AssistantMessageComponent(
+			assistant(1008, [thinking(`${title}\n\n${body}`)]),
+			true,
+		);
 		const raw = component.render(24).join("\n");
 
 		assert.match(raw, /Plan/);
@@ -282,8 +381,16 @@ test("strips terminal controls from summary headings and previews before renderi
 		assert.match(raw, /SGR_RED/);
 		assert.match(raw, /BELLC0/);
 		assert.match(raw, /NUL\/DEL/);
-		for (const line of component.render(24)) assert.ok(visibleWidth(line) <= 24, JSON.stringify(stripTerminalSequences(line)));
-		assert.doesNotMatch(raw, /\u001b\[31m|\u001b\[0m|\u0007C0|\u0000|\u007f|\u0008|\u009b/);
+		for (const line of component.render(24))
+			assert.ok(
+				visibleWidth(line) <= 24,
+				JSON.stringify(stripTerminalSequences(line)),
+			);
+		assert.doesNotMatch(
+			raw,
+			// oxlint-disable-next-line eslint/no-control-regex -- The render must not contain controls from the input.
+			/\u001b\[31m|\u001b\[0m|\u0007C0|\u0000|\u007f|\u0008|\u009b/,
+		);
 		assert.doesNotMatch(raw, /PWN_TITLE|PWN_CLIPBOARD/);
 	} finally {
 		runtime.controller.dispose();
@@ -294,14 +401,27 @@ test("bounds displayed titles to the render width while keeping the full body av
 	const runtime = createRuntime();
 	try {
 		const longTitle = `LONG_TITLE_${"X".repeat(5000)}`;
-		const message = assistant(1009, [thinking(`**${longTitle}**\n\nFULL_BODY_LINE`)], { api: "anthropic-messages" });
+		const message = assistant(
+			1009,
+			[thinking(`**${longTitle}**\n\nFULL_BODY_LINE`)],
+			{ api: "anthropic-messages" },
+		);
 		runtime.update(message, { type: "thinking_start", contentIndex: 0 });
 		const component = new AssistantMessageComponent(message, true);
 		const width = 20;
 		const output = component.render(width);
-		for (const line of output) assert.ok(visibleWidth(line) <= width, JSON.stringify(stripTerminalSequences(line)));
-		const titleLines = output.map((line) => stripTerminalSequences(line)).filter((line) => line.includes("X"));
-		assert.ok(titleLines.length <= 2, `title occupied ${titleLines.length} lines`);
+		for (const line of output)
+			assert.ok(
+				visibleWidth(line) <= width,
+				JSON.stringify(stripTerminalSequences(line)),
+			);
+		const titleLines = output
+			.map((line) => stripTerminalSequences(line))
+			.filter((line) => line.includes("X"));
+		assert.ok(
+			titleLines.length <= 2,
+			`title occupied ${titleLines.length} lines`,
+		);
 		assert.match(rendered(component, width), /FULL_BODY_LINE/);
 	} finally {
 		runtime.controller.dispose();
@@ -320,7 +440,11 @@ test("persists plain timing data, restores the branch record, and never fabricat
 		const firstEntry = runtime.entries[0];
 		assert.ok(firstEntry);
 		const { customType, data } = firstEntry;
-		assert.deepEqual(Object.keys(data as object).sort(), ["contentIndex", "durationMs", "messageTimestamp"]);
+		assert.deepEqual(Object.keys(data as object).sort(), [
+			"contentIndex",
+			"durationMs",
+			"messageTimestamp",
+		]);
 		assert.equal((data as any).messageTimestamp, 2000);
 		assert.equal((data as any).contentIndex, 0);
 		assert.ok((data as any).durationMs >= 1);
@@ -332,7 +456,9 @@ test("persists plain timing data, restores the branch record, and never fabricat
 		assert.match(restored, /Plan · \d+(?:ms|s|m)/);
 
 		const unrelated = assistant(2001, [thinking("NO_DURATION_BODY")]);
-		const unrelatedOutput = rendered(new AssistantMessageComponent(unrelated, true));
+		const unrelatedOutput = rendered(
+			new AssistantMessageComponent(unrelated, true),
+		);
 		assert.match(unrelatedOutput, /NO_DURATION_BODY/);
 		assert.doesNotMatch(unrelatedOutput, /Thought for| \d+(?:ms|s|m)\b/);
 	} finally {
@@ -349,19 +475,46 @@ test("restore keeps only valid current-branch records and caps history at 2048",
 		const firstEntry = runtime.entries[0];
 		assert.ok(firstEntry);
 		const { customType } = firstEntry;
-		const entries = Array.from({ length: 2050 }, (_, index) => customEntry(customType, {
-			messageTimestamp: 10_000 + index,
-			contentIndex: 0,
-			durationMs: 5000,
-		}, `entry-${index}`));
-		entries.push(customEntry(customType, { messageTimestamp: 99_999, contentIndex: 0, durationMs: -1 }, "invalid"));
+		const entries = Array.from({ length: 2050 }, (_, index) =>
+			customEntry(
+				customType,
+				{
+					messageTimestamp: 10_000 + index,
+					contentIndex: 0,
+					durationMs: 5000,
+				},
+				`entry-${index}`,
+			),
+		);
+		entries.push(
+			customEntry(
+				customType,
+				{ messageTimestamp: 99_999, contentIndex: 0, durationMs: -1 },
+				"invalid",
+			),
+		);
 		runtime.controller.restore(entries);
 
-		const oldest = rendered(new AssistantMessageComponent(assistant(10_000, [thinking("OLDEST")]), true));
+		const oldest = rendered(
+			new AssistantMessageComponent(
+				assistant(10_000, [thinking("OLDEST")]),
+				true,
+			),
+		);
 		assert.doesNotMatch(oldest, /Thought for/);
-		const newest = rendered(new AssistantMessageComponent(assistant(12_049, [thinking("NEWEST")]), true));
+		const newest = rendered(
+			new AssistantMessageComponent(
+				assistant(12_049, [thinking("NEWEST")]),
+				true,
+			),
+		);
 		assert.match(newest, /Thought for 5s/);
-		const invalid = rendered(new AssistantMessageComponent(assistant(99_999, [thinking("INVALID")]), true));
+		const invalid = rendered(
+			new AssistantMessageComponent(
+				assistant(99_999, [thinking("INVALID")]),
+				true,
+			),
+		);
 		assert.doesNotMatch(invalid, /Thought for/);
 		assert.ok(runtime.renders > 0);
 	} finally {
@@ -445,7 +598,10 @@ test("agent_settled finalizes an active duration and stops animation", (t) => {
 		const baseline = runtime.renders;
 		t.mock.timers.tick(100);
 		assert.equal(runtime.renders, baseline);
-		assert.match(rendered(new AssistantMessageComponent(message, true)), /Settled plan · \d+(?:ms|s|m)/);
+		assert.match(
+			rendered(new AssistantMessageComponent(message, true)),
+			/Settled plan · \d+(?:ms|s|m)/,
+		);
 	} finally {
 		runtime.controller.dispose();
 		t.mock.timers.reset();
@@ -455,12 +611,22 @@ test("agent_settled finalizes an active duration and stops animation", (t) => {
 test("wraps narrow CJK and emoji content without exceeding the render width", () => {
 	const runtime = createRuntime();
 	try {
-		const message = assistant(5000, [thinking(`**很长的标题🙂标题**\n\n${("中文🙂ABC".repeat(30))}`)]);
+		const message = assistant(5000, [
+			thinking(`**很长的标题🙂标题**\n\n${"中文🙂ABC".repeat(30)}`),
+		]);
 		const component = new AssistantMessageComponent(message, true);
 		for (const width of [12, 17, 24]) {
-			for (const line of component.render(width)) assert.ok(visibleWidth(line) <= width, `width ${width}: ${JSON.stringify(stripTerminalSequences(line))}`);
+			for (const line of component.render(width))
+				assert.ok(
+					visibleWidth(line) <= width,
+					`width ${width}: ${JSON.stringify(stripTerminalSequences(line))}`,
+				);
 			click(component);
-			for (const line of component.render(width)) assert.ok(visibleWidth(line) <= width, `expanded width ${width}: ${JSON.stringify(stripTerminalSequences(line))}`);
+			for (const line of component.render(width))
+				assert.ok(
+					visibleWidth(line) <= width,
+					`expanded width ${width}: ${JSON.stringify(stripTerminalSequences(line))}`,
+				);
 			component.setHideThinkingBlock(true);
 		}
 	} finally {
@@ -494,7 +660,9 @@ test("leaves a later extension patch in place when disposed", () => {
 	const base = prototype.updateContent;
 	const runtime = createRuntime();
 	const ours = prototype.updateContent;
-	const foreign = function (this: unknown, ...args: unknown[]) { return ours.apply(this, args); };
+	const foreign = function (this: unknown, ...args: unknown[]) {
+		return ours.apply(this, args);
+	};
 	try {
 		prototype.updateContent = foreign;
 		runtime.controller.dispose();

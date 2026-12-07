@@ -5,18 +5,37 @@
   "type": "module",
   "description": "Ephemeral session recaps for Pi's interactive TUI",
   "license": "MIT AND Apache-2.0",
-  "engines": { "node": ">=22.19.0" },
-  "files": ["index.ts", "src", "README.md", "UPSTREAM.md", "CHANGELOG.local.md", "LICENSE", "NOTICE", "licenses"],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "index.ts",
+    "src",
+    "README.md",
+    "UPSTREAM.md",
+    "CHANGELOG.local.md",
+    "LICENSE",
+    "NOTICE",
+    "licenses"
+  ],
   "main": "./index.ts",
   "exports": "./index.ts",
-  "pi": { "extensions": ["./index.ts"] },
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
   "peerDependencies": {
     "@earendil-works/pi-ai": ">=1.8.0",
     "@earendil-works/pi-coding-agent": ">=1.8.0",
     "@earendil-works/pi-tui": ">=1.8.0"
   },
   "scripts": {
-    "check": "tsrs --noEmit -p tsconfig.json",
+    "format": "oxfmt '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
+    "check": "bun run lint && bun run typecheck",
     "test": "node --import tsx --test test/*.test.ts"
   }
 }

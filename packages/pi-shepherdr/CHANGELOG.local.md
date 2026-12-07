@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Type-check the admission broker, admission owner and focus channel helpers, which are loaded outside the static import graph.
 - Read the outdated Code Mode diagnostic's requirement from Shepherdr's peer range so it stays in sync with the manifest.
 - Declare Agent Comms as an optional runtime peer for saved Notes. Keep the exact development pin for type checking.
 - Sync to Shepherdr 1.0.7 (`596ca1a`) for Pi 1.8.0, optional PCC 5.2.0 and Agent Comms 0.0.9. Keep Core 0.1.21 and preserve local supervision notices, settlement, bounded retries, Windows close handling and helper cleanup while adopting transport-loss reattachment and chunked saved-history transfer.

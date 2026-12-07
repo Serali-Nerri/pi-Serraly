@@ -18,7 +18,9 @@ import {
 } from "@earendil-works/pi-tui";
 import { installFooter } from "../src/footer.js";
 
-type FooterFactory = NonNullable<Parameters<ExtensionContext["ui"]["setFooter"]>[0]>;
+type FooterFactory = NonNullable<
+	Parameters<ExtensionContext["ui"]["setFooter"]>[0]
+>;
 type FooterComponent = ReturnType<FooterFactory>;
 type Handler = (event: unknown, ctx: ExtensionContext) => void;
 
@@ -43,7 +45,13 @@ function testTheme(): Theme {
 	);
 }
 
-function usage(input: number, output: number, cacheRead = 0, cacheWrite = 0, cost = 0) {
+function usage(
+	input: number,
+	output: number,
+	cacheRead = 0,
+	cacheWrite = 0,
+	cost = 0,
+) {
 	return {
 		input,
 		output,
@@ -54,7 +62,14 @@ function usage(input: number, output: number, cacheRead = 0, cacheWrite = 0, cos
 	};
 }
 
-function assistant(timestamp: number, input: number, output: number, cacheRead = 0, cacheWrite = 0, cost = 0) {
+function assistant(
+	timestamp: number,
+	input: number,
+	output: number,
+	cacheRead = 0,
+	cacheWrite = 0,
+	cost = 0,
+) {
 	return {
 		role: "assistant",
 		content: [{ type: "text", text: `answer ${timestamp}` }],
@@ -147,10 +162,18 @@ function harness(t: TestContext, options: HarnessOptions = {}) {
 		mode: "tui",
 		hasUI: true,
 		cwd: options.cwd ?? "/tmp/project",
-		model: options.model === undefined
-			? ({ provider: "test", id: "model-a", name: "Model A" } as ExtensionContext["model"])
-			: options.model ?? undefined,
-		thinkingLevel: options.thinkingLevel === undefined ? "high" : options.thinkingLevel ?? undefined,
+		model:
+			options.model === undefined
+				? ({
+						provider: "test",
+						id: "model-a",
+						name: "Model A",
+					} as ExtensionContext["model"])
+				: (options.model ?? undefined),
+		thinkingLevel:
+			options.thinkingLevel === undefined
+				? "high"
+				: (options.thinkingLevel ?? undefined),
 		sessionManager,
 		isIdle: () => true,
 		getContextUsage: () => {
@@ -165,8 +188,13 @@ function harness(t: TestContext, options: HarnessOptions = {}) {
 	});
 	t.after(cleanup);
 
-	const emit = (event: string, payload: unknown = {}, eventCtx: ExtensionContext = ctx) => {
-		for (const handler of [...(handlers.get(event) ?? [])]) handler(payload, eventCtx);
+	const emit = (
+		event: string,
+		payload: unknown = {},
+		eventCtx: ExtensionContext = ctx,
+	) => {
+		for (const handler of [...(handlers.get(event) ?? [])])
+			handler(payload, eventCtx);
 	};
 	const setEntries = (next: unknown[]) => {
 		entries = next;
@@ -191,7 +219,9 @@ function harness(t: TestContext, options: HarnessOptions = {}) {
 		ui.setFooter(factory);
 	};
 	const plain = (width = 200) =>
-		(current?.render(width) ?? []).map((line) => stripTerminalSequences(line)).join("\n");
+		(current?.render(width) ?? [])
+			.map((line) => stripTerminalSequences(line))
+			.join("\n");
 	const lines = (width = 200) => current?.render(width) ?? [];
 
 	return {
@@ -239,7 +269,9 @@ function harness(t: TestContext, options: HarnessOptions = {}) {
 
 test("installs through setFooter, mounts the host TUI, and renders without scanning history", (t) => {
 	const h = harness(t, {
-		entries: [{ type: "message", message: assistant(1, 120, 30, 40, 10, 0.125) }],
+		entries: [
+			{ type: "message", message: assistant(1, 120, 30, 40, 10, 0.125) },
+		],
 		contextUsage: { tokens: 1_200, contextWindow: 10_000, percent: 12 },
 		sessionName: "demo",
 	});
@@ -288,7 +320,12 @@ test("keeps cumulative usage and the latest request's cache rate without replayi
 	assert.match(once, /20\.0%/);
 
 	h.emit("message_end", { message: final });
-	h.emit("message_end", { message: { ...final, usage: { ...final.usage, cost: { ...final.usage.cost } } } });
+	h.emit("message_end", {
+		message: {
+			...final,
+			usage: { ...final.usage, cost: { ...final.usage.cost } },
+		},
+	});
 	h.emit("message_end", { message: historical });
 	assert.equal(h.plain(), once);
 	assert.equal(h.entryReads, 1);
@@ -321,7 +358,10 @@ test("keeps distinct assistants that share finalization metadata and usage", (t)
 });
 
 test("keeps whole-session usage, including off-branch entries, at tree and compaction boundaries", (t) => {
-	const historical = { type: "message", message: assistant(1, 100, 10, 20, 5, 0.1) };
+	const historical = {
+		type: "message",
+		message: assistant(1, 100, 10, 20, 5, 0.1),
+	};
 	const h = harness(t, {
 		entries: [historical],
 		contextUsage: { tokens: 1_000, contextWindow: 10_000, percent: 10 },
@@ -331,13 +371,36 @@ test("keeps whole-session usage, including off-branch entries, at tree and compa
 	const entries = [
 		historical,
 		{ type: "message", message: assistant(2, 300, 30, 50, 10, 0.2) },
-		{ type: "usage", kind: "session", provider: "test", model: "model-a", usage: usage(20, 2, 4, 6, 0.03) },
+		{
+			type: "usage",
+			kind: "session",
+			provider: "test",
+			model: "model-a",
+			usage: usage(20, 2, 4, 6, 0.03),
+		},
 		{
 			type: "message",
-			message: { role: "toolResult", toolCallId: "call-1", content: [], timestamp: 3, usage: usage(10, 0, 1, 2, 0.01) },
+			message: {
+				role: "toolResult",
+				toolCallId: "call-1",
+				content: [],
+				timestamp: 3,
+				usage: usage(10, 0, 1, 2, 0.01),
+			},
 		},
-		{ type: "branch_summary", fromId: "old", summary: "summary", usage: usage(5, 1, 0, 0, 0.005) },
-		{ type: "compaction", summary: "summary", firstKeptEntryId: "kept", tokensBefore: 1_000, usage: usage(1, 0, 0, 0, 0.001) },
+		{
+			type: "branch_summary",
+			fromId: "old",
+			summary: "summary",
+			usage: usage(5, 1, 0, 0, 0.005),
+		},
+		{
+			type: "compaction",
+			summary: "summary",
+			firstKeptEntryId: "kept",
+			tokensBefore: 1_000,
+			usage: usage(1, 0, 0, 0, 0.001),
+		},
 	];
 	h.setEntries(entries);
 	h.emit("session_tree", { newLeafId: "new", oldLeafId: "old" });
@@ -349,7 +412,11 @@ test("keeps whole-session usage, including off-branch entries, at tree and compa
 
 	h.setEntries([
 		...entries,
-		{ type: "compaction", summary: "next summary", usage: usage(7, 1, 0, 0, 0.01) },
+		{
+			type: "compaction",
+			summary: "next summary",
+			usage: usage(7, 1, 0, 0, 0.01),
+		},
 	]);
 	h.emit("session_compact", { compactionEntry: { type: "compaction" } });
 	assert.equal(h.entryReads, 3);
@@ -380,7 +447,11 @@ test("uses the event context at rebuild boundaries instead of retaining the inst
 		},
 	} as unknown as ExtensionContext;
 
-	h.emit("session_tree", { newLeafId: "alternate", oldLeafId: null }, alternateCtx);
+	h.emit(
+		"session_tree",
+		{ newLeafId: "alternate", oldLeafId: null },
+		alternateCtx,
+	);
 	assert.equal(h.entryReads, 1);
 	assert.equal(h.contextReads, 1);
 	assert.equal(alternateEntryReads, 1);
@@ -454,12 +525,23 @@ test("updates model, thinking, session, Git, context, and extension statuses wit
 	const cwd = mkdtempSync(join(tmpdir(), "pi-ui-footer-"));
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
 	const git = (...args: string[]) =>
-		execFileSync("git", args, { cwd, timeout: 5_000, input: "", encoding: "utf8" }).trim();
+		execFileSync("git", args, {
+			cwd,
+			timeout: 5_000,
+			input: "",
+			encoding: "utf8",
+		}).trim();
 	git("init", "-b", "main");
 	const emptyTree = git("mktree");
 	const initial = git(
-		"-c", "user.name=Test", "-c", "user.email=test@example.invalid",
-		"commit-tree", emptyTree, "-m", "initial",
+		"-c",
+		"user.name=Test",
+		"-c",
+		"user.email=test@example.invalid",
+		"commit-tree",
+		emptyTree,
+		"-m",
+		"initial",
 	);
 	git("update-ref", "HEAD", initial);
 	const statuses = new Map<string, string>([["alpha", "first"]]);
@@ -470,7 +552,11 @@ test("updates model, thinking, session, Git, context, and extension statuses wit
 		contextUsage: { tokens: 1_000, contextWindow: 10_000, percent: 10 },
 	});
 	h.setContextUsage({ tokens: 2_500, contextWindow: 10_000, percent: 25 });
-	h.emit("model_select", { model: { provider: "vendor", id: "m2" }, previousModel: undefined, source: "test" });
+	h.emit("model_select", {
+		model: { provider: "vendor", id: "m2" },
+		previousModel: undefined,
+		source: "test",
+	});
 	h.emit("thinking_level_select", { level: "low", previousLevel: "high" });
 	h.emit("session_info_changed", { name: "New Session" });
 	git("switch", "-c", "dev");
@@ -516,7 +602,10 @@ test("tolerates missing model/context and keeps Unicode, narrow widths, and sani
 	const rendered = h.lines(width);
 	assert.ok(rendered.length >= 3);
 	for (const line of rendered) {
-		assert.ok(visibleWidth(line) <= width, `line exceeds ${width}: ${JSON.stringify(line)}`);
+		assert.ok(
+			visibleWidth(line) <= width,
+			`line exceeds ${width}: ${JSON.stringify(line)}`,
+		);
 	}
 	const text = h.plain(width);
 	assert.match(text, /no-model/);
@@ -524,6 +613,7 @@ test("tolerates missing model/context and keeps Unicode, narrow widths, and sani
 	assert.doesNotMatch(text, /\bctx\b/);
 	assert.match(text, /安全/);
 	assert.match(text, /red/);
+	// oxlint-disable-next-line eslint/no-control-regex -- The rendered footer must not emit BEL.
 	assert.doesNotMatch(text, /\u0007/);
 	assert.equal(h.entryReads, 1);
 	assert.equal(h.contextReads, 1);

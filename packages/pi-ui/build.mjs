@@ -12,4 +12,5 @@ const result = await build({
 	target: "node",
 	packages: "external",
 });
-if (!result.success) throw new AggregateError(result.logs, "pi-ui build failed");
+if (!result.success)
+	throw new AggregateError(result.logs, "pi-ui build failed");

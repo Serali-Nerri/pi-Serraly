@@ -16,7 +16,12 @@ const OMITTED_HISTORY = "[Earlier exchanges omitted]\n\n";
 const EXCERPT_MARKER = "\n[... excerpted ...]\n";
 
 /** Stop reasons that close an exchange; `toolUse` waits for another turn. */
-const TERMINAL_STOP_REASONS: ReadonlySet<string> = new Set(["stop", "length", "error", "aborted"]);
+const TERMINAL_STOP_REASONS: ReadonlySet<string> = new Set([
+	"stop",
+	"length",
+	"error",
+	"aborted",
+]);
 
 export interface RecapHistory {
 	/** Recent visible conversation, or "" when nothing visible can be recapped. */
@@ -44,10 +49,16 @@ interface HistoryBlock extends Exchange {
 
 export function buildHistory(branch: readonly SessionEntry[]): RecapHistory {
 	const exchanges = collectExchanges(branch);
-	const completed = exchanges.filter((exchange) => exchange.terminal && exchange.submitted);
+	const completed = exchanges.filter(
+		(exchange) => exchange.terminal && exchange.submitted,
+	);
 	const blocks = completed
 		.slice(-MAX_EXCHANGES)
-		.map((exchange): HistoryBlock => ({ ...exchange, label: "User", pending: false }));
+		.map((exchange): HistoryBlock => ({
+			...exchange,
+			label: "User",
+			pending: false,
+		}));
 	const leading = exchanges[0];
 	if (leading && !leading.submitted && leading.assistant)
 		blocks.unshift({ ...leading, label: "Assistant", pending: false });
@@ -57,7 +68,9 @@ export function buildHistory(branch: readonly SessionEntry[]): RecapHistory {
 	return {
 		text: renderHistory(blocks),
 		completed: completed.length,
-		empty: !exchanges.some((exchange) => exchange.user.length > 0 || exchange.assistant.length > 0),
+		empty: !exchanges.some(
+			(exchange) => exchange.user.length > 0 || exchange.assistant.length > 0,
+		),
 	};
 }
 
@@ -74,19 +87,34 @@ function collectExchanges(branch: readonly SessionEntry[]): Exchange[] {
 		const { message } = entry;
 		if (message.role === "user") {
 			const text = contentText(message.content).trim();
-			current = { submitted: true, user: text, assistant: "", answered: false, terminal: false };
+			current = {
+				submitted: true,
+				user: text,
+				assistant: "",
+				answered: false,
+				terminal: false,
+			};
 			exchanges.push(current);
 			continue;
 		}
 		if (message.role !== "assistant") continue;
 		const text = contentText(message.content).trim();
 		if (!current) {
-			current = { submitted: false, user: "", assistant: "", answered: true, terminal: false };
+			current = {
+				submitted: false,
+				user: "",
+				assistant: "",
+				answered: true,
+				terminal: false,
+			};
 			exchanges.push(current);
 		}
 		current.answered = true;
 		if (TERMINAL_STOP_REASONS.has(message.stopReason)) current.terminal = true;
-		if (text) current.assistant = current.assistant ? `${current.assistant}\n\n${text}` : text;
+		if (text)
+			current.assistant = current.assistant
+				? `${current.assistant}\n\n${text}`
+				: text;
 	}
 	return exchanges;
 }
@@ -131,16 +159,23 @@ function labelFields(block: HistoryBlock): (readonly [string, string])[] {
 }
 
 /** Splits the byte budget across label and text fields, then excerpts each. */
-function excerptFields(blocks: readonly HistoryBlock[], budget: number): string {
+function excerptFields(
+	blocks: readonly HistoryBlock[],
+	budget: number,
+): string {
 	const fields = blocks.flatMap(labelFields);
 	const overhead =
-		fields.reduce((total, [label]) => total + Buffer.byteLength(label) + 2, 0) + 2 * (fields.length - 1);
+		fields.reduce((total, [label]) => total + Buffer.byteLength(label) + 2, 0) +
+		2 * (fields.length - 1);
 	let remaining = Math.max(0, budget - overhead);
 	const parts = fields.map(([label, text], index) => {
 		const share = Math.floor(remaining / (fields.length - index));
 		const reserved = fields
 			.slice(index + 1)
-			.reduce((total, [, later]) => total + Math.min(Buffer.byteLength(later), share), 0);
+			.reduce(
+				(total, [, later]) => total + Math.min(Buffer.byteLength(later), share),
+				0,
+			);
 		const body = excerpt(text, remaining - reserved);
 		remaining -= Buffer.byteLength(body);
 		return `${label}: ${body}`;
@@ -150,15 +185,25 @@ function excerptFields(blocks: readonly HistoryBlock[], budget: number): string 
 
 /** Byte length of `texts` joined by blank lines. */
 function joinedBytes(texts: readonly string[]): number {
-	return texts.reduce((total, text) => total + Buffer.byteLength(text), 2 * Math.max(0, texts.length - 1));
+	return texts.reduce(
+		(total, text) => total + Buffer.byteLength(text),
+		2 * Math.max(0, texts.length - 1),
+	);
 }
 
 /** Keeps the head and tail of `text` within `maxBytes` without splitting characters. */
 function excerpt(text: string, maxBytes: number): string {
 	if (Buffer.byteLength(text) <= maxBytes) return text;
-	const contentBytes = Math.max(0, maxBytes - Buffer.byteLength(EXCERPT_MARKER));
+	const contentBytes = Math.max(
+		0,
+		maxBytes - Buffer.byteLength(EXCERPT_MARKER),
+	);
 	const headBytes = Math.floor(contentBytes / 2);
-	return floorCharBoundary(text, headBytes) + EXCERPT_MARKER + tailWithinBytes(text, contentBytes - headBytes);
+	return (
+		floorCharBoundary(text, headBytes) +
+		EXCERPT_MARKER +
+		tailWithinBytes(text, contentBytes - headBytes)
+	);
 }
 
 /** Keeps the longest prefix that still fits in `maxBytes`. */

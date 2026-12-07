@@ -20,162 +20,173 @@ const extensionEntries = [
 	"packages/pi-ui/dist/index.ts",
 ].sort();
 
-test("released Pi loads every imported package and completes session cleanup", {
-	timeout: 120_000,
-}, async () => {
-	const report = await runRuntimeAcceptance();
+test(
+	"released Pi loads every imported package and completes session cleanup",
+	{
+		timeout: 120_000,
+	},
+	async () => {
+		const report = await runRuntimeAcceptance();
 
-	assert.deepEqual(report.loadErrors, []);
-	assert.deepEqual(report.runtimeErrors, []);
-	assert.equal(report.extensionCount, extensionEntries.length);
-	assert.deepEqual(
-		report.extensions.map((extension) => extension.path),
-		extensionEntries,
-	);
-	assert.deepEqual(report.packageDirectories, [
-		"node_modules/@howaboua/pi-ask",
-		"node_modules/@howaboua/pi-codex-provider",
-		"node_modules/@howaboua/pi-github-watch",
-		"node_modules/@howaboua/pi-live-voice",
-		"node_modules/@howaboua/pi-reactions",
-		"packages/pi-agent-comms",
-		"packages/pi-auto-trees",
-		"packages/pi-codex-conversion",
-		"packages/pi-codex-imagegen",
-		"packages/pi-pstack",
-		"packages/pi-schedule",
-		"packages/pi-session-recap",
-		"packages/pi-shepherdr",
-		"packages/pi-suggestions",
-		"packages/pi-ui",
-	]);
-	assert.deepEqual(
-		[
-			...new Set(report.extensions.map((extension) => extension.package)),
-		].sort(),
-		report.packageDirectories
-			.filter((directory) => directory !== "packages/pi-pstack")
-			.map((directory) => directory.split("/").at(-1))
-			.sort(),
-	);
-	const pstackSkills = report.skills.filter((skill) =>
-		skill.path.startsWith("packages/pi-pstack/"),
-	);
-	assert.deepEqual(report.skillDiagnostics, []);
-	assert.equal(pstackSkills.length, 60);
-	assert.ok(pstackSkills.some((skill) => skill.name === "poteto-mode" && skill.explicitOnly));
-	assert.deepEqual(
-		pstackSkills.filter((skill) => !skill.explicitOnly).map((skill) => skill.name).sort(),
-		["control-cli", "control-ui", "deslop"],
-	);
-
-	assert.deepEqual(report.tools, [
-		"agents",
-		"apply_patch",
-		"ask",
-		"board",
-		"change_reasoning",
-		"exec",
-		"exec_command",
-		"get_context_remaining",
-		"github_watch",
-		"history",
-		"imagegen",
-		"models",
-		"new_context",
-		"notebook",
-		"notes",
-		"schedule",
-		"view_image",
-		"wait",
-		"write_stdin",
-	]);
-	assert.deepEqual(report.commands, [
-		"board",
-		"codex",
-		"codex-provider",
-		"end",
-		"herdr",
-		"imagegen",
-		"live-voice",
-		"marker",
-		"notes",
-		"prime",
-		"recap",
-		"rename",
-		"roles",
-		"schedule",
-		"suggestions",
-		"tasks",
-		"ui",
-	]);
-	assert.deepEqual(report.prompts, ["fold", "grill"]);
-
-	for (const name of ["autoTrees", "ask"]) {
-		assert.equal(
-			report.config[name].readError,
-			undefined,
-			`${name} seed file should be readable`,
+		assert.deepEqual(report.loadErrors, []);
+		assert.deepEqual(report.runtimeErrors, []);
+		assert.equal(report.extensionCount, extensionEntries.length);
+		assert.deepEqual(
+			report.extensions.map((extension) => extension.path),
+			extensionEntries,
 		);
-		assert.equal(typeof report.config[name], "object");
-	}
-	assert.deepEqual(report.profiles, ["explorer", "general", "reviewer"]);
-	assert.equal(report.profileMarker, true);
-	assert.equal(report.viewer.protocol, "pi-board-viewer/1");
-	assert.equal(report.viewer.startServer, "function");
-	assert.equal(report.viewer.indexReferencesAssets, true);
-	assert.ok(report.viewer.assets["web/index.html"] > 0);
-	assert.ok(report.viewer.assets["web/app.js"] > 0);
-	assert.ok(report.viewer.assets["web/style.css"] > 0);
+		assert.deepEqual(report.packageDirectories, [
+			"node_modules/@howaboua/pi-ask",
+			"node_modules/@howaboua/pi-codex-provider",
+			"node_modules/@howaboua/pi-github-watch",
+			"node_modules/@howaboua/pi-live-voice",
+			"node_modules/@howaboua/pi-reactions",
+			"packages/pi-agent-comms",
+			"packages/pi-auto-trees",
+			"packages/pi-codex-conversion",
+			"packages/pi-codex-imagegen",
+			"packages/pi-pstack",
+			"packages/pi-schedule",
+			"packages/pi-session-recap",
+			"packages/pi-shepherdr",
+			"packages/pi-suggestions",
+			"packages/pi-ui",
+		]);
+		assert.deepEqual(
+			[
+				...new Set(report.extensions.map((extension) => extension.package)),
+			].sort(),
+			report.packageDirectories
+				.filter((directory) => directory !== "packages/pi-pstack")
+				.map((directory) => directory.split("/").at(-1))
+				.sort(),
+		);
+		const pstackSkills = report.skills.filter((skill) =>
+			skill.path.startsWith("packages/pi-pstack/"),
+		);
+		assert.deepEqual(report.skillDiagnostics, []);
+		assert.equal(pstackSkills.length, 60);
+		assert.ok(
+			pstackSkills.some(
+				(skill) => skill.name === "poteto-mode" && skill.explicitOnly,
+			),
+		);
+		assert.deepEqual(
+			pstackSkills
+				.filter((skill) => !skill.explicitOnly)
+				.map((skill) => skill.name)
+				.sort(),
+			["control-cli", "control-ui", "deslop"],
+		);
 
-	assert.equal(report.authFileExists, true);
-	assert.deepEqual(report.authFile, {});
-	assert.ok(
-		report.modelFallbackMessage,
-		"fixture should start without a configured model",
-	);
-	assert.deepEqual(report.projectEntries, []);
+		assert.deepEqual(report.tools, [
+			"agents",
+			"apply_patch",
+			"ask",
+			"board",
+			"change_reasoning",
+			"exec",
+			"exec_command",
+			"get_context_remaining",
+			"github_watch",
+			"history",
+			"imagegen",
+			"models",
+			"new_context",
+			"notebook",
+			"notes",
+			"schedule",
+			"view_image",
+			"wait",
+			"write_stdin",
+		]);
+		assert.deepEqual(report.commands, [
+			"board",
+			"codex",
+			"codex-provider",
+			"end",
+			"herdr",
+			"imagegen",
+			"live-voice",
+			"marker",
+			"notes",
+			"prime",
+			"recap",
+			"rename",
+			"roles",
+			"schedule",
+			"suggestions",
+			"tasks",
+			"ui",
+		]);
+		assert.deepEqual(report.prompts, ["fold", "grill"]);
 
-	assert.equal(report.execution.execCommand.isError, false);
-	assert.equal(report.execution.execCommand.exitCode, 0);
-	assert.match(report.execution.execCommand.output, /runtime-probe-ok/);
-	assert.equal(report.execution.execCommand.sessionId, null);
-	assert.equal(report.execution.applyPatch.isError, false);
-	assert.equal(report.execution.applyPatch.status, "success");
-	assert.ok(
-		report.execution.applyPatch.createdFiles.some((path) =>
-			path.endsWith("runtime-probe.txt"),
-		),
-		"apply_patch should report the created fixture file",
-	);
-	assert.equal(report.execution.applyPatch.fileText, "runtime-probe-ok\n");
-	assert.ok(report.resources.bashWasm.bytes > 0);
-	assert.equal(report.resources.bashWasm.valid, true);
-	assert.ok(report.resources.codexTokenizer.tokenCount > 0);
-	assert.equal(report.resources.codexTokenizer.text, "runtime-probe-ok");
-	assert.deepEqual(report.resources.voiceHostSettings, {
-		entry: "node_modules/@howaboua/pi-live-voice/dist/host-settings.js",
-		configFile: "pi-live-voice.json",
-		scope: "Global",
-	});
-	assert.equal(report.optionalIntegrations.codeMode.providers, 6);
-	assert.deepEqual(report.optionalIntegrations.codeMode.allToolNames, [
-		"agents",
-		"ask",
-		"board",
-		"github_watch",
-		"history",
-		"imagegen",
-		"new_context",
-		"notes",
-	]);
-	assert.deepEqual(report.optionalIntegrations.codeMode.activeToolNames, [
-		"agents",
-		"ask",
-		"github_watch",
-		"imagegen",
-	]);
-	assert.equal(report.shutdownCleanup.codeModeProviders, 0);
-	assert.equal(report.runtimeDisposed, true);
-	assert.equal(report.workspaceRemoved, true);
-});
+		for (const name of ["autoTrees", "ask"]) {
+			assert.equal(
+				report.config[name].readError,
+				undefined,
+				`${name} seed file should be readable`,
+			);
+			assert.equal(typeof report.config[name], "object");
+		}
+		assert.deepEqual(report.profiles, ["explorer", "general", "reviewer"]);
+		assert.equal(report.profileMarker, true);
+		assert.equal(report.viewer.protocol, "pi-board-viewer/1");
+		assert.equal(report.viewer.startServer, "function");
+		assert.equal(report.viewer.indexReferencesAssets, true);
+		assert.ok(report.viewer.assets["web/index.html"] > 0);
+		assert.ok(report.viewer.assets["web/app.js"] > 0);
+		assert.ok(report.viewer.assets["web/style.css"] > 0);
+
+		assert.equal(report.authFileExists, true);
+		assert.deepEqual(report.authFile, {});
+		assert.ok(
+			report.modelFallbackMessage,
+			"fixture should start without a configured model",
+		);
+		assert.deepEqual(report.projectEntries, []);
+
+		assert.equal(report.execution.execCommand.isError, false);
+		assert.equal(report.execution.execCommand.exitCode, 0);
+		assert.match(report.execution.execCommand.output, /runtime-probe-ok/);
+		assert.equal(report.execution.execCommand.sessionId, null);
+		assert.equal(report.execution.applyPatch.isError, false);
+		assert.equal(report.execution.applyPatch.status, "success");
+		assert.ok(
+			report.execution.applyPatch.createdFiles.some((path) =>
+				path.endsWith("runtime-probe.txt"),
+			),
+			"apply_patch should report the created fixture file",
+		);
+		assert.equal(report.execution.applyPatch.fileText, "runtime-probe-ok\n");
+		assert.ok(report.resources.bashWasm.bytes > 0);
+		assert.equal(report.resources.bashWasm.valid, true);
+		assert.ok(report.resources.codexTokenizer.tokenCount > 0);
+		assert.equal(report.resources.codexTokenizer.text, "runtime-probe-ok");
+		assert.deepEqual(report.resources.voiceHostSettings, {
+			entry: "node_modules/@howaboua/pi-live-voice/dist/host-settings.js",
+			configFile: "pi-live-voice.json",
+			scope: "Global",
+		});
+		assert.equal(report.optionalIntegrations.codeMode.providers, 6);
+		assert.deepEqual(report.optionalIntegrations.codeMode.allToolNames, [
+			"agents",
+			"ask",
+			"board",
+			"github_watch",
+			"history",
+			"imagegen",
+			"new_context",
+			"notes",
+		]);
+		assert.deepEqual(report.optionalIntegrations.codeMode.activeToolNames, [
+			"agents",
+			"ask",
+			"github_watch",
+			"imagegen",
+		]);
+		assert.equal(report.shutdownCleanup.codeModeProviders, 0);
+		assert.equal(report.runtimeDisposed, true);
+		assert.equal(report.workspaceRemoved, true);
+	},
+);

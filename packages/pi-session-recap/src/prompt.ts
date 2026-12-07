@@ -42,19 +42,34 @@ export function parseRecap(text: string): Recap {
 		throw new Error("Recap output must be a JSON object");
 	for (const key of Object.keys(value)) {
 		if (key !== "summary" && key !== "next_action")
-			throw new Error(`Recap output has unexpected field ${JSON.stringify(key)}`);
+			throw new Error(
+				`Recap output has unexpected field ${JSON.stringify(key)}`,
+			);
 	}
-	const { summary, next_action: nextAction } = value as { summary?: unknown; next_action?: unknown };
-	if (typeof summary !== "string") throw new Error("Recap output is missing a string summary");
+	const { summary, next_action: nextAction } = value as {
+		summary?: unknown;
+		next_action?: unknown;
+	};
+	if (typeof summary !== "string")
+		throw new Error("Recap output is missing a string summary");
 	const trimmedSummary = summary.trim();
 	if (trimmedSummary.length === 0) throw new Error("Recap summary is empty");
 	if (codePointLength(trimmedSummary) > MAX_SUMMARY_CODE_POINTS)
-		throw new Error(`Recap summary exceeds ${MAX_SUMMARY_CODE_POINTS} code points`);
-	if (nextAction !== undefined && nextAction !== null && typeof nextAction !== "string")
+		throw new Error(
+			`Recap summary exceeds ${MAX_SUMMARY_CODE_POINTS} code points`,
+		);
+	if (
+		nextAction !== undefined &&
+		nextAction !== null &&
+		typeof nextAction !== "string"
+	)
 		throw new Error("Recap next_action must be a string or null");
-	const trimmedNextAction = typeof nextAction === "string" ? nextAction.trim() : "";
+	const trimmedNextAction =
+		typeof nextAction === "string" ? nextAction.trim() : "";
 	if (codePointLength(trimmedNextAction) > MAX_NEXT_ACTION_CODE_POINTS)
-		throw new Error(`Recap next_action exceeds ${MAX_NEXT_ACTION_CODE_POINTS} code points`);
+		throw new Error(
+			`Recap next_action exceeds ${MAX_NEXT_ACTION_CODE_POINTS} code points`,
+		);
 	return {
 		summary: trimmedSummary,
 		next_action: trimmedNextAction.length > 0 ? trimmedNextAction : null,

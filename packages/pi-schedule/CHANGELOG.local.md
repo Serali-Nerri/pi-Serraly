@@ -2,6 +2,7 @@
 
 This package is original; [UPSTREAM.md](UPSTREAM.md) records behavioral references rather than an upstream code baseline.
 
+- Check formatting for JavaScript and other supported workspace file types as well as TypeScript and JSON.
 - Use the workspace's formatter and Node type versions so local and root checks use the same tools.
 
 ## 0.1.0

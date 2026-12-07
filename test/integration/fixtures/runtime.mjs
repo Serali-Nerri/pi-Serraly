@@ -230,7 +230,8 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 			.getPrompts()
 			.prompts.map((prompt) => prompt.name)
 			.sort();
-		const { skills, diagnostics: skillDiagnostics } = session.resourceLoader.getSkills();
+		const { skills, diagnostics: skillDiagnostics } =
+			session.resourceLoader.getSkills();
 		const projectEntries = await readdir(cwd);
 
 		const codeModeProviders = [];
@@ -348,10 +349,12 @@ export async function runRuntimeAcceptance({ directory = root } = {}) {
 		const voiceDir = packageEntries.find(
 			(entry) => entry.name === "pi-live-voice",
 		)?.directory;
-		const hostSettingsEntry = createRequire(join(voiceDir, "package.json")).resolve(
-			"@howaboua/pi-live-voice/host-settings",
+		const hostSettingsEntry = createRequire(
+			join(voiceDir, "package.json"),
+		).resolve("@howaboua/pi-live-voice/host-settings");
+		const { hostSettings } = await import(
+			pathToFileURL(hostSettingsEntry).href
 		);
-		const { hostSettings } = await import(pathToFileURL(hostSettingsEntry).href);
 		const voiceSettings = await hostSettings({ agentDir, models: [] });
 
 		report = {

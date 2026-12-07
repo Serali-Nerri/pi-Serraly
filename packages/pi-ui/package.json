@@ -5,8 +5,18 @@
   "type": "module",
   "description": "Thinking, footer, sticky prompts and automatic session names for Pi",
   "license": "MIT",
-  "engines": { "node": ">=22.19.0" },
-  "files": ["dist", "types", "README.md", "UPSTREAM.md", "CHANGELOG.local.md", "LICENSE", "licenses"],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "dist",
+    "types",
+    "README.md",
+    "UPSTREAM.md",
+    "CHANGELOG.local.md",
+    "LICENSE",
+    "licenses"
+  ],
   "main": "./dist/index.ts",
   "types": "./types/index.d.ts",
   "exports": {
@@ -15,7 +25,11 @@
       "default": "./dist/index.ts"
     }
   },
-  "pi": { "extensions": ["./dist/index.ts"] },
+  "pi": {
+    "extensions": [
+      "./dist/index.ts"
+    ]
+  },
   "peerDependencies": {
     "@earendil-works/pi-ai": ">=1.8.0",
     "@earendil-works/pi-coding-agent": ">=1.8.0",
@@ -23,7 +37,11 @@
   },
   "scripts": {
     "build": "bun build.mjs",
-    "check": "tsrs --noEmit -p tsconfig.json",
+    "format": "oxfmt '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
+    "check": "bun run lint && bun run typecheck",
     "test": "node --import tsx --test test/*.test.ts"
   }
 }

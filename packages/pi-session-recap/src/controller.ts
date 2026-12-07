@@ -25,7 +25,9 @@ export class RecapController {
 	private lastSuccess = 0;
 	private timer: (() => void) | undefined;
 	private retry: (() => void) | undefined;
-	private request: { origin: "manual" | "auto"; abort: AbortController } | undefined;
+	private request:
+		| { origin: "manual" | "auto"; abort: AbortController }
+		| undefined;
 	private disposed = false;
 
 	constructor(config: Readonly<RecapConfig>, env: RecapEnvironment) {
@@ -90,25 +92,45 @@ export class RecapController {
 	private scheduleAuto(): void {
 		this.timer?.();
 		this.timer = undefined;
-		if (this.disposed || !this.config.auto || !this.idle || this.request || this.retry)
+		if (
+			this.disposed ||
+			!this.config.auto ||
+			!this.idle ||
+			this.request ||
+			this.retry
+		)
 			return;
-		if (this.completed < this.config.minTurns || this.completed - this.lastSuccess < this.config.minTurnsBetweenRecaps)
+		if (
+			this.completed < this.config.minTurns ||
+			this.completed - this.lastSuccess < this.config.minTurnsBetweenRecaps
+		)
 			return;
-		const delay = Math.max(0, this.config.idleMinutes * 60_000 - (this.env.now() - this.idleSince));
-		this.timer = this.env.schedule(() => {
-			this.timer = undefined;
-			if (this.env.now() - this.idleSince < this.config.idleMinutes * 60_000) this.scheduleAuto();
-			else if (this.idle && this.env.isIdle()) void this.run("auto");
-		}, Math.min(delay, 2_147_483_647));
+		const delay = Math.max(
+			0,
+			this.config.idleMinutes * 60_000 - (this.env.now() - this.idleSince),
+		);
+		this.timer = this.env.schedule(
+			() => {
+				this.timer = undefined;
+				if (this.env.now() - this.idleSince < this.config.idleMinutes * 60_000)
+					this.scheduleAuto();
+				else if (this.idle && this.env.isIdle()) void this.run("auto");
+			},
+			Math.min(delay, 2_147_483_647),
+		);
 	}
 
 	private async run(origin: "manual" | "auto", retried = false): Promise<void> {
 		const history = this.env.history();
 		this.completed = history.completed;
 		if (!history.text) {
-			if (origin === "manual") this.env.notify(history.empty
-				? "There is no conversation history to recap."
-				: "There is no completed conversation history to recap.", "info");
+			if (origin === "manual")
+				this.env.notify(
+					history.empty
+						? "There is no conversation history to recap."
+						: "There is no completed conversation history to recap.",
+					"info",
+				);
 			this.env.loading(false);
 			return;
 		}
@@ -136,7 +158,10 @@ export class RecapController {
 			} else {
 				this.env.loading(false);
 				if (origin === "manual") {
-					this.env.notify("Could not generate a recap. Please try again.", "error");
+					this.env.notify(
+						"Could not generate a recap. Please try again.",
+						"error",
+					);
 					this.scheduleAuto();
 				} else this.idleSince = this.env.now();
 			}

@@ -9,23 +9,44 @@ import { CodeModeNestedRenderStore } from "../../../packages/pi-codex-conversion
 initTheme("dark", false);
 assert.equal(typeof globalThis.gc, "function");
 const theme = { fg: (_role, text) => text, bold: (text) => text };
-const tracker = createCodeModeRenderTracker(), store = new CodeModeNestedRenderStore(), state = {};
+const tracker = createCodeModeRenderTracker(),
+	store = new CodeModeNestedRenderStore(),
+	state = {};
 function streamFrames() {
-	const callRefs = [], resultRefs = [];
+	const callRefs = [],
+		resultRefs = [];
 	let call, output;
 	for (let frame = 0; frame < 400; frame++) {
-		const code = Array.from({ length: 120 }, (_, i) => `console.log("frame_${frame}_line_${i} ${"x".repeat(100)}");`).join("\n");
+		const code = Array.from(
+			{ length: 120 },
+			(_, i) => `console.log("frame_${frame}_line_${i} ${"x".repeat(100)}");`,
+		).join("\n");
 		const context = {
-			state, args: { code }, lastComponent: call, expanded: false, isPartial: true,
-			toolCallId: "streamed-exec", executionStarted: true, argsComplete: true, invalidate() {},
+			state,
+			args: { code },
+			lastComponent: call,
+			expanded: false,
+			isPartial: true,
+			toolCallId: "streamed-exec",
+			executionStarted: true,
+			argsComplete: true,
+			invalidate() {},
 		};
 		const result = {
-			content: [{ type: "text", text: `${frame}: ${"current payload ".repeat(3000)}` }],
+			content: [
+				{ type: "text", text: `${frame}: ${"current payload ".repeat(3000)}` },
+			],
 			details: { notification: true, status: "running", statusPrefix: false },
 		};
 		call = renderExecCall({ code }, theme, context, tracker);
-		output = renderTrackedCodeModeResult(result, { expanded: false, isPartial: true }, theme,
-			{ ...context, lastComponent: output }, tracker, store);
+		output = renderTrackedCodeModeResult(
+			result,
+			{ expanded: false, isPartial: true },
+			theme,
+			{ ...context, lastComponent: output },
+			tracker,
+			store,
+		);
 		call.render(80);
 		output.render(80);
 		callRefs.push(new WeakRef(call));
@@ -34,9 +55,20 @@ function streamFrames() {
 	return { call, output, callRefs, resultRefs };
 }
 const { call, output, callRefs, resultRefs } = streamFrames();
-for (let attempt = 0; attempt < 3; attempt++) { await nextTurn(); globalThis.gc(); }
+for (let attempt = 0; attempt < 3; attempt++) {
+	await nextTurn();
+	globalThis.gc();
+}
 // A row may reuse its component across frames; count live instances, not weak handles.
-assert.equal(new Set(callRefs.map((ref) => ref.deref()).filter(Boolean)).size, 1, "obsolete script components must be collectable");
-assert.equal(new Set(resultRefs.map((ref) => ref.deref()).filter(Boolean)).size, 1, "obsolete output components must be collectable");
+assert.equal(
+	new Set(callRefs.map((ref) => ref.deref()).filter(Boolean)).size,
+	1,
+	"obsolete script components must be collectable",
+);
+assert.equal(
+	new Set(resultRefs.map((ref) => ref.deref()).filter(Boolean)).size,
+	1,
+	"obsolete output components must be collectable",
+);
 assert.match(call.render(80).join("\n"), /frame_399_line_0/);
 assert.match(output.render(80).join("\n"), /399:/);
