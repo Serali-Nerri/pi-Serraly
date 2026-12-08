@@ -2,65 +2,64 @@
 
 ## Working practices
 
-- Prefer CodeGraph for code exploration, call-chain tracing, and change-impact analysis; before first use, list its tools in `exec` with `text(await tools.mcp__codegraph())` (or inspect a member with `tools.mcp__codegraph({ tool })`).
-- Edit owning source, never installed tooling. Validate and report changes. Source edits do not update running packages.
-- Trace failures through supported workflows before fixing them. A synthetic reproducer or possible interleaving alone does not prove exposure. Respect product tradeoffs; optional capabilities are not defects.
-- Update documentation when behavior or usage changes. Use focused package checks while editing; run `npm run verify` for cross-package dependencies, build, installation or release tooling changes.
-- For each intentional local behavior, prompt, contract or integration change relative to upstream, add a concise entry to the owning package's `CHANGELOG.local.md` explaining what changed and why; keep upstream release history in `CHANGELOG.md`.
-- Each document owns a clear concern. Keep definitions and rules in their owning document and link to them instead of duplicating them. Usage and contract docs describe current behavior, not work logs or obsolete instructions; changelogs, ADRs and issues retain their intended history.
+- Edit owning source, never installed tooling. Source edits do not update running packages. Validate and report changes.
+- Trace failures through supported workflows before fixing them. Synthetic repros or possible interleavings alone don't prove exposure. Respect product tradeoffs; optional capabilities are not defects.
+- Document behavior and usage changes. Run focused package checks while editing and `npm run verify` for changes to cross-package dependencies, build, installation or release tooling.
+- Link to the documents that own definitions and rules. Usage and contract docs describe current behavior; changelogs, ADRs and issues keep history. Issues: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
 
 ## Branch workflow
 
-- `dev` is for development and previews; `main` holds validated, stable changes.
-- Before editing, switch to `dev` or the appropriate feature branch. Never edit or commit directly on `main`.
-- Merge feature work into `dev` first. Validate the integrated result using the applicable checks and [Validation](#validation) requirements before merging into `main` at the user's request.
+- Work on `dev` or a feature branch. Never edit or commit directly on `main`, which holds validated, stable changes.
+- Merge features into `dev` first for development and previews. Run applicable checks and follow [Validation](#validation) on the integrated result before merging to `main` at the user's request.
 
 ## Implementation principles
 
-- Every package must work against released upstream Pi. Use supported public Pi APIs; never depend on modifying, patching or forking Pi. Report unavailable capabilities honestly.
-- Use strict TypeScript/ESM and preserve each package's formatting/import style. Use public package exports, not sibling private source. Host packages are runtime peers.
-- Validate unknown values once at the boundary that owns them. Pass typed values inward instead of repeating `typeof value === "object"` and property-existence checks. Do not defensively revalidate values already guaranteed by a schema, constructor, or internal type.
-- Do not extract single-use helpers preemptively. Inline the logic at the call site unless the helper is reused, hides a genuinely complex boundary, or has a clear independent name that improves the caller.
-- Avoid adding complexity for speculative races or security edge cases. If addressing one would materially expand scope or require a product decision from the user, explain the failure mode, likelihood and cost, and get agreement before taking on that work.
-- Avoid `try` / `catch` where possible.
-- Avoid using the `any` type.
-- Comments explain non-obvious intent, constraints, or external API behavior. Do not restate the code, repeat repository policies, or narrate hypothetical failure scenarios. Keep shared rules in their owning document.
+- Use supported public APIs on released Pi; never rely on modifying, patching or forking it. Report unavailable capabilities honestly.
+- Validate unknown values once at the owning boundary and pass typed values inward. Do not revalidate guarantees already made by a schema, constructor, or internal type.
+- Do not extract single-use helpers preemptively. Inline the logic unless the helper is reused, hides a genuinely complex boundary, or has a clear independent name that improves the caller.
+- Don't add complexity for speculative races or security edge cases. If a fix materially expands scope or needs a product decision, explain the failure mode, likelihood and cost and get agreement first.
+- Avoid `try` / `catch` where possible. Comments explain non-obvious intent, constraints, or external API behavior; don't restate code or policy or narrate hypothetical failure scenarios.
 
 ## Agent-facing contracts
 
 - Agent-facing text is behavior. Keep contracts, skills, prompt metadata and subagent prompts compact. Default to general-purpose assistance; scope coding assumptions to coding tasks.
 - Hide extension internals from agent-facing text, including errors. State what happened, what remains available and an actionable next step. Users own account and configuration decisions; do not invent workflow advice.
 - Extend existing tools, not overlapping choices. Do not repeat obvious contracts across names, descriptions, schemas, `promptSnippet` and `promptGuidelines`. Never rewrite prior tool calls or results to integrate a tool.
-- Skills and extensions must work for any user. Never ship personal names, local paths, machine assumptions or private workflows.
+- Skills and extensions must work for any user. Do not ship personal names, machine assumptions or private workflows.
 
 ## Validation
 
-- Prefer static checks or disposable probes unless the user requests a permanent test, the repository requires one, or one is needed to catch a specific regression existing tests would miss.
-- Do not delete existing tests by default. When pruning, judge a test by the failure it catches and what coverage would remain, not by a contract label.
+- Prefer static checks or disposable probes unless the user requests a permanent test, the repository requires one, or existing tests would miss a specific regression. Do not delete existing tests by default. Judge pruning by the failure a test catches and the coverage that would remain, not a contract label.
 - If agents misuse tools or ignore prompts, fix the model-facing contract from real-use evidence, not programmatic tests. Tests may cover deterministic parser, executor, result and routing boundaries.
-- Put editing hazards and fragile ownership/order constraints in the nearest `AGENTS.md`, not regression suites. Keep runtime validation in owning code. Test behavior, not source text, private call sequences or duplicated dependency algorithms.
+- Put editing hazards and fragile ownership/order constraints in the nearest `AGENTS.md`, not regression suites. Keep runtime validation in owning code. Test behavior, not private call sequences or duplicated dependency algorithms.
 - Automated checks and probes use isolated HOME/config/session and an environment allowlist. Keep them offline unless network use is explicitly authorized; registry access requires explicit dependency-installation authorization. Time/process checks need deadlines and cleanup.
-- Live sandbox acceptance using real login or models requires explicit user authorization, which may be agreed during planning. Use the authorized login and models only within that scope; never expose credentials in output or evidence.
-- For end-to-end sandbox acceptance, use Herdr to interact with Pi's TUI over consecutive turns that execute tools and use the guest environment. Programmatic probes do not substitute for this interaction. Refresh the guest candidate after source changes; host edits alone do not update it.
-- Validate the candidate's packaged resources and bundled native helpers against released Pi without helper overrides. Report blocked or unperformed acceptance honestly.
+- Live sandbox acceptance with real login or models requires explicit user authorization, which may be agreed during planning. Stay within the authorized login and model scope; never expose credentials in output or evidence.
+- For end-to-end sandbox acceptance, run consecutive turns in Pi's TUI via Herdr that execute tools and use the guest environment. Probes are insufficient. Refresh the guest candidate after host edits.
+- Validate packaged resources and bundled native helpers against released Pi without helper overrides. Report blocked or unperformed acceptance honestly.
 
 ## Installation and upstream sync
 
-- Use a separate complete installation workspace without `.git`; keep Git history in the development repository. Prepare dependencies and artifacts through normal Bun workspace commands; register package paths with native `pi install`. Do not load the development checkout into real settings or add a custom installer/state file. Update the installation as one workspace, without per-package artifact freezing.
-- Default to individual package registration. Aggregates are optional; do not load an aggregate alongside the extensions it activates.
+- Use a separate complete install workspace without `.git`; keep Git history in development. Use normal Bun workspace commands and native `pi install`. Register packages individually by default. Never load an aggregate alongside its members. Don't register the development checkout in real settings or add a custom installer/state file. Update the entire workspace without freezing per-package artifacts.
 - Real settings changes require explicit authorization, a verified backup and restore-based rollback.
-- Preserve upstream licenses, binary/WASM/vendor/profiles and pinned provenance. Compare and merge upstream changes rather than overwriting intentional local behavior.
-- Retained package versions track synchronized upstream baselines; local differences use Git and local changelogs. Optional aggregates have their own versions. Do not introduce Changesets or upstream npm publishing/version automation.
+- Preserve upstream licenses, binaries, WASM, vendor files, profiles and pins. Compare and merge upstream changes without overwriting intentional local behavior. Retained versions track upstream baselines; aggregates have their own versions. No Changesets or upstream npm publishing/version automation.
+- Use Git for local changes. Only the seven upstream-derived packages in [UPSTREAM.md](UPSTREAM.md#工作区包) keep `CHANGELOG.local.md`: state why each behavior, prompt, contract or integration difference exists and what remains active against the pin. Prune absorbed or dropped changes. Pure-local packages omit it. Keep upstream history in `CHANGELOG.md`.
 
-Issues: docs/agents/issue-tracker.md. Domain/ADRs: docs/agents/domain.md.
+## Rule enforcement
+
+| Layer | Rules | Mechanism |
+| --- | --- | --- |
+| L1 | ESM entrypoints, public API and host peers | Package `package.json`: `type`, `exports`, `peerDependencies`. |
+| L2 | Types, imports and formatting | `.oxlintrc.json`: `eslint/no-restricted-imports` (public imports and canonical relative paths), `typescript/no-explicit-any` and type-aware rules. Package type checks use `tsrs` or `tsc`; format checks use `oxfmt --check`. |
+| L2 | Workspace alignment, empty root resources and release paths | `scripts/lib/repo-checks.mjs` (`checkManifestAlignment`): manifests, forwarders, runtime assertions and root `UPSTREAM.md`. `scripts/lib/release.mjs`: `assertEmptyRootResources` and release resource path validation. |
+| L2 | Packlists, private home paths and native assets | `scripts/lib/repo-checks.mjs`: `checkPacklistsAndPaths` (offline npm packlists), `checkPccOfflineAssets` (binary and Code Mode host metadata). |
+| L2 | Test source-text reads | `scripts/lib/test-source-reads.mjs`: `checkNoTestSourceReads`. |
+| L3 | Runtime data and behavior | Owning validators (including `@earendil-works/pi-schema`); `npm test` runs package behavior/state tests and integration tests, including offline release validation. |
+| Instruction only | No direct edits or commits on `main` | Branch workflow above. The commit guard is planned for Phase 5 in `.githooks/pre-commit`. |
 
 <!-- CODEGRAPH_START -->
 ## CodeGraph
 
-In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
-
-- **MCP tool** (when available): `codegraph_explore` answers most code questions in one call — the relevant symbols' verbatim source plus the call paths between them, including dynamic-dispatch hops grep can't follow. Name a file or symbol in the query to read its current line-numbered source. If it's listed but deferred, load it by name via tool search.
-- **Shell** (always works): `codegraph explore "<symbol names or question>"` prints the same output.
-
-If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
+- If `.codegraph/` exists, use CodeGraph before grep, find or reading code. Otherwise skip it; indexing is the user's decision.
+- Before first use, list MCP tools in `exec` with `text(await tools.mcp__codegraph())` or inspect a member with `tools.mcp__codegraph({ tool })`. Load `codegraph_explore` by name if deferred. Use it for locations, dynamic call paths and change impact; name a file or symbol for current line-numbered source.
+- Without MCP, use `codegraph explore "<symbols or question>"`.
 <!-- CODEGRAPH_END -->
