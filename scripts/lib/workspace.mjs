@@ -34,28 +34,45 @@ export async function packages(directory = root) {
 	return result.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export function readEnv(env, name) {
+	return (
+		env[name] ??
+		Object.entries(env).find(
+			([key]) => key.toLowerCase() === name.toLowerCase(),
+		)?.[1]
+	);
+}
+
 export async function resolveWindowsNpmCli({
 	execPath = process.execPath,
 	env = process.env,
 	pathImpl = path,
 } = {}) {
-	const readEnv = (name) =>
-		env[name] ??
-		Object.entries(env).find(
-			([key]) => key.toLowerCase() === name.toLowerCase(),
-		)?.[1];
 	const unquote = (entry) => entry?.replace(/^"(.*)"$/, "$1");
-	const fromNpm = unquote(readEnv("npm_execpath"));
+	const fromNpm = unquote(readEnv(env, "npm_execpath"));
 	const candidates =
 		fromNpm &&
 		pathImpl.isAbsolute(fromNpm) &&
 		pathImpl.basename(fromNpm).toLowerCase() === "npm-cli.js"
 			? [fromNpm]
 			: [];
-	const appData = unquote(readEnv("APPDATA"));
+	const appData = unquote(readEnv(env, "APPDATA"));
+	const searchPath = readEnv(env, "PATH") ?? "";
+	const entries = [];
+	let quoted = false;
+	let start = 0;
+	for (let index = 0; index < searchPath.length; index++) {
+		const char = searchPath[index];
+		if (char === '"') quoted = !quoted;
+		else if (char === pathImpl.delimiter && !quoted) {
+			entries.push(searchPath.slice(start, index));
+			start = index + 1;
+		}
+	}
+	entries.push(searchPath.slice(start));
 	for (const entry of [
 		pathImpl.dirname(execPath),
-		...(readEnv("PATH") ?? "").split(pathImpl.delimiter),
+		...entries,
 		...(appData ? [pathImpl.join(appData, "npm")] : []),
 	]) {
 		const directory = unquote(entry);

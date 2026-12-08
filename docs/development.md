@@ -22,7 +22,7 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 完整 `check` 执行各包静态检查及根 `scripts/`、`test/` 下 `.mjs` 文件的语法、格式和类型感知 lint。仓库检查验证根 Pi 资源为空，核对成员清单、转发入口和集成测试的注册清单，并只用[根 UPSTREAM.md](../UPSTREAM.md)核对包版本。
 
-`bun run sync:audit`（`node scripts/sync-audit.mjs`）离线核对根 UPSTREAM.md 和清单中的工作区版本与 npm 固定版本，汇总源码基线和各包的本地差异条目，并检查 `bun.lock` 是否存在。使用 `node scripts/sync-audit.mjs --json` 输出结构化结果；审计不检查远端更新。
+`bun run sync:audit`（`node scripts/sync-audit.mjs`）离线核对根 UPSTREAM.md 和清单中的工作区版本与 npm 固定版本，并检查 `bun.lock` 是否存在。源码基线的 GitHub 链接必须与显示的仓库和完整提交哈希一致，不同来源不能重复使用同一仓库和提交。本地差异至少要有一个非空列表项，代码围栏和 HTML 注释中的示例不计入。使用 `node scripts/sync-audit.mjs --json` 输出结构化结果；审计不检查远端更新。
 
 离线 npm packlist 检查要求各包包含 `LICENSE`，扫描打包文件中可识别的绝对主目录路径，允许白名单中的示例用户名和六个 SHA-256 固定的原生二进制例外。检查还验证 PCC 原生工具及 `apply_patch` 来源记录齐全、二进制文件头与目标平台匹配。测试源码读取检查覆盖根测试、包测试和 skill 的 `scripts/test/`；Git 工作区扫描已跟踪文件，无 Git 的工作区按相同范围扫描磁盘。
 
@@ -40,11 +40,11 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 ## Git hooks 与 CI
 
-本地 hooks 默认不启用。在开发仓库执行 `git config core.hooksPath .githooks` 启用，执行 `git config --unset core.hooksPath` 关闭。已有自定义 hooks 路径时，先记录原值，回滚时恢复该值。
+本地 hooks 默认不启用。在开发仓库执行 `git config core.hooksPath .githooks` 启用，执行 `git config --unset core.hooksPath` 关闭。已有自定义 hooks 路径时，先记录原值，回滚时恢复该值。配置只指定路径，不安装 hooks；含有 `.githooks/` 的 `dev`、功能分支以及合入该目录后的 `main` 才会运行这些 hooks。切换到不含该目录的旧提交时不会运行。
 
-`pre-commit` 禁止直接提交到 `main`，允许 detached HEAD，并用 Oxfmt 检查暂存区中的受管文件。格式有误时，修正后只重新暂存要提交的变更。`pre-push` 运行 `node scripts/check.mjs`；仅删除远端引用时跳过检查。
+`pre-commit` 禁止直接提交到 `main`，允许 detached HEAD，并用 Oxfmt 检查暂存区中的受管文件。格式有误时，修正后只重新暂存要提交的变更。`pre-push` 运行 `node scripts/check.mjs`；仅删除远端引用时跳过检查。全新检出后，先安装依赖并执行 `npm run build` 生成检查所需的构建产物，再使用 `pre-push` 检查。
 
-[Verify 工作流](../.github/workflows/verify.yml) 在 `ubuntu-latest` 和 `windows-latest` 上执行 `npm run verify`、离线上游审计和离线 release 冒烟测试。推送到 `dev` 或 `main`、以这两个分支为目标的 PR，以及手动触发都会运行；对于推送和 PR，若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md` 则跳过。同一 ref 的后续运行会取消正在进行的验证。
+[Verify 工作流](../.github/workflows/verify.yml) 在 `ubuntu-latest` 和 `windows-latest` 上执行 `npm run verify`、离线上游审计和离线 release 冒烟测试。推送到 `dev` 或 `main`、以这两个分支为目标的 PR，以及手动触发都会运行；对于推送和 PR，若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md` 则跳过。仅修改来源记录或 changelog 而被 `paths-ignore` 跳过时，手动执行 `bun run sync:audit`。同一 ref 的后续运行会取消正在进行的验证。
 
 ## 测试与隔离
 

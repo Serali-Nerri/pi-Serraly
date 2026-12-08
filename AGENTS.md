@@ -54,7 +54,11 @@
 | L2 | Packlists, private home paths and native assets | In `scripts/lib/repo-checks.mjs`, `checkPacklistsAndPaths` uses offline npm packlists and scans packed files for recognized absolute home-path forms, with allowlisted sample usernames and six SHA-pinned native binary exceptions. `checkPccOfflineAssets` checks binaries and Code Mode host metadata. |
 | L2 | Test source-text reads | `scripts/lib/test-source-reads.mjs` detects statically resolvable filesystem reads targeting `packages/*/src` in scanned test directories. |
 | L3 | Runtime data and behavior | Owning validators (including `@earendil-works/pi-schema`); `npm test` runs package behavior/state tests and integration tests, including offline release validation. |
-| L5 | Branch, staged format and cross-OS verification gates | Opt in with `git config core.hooksPath .githooks`. `.githooks/pre-commit` blocks direct commits to `main` and checks staged formatting; `.githooks/pre-push` runs `node scripts/check.mjs` except for deletion-only pushes. [Verify CI](.github/workflows/verify.yml) runs on `ubuntu-latest` and `windows-latest`. |
+| L5 | Branch, staged format and cross-OS verification gates | Opt in with `git config core.hooksPath .githooks`. Where present, `.githooks/pre-commit` blocks direct commits to `main` and checks staged formatting; `.githooks/pre-push` runs `node scripts/check.mjs` except for deletion-only pushes. [Verify CI](.github/workflows/verify.yml) runs on `ubuntu-latest` and `windows-latest`. |
+
+Configuring the hook path does not install the hooks. Git runs them only on checkouts containing `.githooks/`: `dev` and feature branches with the hooks, and `main` once the hooks are merged there. Older commits without `.githooks/` do not run these hooks. On a cold checkout, install dependencies and run `npm run build` before `pre-push`.
+
+Run `bun run sync:audit` manually for provenance- or changelog-only changes skipped by Verify CI's `paths-ignore`.
 
 <!-- CODEGRAPH_START -->
 ## CodeGraph

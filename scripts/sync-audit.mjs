@@ -60,6 +60,55 @@ function auditedRows(lines, heading, expectedVersions) {
 	return [...rows.values()];
 }
 
+function sourceName(sourceCell) {
+	return sourceCell?.split(/[;；]/, 1)[0].trim();
+}
+
+function countLocalChanges(changelog) {
+	let fence;
+	let inComment = false;
+	let count = 0;
+	for (const line of changelog.split(/\r?\n/)) {
+		const [, marker, suffix] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+		if (fence) {
+			if (
+				marker?.[0] === fence[0] &&
+				marker.length >= fence.length &&
+				/^[ \t]*$/.test(suffix)
+			)
+				fence = undefined;
+			continue;
+		}
+		if (!inComment && marker && (marker[0] === "~" || !suffix.includes("`"))) {
+			fence = marker;
+			continue;
+		}
+
+		let uncommented = "";
+		let offset = 0;
+		while (offset < line.length) {
+			if (inComment) {
+				const end = line.indexOf("-->", offset);
+				if (end === -1) break;
+				offset = end + 3;
+				inComment = false;
+			} else {
+				const start = line.indexOf("<!--", offset);
+				if (start === -1) {
+					uncommented += line.slice(offset);
+					break;
+				}
+				uncommented += line.slice(offset, start);
+				offset = start + 4;
+				inComment = true;
+			}
+		}
+		if (/^ {0,3}(?:[-*+]|\d+[.)])[ \t]+(.*)$/.exec(uncommented)?.[1].trim())
+			count++;
+	}
+	return count;
+}
+
 export async function auditSync({ rootDir = root } = {}) {
 	requireNode();
 	const [upstream, manifestText, workspaces, lockfile] = await Promise.all([
@@ -82,22 +131,51 @@ export async function auditSync({ rootDir = root } = {}) {
 	}
 
 	const lines = upstream.split(/\r?\n/);
-	const baselines = new Map();
-	for (const line of upstreamSection(lines, "### 源码基线")) {
-		const match =
-			/^- \*\*([^*]+)\*\*[：:]\s*\[([^\s\]]+) @ `([0-9a-f]{40})`\]/.exec(line);
-		if (!match) continue;
-		const [, source, repository, commit] = match;
-		if (baselines.has(source))
-			throw new Error(`UPSTREAM.md: duplicate source baseline ${source}`);
-		baselines.set(source, { source, repository, commit });
-	}
-
 	const workspaceRows = auditedRows(
 		lines,
 		"## 工作区包",
 		new Map(workspaces.map(({ name, manifest }) => [name, manifest.version])),
 	);
+	const referencedSources = new Set(
+		workspaceRows
+			.filter(
+				({ maintenance }) =>
+					maintenance === "跟踪上游" || maintenance === "自有分叉",
+			)
+			.map(({ sourceCell }) => sourceName(sourceCell)),
+	);
+	const baselines = new Map();
+	const pinOwners = new Map();
+	for (const line of upstreamSection(lines, "### 源码基线")) {
+		const entry = /^ {0,3}- \*\*([^*]+)\*\*(.*)$/.exec(line);
+		if (!entry) continue;
+		const [, source, definition] = entry;
+		if (
+			!referencedSources.has(source) &&
+			!definition.includes(" @ `") &&
+			!/https:\/\/github\.com\/[^/\s)]+\/[^/\s)]+\/tree\//.test(definition)
+		)
+			continue;
+		const match =
+			/^[：:]\s*\[([\w.-]+\/[\w.-]+) @ `([0-9a-fA-F]{40})`\]\(https:\/\/github\.com\/\1\/tree\/\2(?:\/[^\s)#?]*)?\)/.exec(
+				definition,
+			);
+		if (!match)
+			throw new Error(
+				`UPSTREAM.md: ${source} requires a GitHub tree link matching its displayed repository and 40-hex commit`,
+			);
+		const [, repository, commit] = match;
+		if (baselines.has(source))
+			throw new Error(`UPSTREAM.md: duplicate source baseline ${source}`);
+		const pin = `${repository} @ ${commit}`;
+		if (pinOwners.has(pin))
+			throw new Error(
+				`UPSTREAM.md: ${source} and ${pinOwners.get(pin)} share source pin ${pin}`,
+			);
+		pinOwners.set(pin, source);
+		baselines.set(source, { source, repository, commit });
+	}
+
 	const workspacePackages = [];
 	for (const { name, version, maintenance, sourceCell } of workspaceRows) {
 		const pkg = byName.get(name);
@@ -121,14 +199,14 @@ export async function auditSync({ rootDir = root } = {}) {
 		if (maintenance === "本地原创") {
 			if (entry) throw new Error(`${path}: unexpected on a pure-local package`);
 		} else {
-			baselineSource = sourceCell?.split(/[;；]/, 1)[0].trim();
+			baselineSource = sourceName(sourceCell);
 			if (!baselines.has(baselineSource))
 				throw new Error(
 					`UPSTREAM.md: ${name} has no pinned source baseline for ${baselineSource}`,
 				);
 			if (!entry) throw new Error(`${path}: missing`);
 			const changelog = await readFile(changelogPath, "utf8");
-			const bulletCount = changelog.match(/^[-*+][ \t]+\S/gm)?.length ?? 0;
+			const bulletCount = countLocalChanges(changelog);
 			if (!bulletCount)
 				throw new Error(`${path}: expected at least one local-change bullet`);
 			localChangelog = { path, bulletCount };

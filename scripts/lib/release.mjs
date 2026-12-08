@@ -25,7 +25,7 @@ import {
 	resolve,
 	sep,
 } from "node:path";
-import { resolveNpmCommand } from "./workspace.mjs";
+import { readEnv, resolveNpmCommand } from "./workspace.mjs";
 
 const commandTimeoutMs = 120_000;
 const emptyPiResources = ["extensions", "skills", "prompts", "themes"];
@@ -279,7 +279,8 @@ async function commandEnvironments(env, work) {
 		"NODE_OPTIONS",
 		"PI_SERRALY_NETWORK_LOG",
 	]) {
-		if (env[key]) common[key] = env[key];
+		const value = readEnv(env, key);
+		if (value) common[key] = value;
 	}
 	return {
 		common,
@@ -312,7 +313,7 @@ async function copyWorkspaceInputs(root, stage, rootManifest) {
 	await copyFile(join(root, "bun.lock"), join(stage, "bun.lock"));
 }
 
-async function packMember(member, work, stage, environments) {
+async function packMember(member, work, stage, environments, env) {
 	const tarballDirectory = join(work, "tarballs", member.directory);
 	await mkdir(tarballDirectory, { recursive: true });
 	const npm = await resolveNpmCommand(
@@ -324,7 +325,7 @@ async function packMember(member, work, stage, environments) {
 			"--pack-destination",
 			tarballDirectory,
 		],
-		{ env: environments.npm },
+		{ env },
 	);
 	const { stdout } = await run(npm.command, npm.args, {
 		cwd: member.directoryPath,
@@ -773,7 +774,7 @@ export async function createRelease(
 		const environments = await commandEnvironments(env, work);
 		await copyWorkspaceInputs(source, stage, rootManifest);
 		for (const member of members)
-			await packMember(member, work, stage, environments);
+			await packMember(member, work, stage, environments, env);
 		await installRuntime(stage, environments);
 		await pruneWorkspaceLinks(stage, members, production);
 		await restoreMemberBins(stage, members);

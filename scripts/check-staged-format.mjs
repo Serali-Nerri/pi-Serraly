@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireNode, root } from "./lib/workspace.mjs";
@@ -12,6 +12,7 @@ const rootConfigs = new Set([
 ]);
 const packageFile =
 	/^packages\/[^/]+\/.+\.(?:js|cjs|mjs|jsx|ts|cts|mts|tsx|json|jsonc|json5|css)$/s;
+const regularModes = new Set(["100644", "100755"]);
 const maxBuffer = 64 * 1024 * 1024;
 
 function git(args) {
@@ -22,26 +23,44 @@ function stagedBlob(path) {
 	return git(["show", `:${path}`]);
 }
 
+function stagedRegularFiles(pathspec) {
+	const entries = git(["ls-files", "--stage", "-z", "--", pathspec])
+		.toString("utf8")
+		.split("\0");
+	const paths = [];
+	for (const entry of entries) {
+		const tab = entry.indexOf("\t");
+		if (tab === -1) continue;
+		const [mode, , stage] = entry.slice(0, tab).split(" ");
+		if (regularModes.has(mode) && stage === "0")
+			paths.push(entry.slice(tab + 1));
+	}
+	return paths;
+}
+
 function checkStagedFormat() {
-	const staged = git([
+	const changes = git([
 		"diff",
 		"--cached",
-		"--name-only",
-		"--diff-filter=ACMR",
+		"--raw",
+		"--no-renames",
+		"--diff-filter=ACM",
 		"-z",
 	])
 		.toString("utf8")
-		.split("\0")
-		.filter(Boolean);
+		.split("\0");
+	const staged = [];
+	for (let index = 0; index + 1 < changes.length; index += 2) {
+		const [, newMode] = changes[index].split(" ");
+		if (regularModes.has(newMode)) staged.push(changes[index + 1]);
+	}
 	const packagePaths = staged.filter((path) => packageFile.test(path));
 	const managed = staged.filter(
 		(path) => rootConfigs.has(path) || /^(scripts|test)\/.+\.mjs$/s.test(path),
 	);
 	if (packagePaths.length) {
 		const manifests = new Set(
-			git(["ls-files", "-z", "--", ":(glob)packages/*/package.json"])
-				.toString("utf8")
-				.split("\0"),
+			stagedRegularFiles(":(glob)packages/*/package.json"),
 		);
 		const formattedPackages = new Map();
 		for (const path of packagePaths) {
@@ -61,6 +80,16 @@ function checkStagedFormat() {
 	}
 	if (!managed.length) return [];
 
+	if (!stagedRegularFiles(".oxfmtrc.json").length)
+		throw new Error(
+			"Staged .oxfmtrc.json is required to check staged formatting.",
+		);
+	const oxfmtCli = join(root, "node_modules/oxfmt/dist/cli.js");
+	if (!existsSync(oxfmtCli))
+		throw new Error(
+			"oxfmt is not installed. Run bun install --frozen-lockfile --ignore-scripts and retry.",
+		);
+
 	// Keep the staged config and stdin paths under the same root so Oxfmt
 	// applies its own ignores and overrides without consulting the worktree.
 	const config = stagedBlob(".oxfmtrc.json");
@@ -71,11 +100,9 @@ function checkStagedFormat() {
 		return managed.filter((path) => {
 			const input = stagedBlob(path);
 			const result = spawnSync(
-				"bun",
+				process.execPath,
 				[
-					"run",
-					"--no-env-file",
-					"oxfmt",
+					oxfmtCli,
 					`--config=${configPath}`,
 					`--stdin-filepath=${join(temp, path)}`,
 				],
@@ -89,13 +116,18 @@ function checkStagedFormat() {
 	}
 }
 
-requireNode();
-const unformatted = checkStagedFormat();
-if (unformatted.length) {
-	console.error("Staged files that did not pass Oxfmt:");
-	for (const path of unformatted) console.error(`  ${JSON.stringify(path)}`);
-	console.error(
-		"Run bun run oxfmt --write <file>, restage the intended changes, then retry.",
-	);
+try {
+	requireNode();
+	const unformatted = checkStagedFormat();
+	if (unformatted.length) {
+		console.error("Staged files that did not pass Oxfmt:");
+		for (const path of unformatted) console.error(`  ${JSON.stringify(path)}`);
+		console.error(
+			"Run node node_modules/oxfmt/dist/cli.js --write <file>, restage the intended changes, then retry.",
+		);
+		process.exitCode = 1;
+	}
+} catch (error) {
+	console.error(error.message);
 	process.exitCode = 1;
 }

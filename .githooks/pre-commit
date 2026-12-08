@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 
-branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
-if [ "$branch" = "main" ]; then
+ref="$(git symbolic-ref --quiet HEAD 2>/dev/null || true)"
+if [ "$ref" = "refs/heads/main" ]; then
 	printf '%s\n' 'Direct commits to main are blocked. Switch to dev or a feature branch.' >&2
 	exit 1
 fi

@@ -52,12 +52,16 @@ jobs:
       - run: npm run verify
       - run: node scripts/sync-audit.mjs
       - name: Smoke-test offline release
-        env:
-          RELEASE_DIR: "${{ runner.temp }}/pi-serraly-release"
         run: |
+          RUNNER_TEMP_POSIX="$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            RUNNER_TEMP_POSIX="$(cygpath -u "$RUNNER_TEMP")"
+          fi
+          SMOKE_ROOT="$(mktemp -d "${RUNNER_TEMP_POSIX}/pi-serraly-smoke.XXXXXX")"
+          trap 'rm -rf -- "$SMOKE_ROOT"' EXIT
+          RELEASE_DIR="$SMOKE_ROOT/release"
           if [[ "$RUNNER_OS" == Windows ]]; then
             RELEASE_DIR="$(cygpath -m "$RELEASE_DIR")"
           fi
-          trap 'rm -rf -- "$RELEASE_DIR"' EXIT
           node scripts/release.mjs --output "$RELEASE_DIR"
           node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$RELEASE_DIR/release.json"
