@@ -19,15 +19,17 @@ bun run release -- --output /absolute/path/to/new-release
 
 build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 无需构建，锁定的 npm 扩展使用已发布的产物。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
 
-完整 check 执行各包静态检查及根 `scripts/`、`test/` 下 `.mjs` 文件的语法、格式和类型感知 lint，并验证根资源、清单/转发/来源对齐及 npm packlist。打包检查拒绝私有主目录路径：带引号的路径按完整路径段检查主目录名，未加引号的名称遇空白即结束。打包检查还要求 PCC 包含全部原生工具和 `apply_patch` provenance，并检查原生工具的目标平台文件头。测试源码读取检查覆盖根测试、包测试和 skill 的 `scripts/test/`；Git 工作区扫描已跟踪文件，无 Git 的工作区按相同范围扫描磁盘。
+完整 `check` 执行各包静态检查及根 `scripts/`、`test/` 下 `.mjs` 文件的语法、格式和类型感知 lint。仓库检查验证根 Pi 资源为空，核对成员清单、转发入口和集成测试的注册清单，并只用[根 UPSTREAM.md](../UPSTREAM.md)核对包版本。
+
+离线 npm packlist 检查要求各包包含 `LICENSE`，拒绝私有主目录路径，并验证 PCC 原生工具及 `apply_patch` 来源记录齐全、二进制文件头与目标平台匹配。测试源码读取检查覆盖根测试、包测试和 skill 的 `scripts/test/`；Git 工作区扫描已跟踪文件，无 Git 的工作区按相同范围扫描磁盘。
 
 `--package` 运行指定包检查和根语法；完整 check 和指定 `pi-codex-conversion` 时均运行 PCC 离线校验。Code Mode host 离线校验仅检查本地固定表的结构、URL 和 SHA-256 格式；下载产物的完整性由 PCC 的 `verify:code-mode-host-assets` 在线检查。
 
 多个包的测试并行运行，日志按包顺序输出；单包测试实时输出。集成测试文件由 Node 并行运行。Statechart 的快速和完整测试命令见 [pi-pstack 开发文档](../packages/pi-pstack/README.md#development)。
 
-Oxlint 按 [公开入口约定](../AGENTS.md#implementation-principles) 检查 import specifier；相对路径不得包含重复的 `/` 分隔符或多余的 `.`、`..` 路径段。`.oxlintrc.json` 的局部覆盖会替换整条 import 规则；修改规则时需同步基础与局部配置，并从对应包目录验证。
+修改 [.oxlintrc.json](../.oxlintrc.json) 的 import 规则时，同步检查基础与局部配置。局部覆盖会替换整条规则，须从受影响的包目录验证。
 
-单包修改先运行对应 build/check/test；跨包依赖、安装或 release 工具改变时运行完整 verify。包版本跟随各自上游基线，本地差异使用 Git 提交和包内本地 changelog 记录，不要求同步抬升所有包版本；根版本仅标识可选的整仓快照。
+单包修改先运行对应的 build/check/test；跨包依赖、构建、安装或 release 工具改变时运行 `npm run verify`。
 
 不使用 Changesets、全仓发布工作流或 npm 发布命令。原生源码改变时显式运行 conversion 对应构建脚本，普通 TS 构建不重新编译跨平台原生程序。
 
@@ -35,7 +37,7 @@ Oxlint 按 [公开入口约定](../AGENTS.md#implementation-principles) 检查 i
 
 ## 测试与隔离
 
-默认删除永久测试，仅保留静态检查和一次性探针无法充分覆盖、且失败后果重要的覆盖；新增额外覆盖须由用户明确要求。不强制 TDD，不以测试数量或契约标签作为保留理由。通过公开入口或既有 seam 验证行为，不重复依赖算法，不断言源码文本或私有调用顺序。易错的编辑与顺序约束写在最近的 AGENTS.md，运行时校验留在拥有该数据的实现中。
+不默认删除现有测试。优先用静态检查和一次性探针，保留静态检查无法捕获的重要行为回归测试。用户或仓库要求时，或已有覆盖会漏掉具体回归时，再增设永久测试。通过公开入口或已有测试接口验证行为，不复制依赖算法，也不固定私有调用顺序。
 
 自动命令使用临时 HOME、XDG 和 PI_CODING_AGENT_DIR；宿主会话及工具执行夹具另用临时工作目录，构建和静态检查在源码包目录运行。环境 allowlist 不携带 provider keys、代理或真实会话路径；Node 网络拒绝覆盖子进程，允许明确本地回环夹具。结束清理自己的文件、计时器、进程和 worker。依赖安装的 registry 访问需要明确授权，其余检查和探针默认离线。
 
@@ -43,11 +45,11 @@ Oxlint 按 [公开入口约定](../AGENTS.md#implementation-principles) 检查 i
 
 完整集成测试分别加载单包入口和独立整合包，并从本地 Bun 缓存组装真实 workspace release。移动快照后，测试从已打包的 Agent Comms 目录运行 SQLite 查询，并检查原生模块从快照内部加载。运行集成测试前需先构建并准备锁定的缓存依赖；自定义缓存使用 `BUN_INSTALL_CACHE_DIR`。
 
-需要完整验证时收尾运行一次 npm run verify；迭代只跑相关检查。视觉变化查看隔离 PTY，回收通过可达性验证，不断言固定堆字节数。
+视觉变化查看隔离 PTY；通过可达性验证回收，不断言固定堆字节数。
 
 pi-ui 的行为测试通过真实 Pi 消息/终端组件、扩展事件和隔离配置文件覆盖展示、历史、交互及清理。编译入口必须经 bundled Pi loader 验证真实宿主组件得到装饰，不能仅在直接导入源码时验收；流式回收测试确认旧帧和启动 context 可回收。动画检查不得依靠每帧读取 session 历史。纯展示验收包含明暗主题、窄屏、拖选和宿主快捷键，不请求真实模型；[自动命名](../packages/pi-ui/README.md#自动会话命名)的真实模型验收遵循上述授权要求，在 sandbox TUI 检查模型选择、生成名称、手动改名和会话切换。
 
-pi-session-recap 不需要构建；使用 `bun run check -- --package pi-session-recap` 和 `bun run test -- --package pi-session-recap` 验证。包测试保留用户要求的大文本历史裁剪回归覆盖，通过公开历史构建 seam 检查 CPU 用时、UTF-8 头尾和字节预算。其余模型回包解析、历史裁剪与自动计费门控使用合成数据和假时钟一次性验证；真实验收须另获授权，在 Herdr sandbox 连续执行工具回合，再检查 `/recap` 和空闲摘要。缩短计时只能修改 sandbox 配置，不改变产品默认 30 分钟。配置 `auto: false` 可关闭后台模型请求。
+pi-session-recap 不需要构建。运行 `bun run check -- --package pi-session-recap` 和 `bun run test -- --package pi-session-recap`；[controller.test.ts](../packages/pi-session-recap/test/controller.test.ts) 已覆盖触发阈值、并发请求、失败重试与假时钟下的状态变化和清理。包测试也覆盖大文本裁剪的 CPU 用时、UTF-8 头尾和字节预算。真实模型及 Herdr TUI 验收仍需明确授权：在 Herdr sandbox 连续执行工具回合，再检查 `/recap` 和空闲摘要。缩短计时只改 sandbox 配置，不改产品默认的 30 分钟。
 
 ## 本地安装工作区
 
@@ -91,7 +93,7 @@ node --input-type=module -e 'import Database from "better-sqlite3"; const db = n
 
 没有匹配预构建的平台需要单独准备该依赖支持的原生构建工具并验证产物；不要盲目信任全部依赖脚本或把其他机器的原生文件复制过来。
 
-Pi 对本地包只登记并原地加载，不复制、不构建、不安装依赖；删除登记用 `pi remove <source>`。工作区源码从开发仓库导出，Bun 按锁文件准备依赖，不在安装目录执行 `git pull`，也不依赖 `pi update` 拉取。只有显式登记包入口才启用扩展；根包的 pi 资源数组为空，不通过安装根目录启用全部扩展。
+Pi 原地加载已登记的本地包，不替它安装依赖或构建。用 `pi remove <source>` 删除登记。在开发仓库更新源码后重新导出；不在安装目录执行 `git pull` 或用 `pi update` 拉取。
 
 更新前保留完整安装工作区的可恢复副本；若原目录仍带 `.git`，先核对未提交文件和未发布提交已在开发仓库保存，再移除安装目录的 Git 元数据。将已验证源码快照导出到新暂存目录，准备依赖、产物并离线验收，再整体替换安装工作区，保留本地数据。整个工作区作为一个 workspace 更新，可能影响多个已登记包；不按包冻结旧产物。路径不变时无需重写设置，下一次完整启动加载更新。回滚恢复完整安装工作区；如果改过登记路径，还需恢复 settings 备份。
 
@@ -103,14 +105,13 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 
 ## 可选整合包
 
-`pi-extensions` 为十四个扩展提供独立入口。默认全部启用，`pi config` 在包的 Extensions 分组中逐项列出文件，可分别开关。Reactions 首次加载会创建 `reactions.json`；不需要回复反馈时可关闭其入口。Agent Comms 的会话裁剪和 Suggestions 的预测请求默认关闭；Recap 的空闲自动摘要默认开启，会产生模型用量，已有配置保持不变。GitHub Watch 仅在显式订阅后开始监控，详见 [包 README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11)。[Schedule](../packages/pi-schedule/README.md) 仅在创建任务后计时，也可单独登记。
+[整合包 README](../packages/pi-extensions/README.md) 列出成员、启停方式和更新提示的限制。改用整合包前须获设置变更授权，备份设置并移除成员的单包登记：
 
 ```sh
-# 先备份设置，再移除全部成员的单包登记，保留所需的资源过滤：
 pi install ~/.pi/pi-Serraly/packages/pi-extensions
 ```
 
-不要让整合包与成员同时登记。只想启用部分成员时，可逐包安装，也可在整合包的资源开关中禁用不需要的入口。成员依赖和更新提示的限制见 [整合包 README](../packages/pi-extensions/README.md)。整合包自己的版本独立于成员上游基线。
+在 `pi config` 中恢复所需的资源过滤，完整重启后检查所选入口。
 
 ## Agent Comms 迁移
 
@@ -138,10 +139,12 @@ release 不构建、不联网、不改真实设置。按各包 files 清单交�
 
 ## 手动同步上游
 
-1. 从 [来源索引](../UPSTREAM.md) 核对 Howaboua 上游与当前提交，选定新提交后阅读各保留包 UPSTREAM，逐包三方对比。
+只同步 `pi-codex-conversion`、`pi-shepherdr`、`pi-agent-comms` 和 `pi-pstack`。前三个跟踪 Howaboua Agent Stuff，pstack 跟踪 Cursor Plugins。
+
+1. 从[根 UPSTREAM.md](../UPSTREAM.md)核对当前固定提交，结合包的 `CHANGELOG.local.md`，选定新提交后逐包做三方对比。
 2. 核对 peer/运行依赖、Pi/Node 基线、原生程序、WASM、profiles、远端脚本、许可和新增跨包引用。
 3. 手动合入所需变更，上游已覆盖的修复优先采用上游；保留未覆盖的修复、局部点击展开和生命周期约束。渲染主体及 Display 默认值跟随上游，不恢复未迁入包工作流。
-4. 更新来源和当前差异，文档只说明当前契约，不累积工作日志。
-5. 显式更新 Bun 锁文件，运行相关检查、完整 verify，同步不含 `.git` 的安装工作区或创建整仓快照。
+4. 在根 UPSTREAM.md 更新固定来源和版本；在 `CHANGELOG.local.md` 更新仍保留的差异及原因，删除已吸收或不再保留的条目。原始 `CHANGELOG.md` 保留上游发布历史。
+5. 依赖有变更时更新 Bun 锁文件。运行相关检查和 `npm run verify`，再按[安装工作区流程](#本地安装工作区)交付或创建[整仓快照](#可选整仓-release)。
 
 上游个人工作流不是本仓配置。各包已有配置/数据的运行行为沿用上游；工程迁移不读取或重写真实用户状态。

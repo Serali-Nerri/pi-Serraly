@@ -2,65 +2,59 @@
 
 ## 源码与职责
 
-`packages/*` 包含 11 个 workspace 包：九个独立扩展、原生技能包 pi-pstack，以及可选的 pi-extensions 整合包。Ask、Codex Provider、GitHub Watch、Live Voice 和 Reactions 通过五个锁定的 npm 依赖提供，和九个 workspace 扩展合计十四个。固定提交与版本见[来源索引](../UPSTREAM.md)。根目录协调开发与构建，不注册扩展或技能。
+`packages/*` 包含九个独立扩展、原生技能包 pi-pstack 和可选整合包 pi-extensions。Ask、Codex Provider、GitHub Watch、Live Voice 和 Reactions 使用锁定的 npm 包。根包协调构建和验证，不注册 Pi 资源。版本和固定提交见[来源索引](../UPSTREAM.md)。
 
 | 包 | 拥有 | 依赖边界 |
 | --- | --- | --- |
-| pi-codex-conversion | Codex 工具定义与执行、提示、真实 trace、Notebook、默认工具卡、资源清理 | Pi host 与 Codex Wire；Provider 可独立启用 |
+| pi-codex-conversion | Codex 工具定义与执行、提示、trace、Notebook、默认工具卡和资源清理 | Pi host 与 Codex Wire；Provider 可独立启用 |
 | pi-codex-provider | Codex 传输、重放、原生压缩、缓存与用量 | Pi host 与 Codex Wire；不要求启用 Conversion |
 | pi-live-voice | 实时语音、听写与 LAN 遥控；独立语音设置 | Pi host 与 npm 运行依赖；不要求启用 Conversion 或 Provider |
-| pi-ask | 问卷与交互状态 | 可选接入 conversion 公共协议 |
-| pi-codex-imagegen | 图像请求、产物与工具 | 可选接入 conversion 公共协议 |
+| pi-ask | 问卷与交互状态 | 可选接入 Conversion 公共协议 |
+| pi-codex-imagegen | 图像请求、产物与工具 | 可选接入 Conversion 公共协议 |
 | pi-agent-comms | Notes、历史检索、上下文窗口、共享任务板与只读 Web 查看器 | Agent Comms Core、better-sqlite3 / Node SQLite；可选接入 Conversion 与 Provider |
 | pi-shepherdr | Herdr Core fleet、agent 工具、profiles 与共享上下文 | Herdr Core 与 Codex Wire；可选接入 Conversion 与 Agent Comms |
-| pi-auto-trees | marker/prime/end 会话流程 | 可选接入 conversion 公共协议 |
-| pi-suggestions | 下一步用户请求草稿、空编辑器展示与预测请求清理 | 只依赖 Pi host；可选接入 Notes 窗口投影和 Shepherdr worker 识别 |
-| pi-github-watch | 当前会话的 GitHub Issue、PR 反馈与 Actions 运行监控、通知和清理 | 已认证的 gh CLI；可选接入 conversion 公共协议 |
-| pi-reactions | 已完成回复的反馈行、选择记录与投递 | Pi 会话条目；可选接入 PCC 开发者消息和 Notes 换窗准备协议 |
-| pi-ui | Thinking、Footer、活动完成提示、置顶用户消息、展示设置与清理 | 只依赖 Pi host，不接管工具或执行 |
-| pi-session-recap | TUI 手动/空闲 recap、历史裁剪、临时卡片与请求清理 | 只依赖公开 Pi host API；模型注册表发起独立摘要请求 |
-| pi-schedule | 当前会话的计时器、cron 通知、取消与任务面板 | 公开 Pi 消息与会话生命周期；不启动系统调度器 |
-| pi-pstack | pstack 的可显式调用技能、playbook、原则、角色参考和辅助脚本 | 原生 `pi.skills`；所需工具按工作流调用，无扩展入口 |
-| pi-extensions | 显式组合全部十四个扩展的注册入口 | workspace 与锁定的 npm 运行依赖；调用成员公开导出 |
+| pi-auto-trees | marker/prime/end 会话流程 | 可选接入 Conversion 公共协议 |
+| pi-suggestions | 下一步用户请求草稿、空编辑器展示与预测请求清理 | Pi host；可选使用 Notes 窗口投影和 Shepherdr worker 识别 |
+| pi-github-watch | 当前会话的 GitHub Issue、PR 反馈与 Actions 监控、通知和清理 | 已认证的 gh CLI；可选接入 Conversion 公共协议 |
+| pi-reactions | 已完成回复的反馈行、选择记录与投递 | Pi 会话条目；可选接入 Conversion 开发者消息和 Notes 换窗准备协议 |
+| pi-ui | Thinking、Footer、活动完成提示、置顶用户消息、自动命名与 `/rename` | Pi host，不接管工具或修改主会话消息 |
+| pi-session-recap | TUI 手动/空闲 recap、历史裁剪、临时卡片与请求清理 | 公开 Pi host API；通过模型注册表发起独立摘要请求 |
+| pi-schedule | 当前会话的计时器、cron 通知、取消与任务面板 | 公开 Pi 消息与会话生命周期；Croner 仅计算日历日期 |
+| pi-pstack | 原生技能、playbook、原则、角色参考和辅助脚本 | 通过 `pi.skills` 加载，无扩展入口 |
+| pi-extensions | 十四个扩展的转发入口 | workspace 与锁定的 npm 运行依赖；调用成员公开导出 |
 
-跨包依赖使用公开导出，不读取兄弟私有源码。宿主包是 peer，不随正式运行树安装；开发使用精确 Pi 1.8.0。工具 schema 使用 Pi 原生 schema 包。Bun 安装锁定的 npm 运行依赖：`@howaboua/pi-codex-wire@0.0.1` 提供 Codex 协议，`@howaboua/agent-comms-core@0.0.2` 提供 Comms 核心，`@howaboua/pi-browser@0.0.18` 由 Live Voice 用于浏览器集成。三者都不是 workspace 扩展，不单独向 Pi 登记。
+跨包使用公开导出。运行时由 Pi 提供宿主 peer，工具 schema 使用 Pi 原生 schema 包。Codex Wire 提供共享协议，Agent Comms Core 执行 Board 的 SQLite 操作，Live Voice 的运行依赖提供浏览器集成。这些库不作为独立入口登记。
 
-pi-extensions 显式维护成员依赖和 manifest 入口顺序。每个成员各有一个 TS 转发入口，默认全部启用，可由 `pi config` 分别开关。更新提示的边界见 [整合包 README](../packages/pi-extensions/README.md)。默认仍逐包登记，整合包不能与其成员重复加载。
+每个整合包入口转发一个成员的公开默认入口，资源过滤由 Pi 处理。依赖存在不代表扩展已启用；登记限制和更新提示见[整合包 README](../packages/pi-extensions/README.md)。
 
-Agent Comms 拥有 Notes/History、共享上下文与 Board；Shepherdr 通过 Agent Comms 的公开接口接入共享上下文与 Board，通过 Codex Wire 传递代理关系。Codex Provider 可直接与 Agent Comms 协调压缩和开发者消息，不要求启用 Conversion。可选依赖存在时不会自动加载其扩展入口。
+Shepherdr 通过 Agent Comms 的公开接口接入共享上下文和 Board，通过 Codex Wire 传递代理关系。Codex Provider 可直接与 Agent Comms 协调压缩和开发者消息，不需要启用 Conversion。
 
 ## 工具卡
 
-conversion 保留上游默认渲染、预览规则、工具命名和 Display 设置，使用宿主 pending/success/error 背景与 padding。脚本、脚本输出和每次嵌套调用独立点击展开/折叠，包括同名重复调用。Ctrl+O 沿用宿主全局控制，切换时清除局部选择；重绘、流式更新和主题变化不清除选择。补丁沿用原 renderer 和执行前缓存。
+Conversion 保留上游渲染、预览和 Display 默认值，使用宿主 pending/success/error 背景与 padding。脚本、输出及每次嵌套调用独立点击展开，重复调用同一工具也不连动。Ctrl+O 的宿主全局切换清除局部选择，重绘、流式更新和主题变化保留选择。补丁沿用原 renderer 和执行前缓存。
 
-渲染组件不得捕获完整宿主 context 或串联 lastComponent；状态只保留展开选择和当前 invalidate 回调，完整 trace 快照中已离开的调用选择及时清理。普通调用继续使用各工具的原始调用与结果渲染；嵌套 view_image 只显示标题、路径和错误，显式脚本 image(...) 的图片由宿主展示。局部点击不改变执行、trace、输出保留或历史 diff 的能力。细则由 conversion README 持有。
+组件只保留展开选择和当前 `invalidate` 回调，不捕获完整宿主 context 或串联 `lastComponent`；完整 trace 快照中消失的调用及时清理。普通嵌套调用沿用各工具的渲染。嵌套 `view_image` 只显示标题、路径和错误，脚本用 `image(...)` 显示的图片由 Pi 绘制。展开操作不改变执行、trace、输出保留或历史 diff。使用规则见 [Conversion README](../packages/pi-codex-conversion/README.md)。
 
 ## 界面
 
-pi-ui 仅在交互 TUI 安装展示。Footer 使用公开 setFooter 与事件增量维护会话用量；[Git 状态](../packages/pi-ui/README.md#git-状态) 按事件异步读取本地仓库，render 只读快照。Thinking 和 fullscreen 置顶消息没有公开 renderer 注册入口，包内隔离最小兼容适配：只装饰原生 Thinking 子组件，以及合成置顶行与点击定位；能力缺失时单项告警、其余功能继续。退出、reload 和会话替换撤销适配。
+pi-ui 只在交互 TUI 安装展示。Footer 使用公开 `setFooter` 和事件增量维护用量，[Git 状态](../packages/pi-ui/README.md#git-状态)按事件异步获取；render 只读快照。用量历史只在启动、分支切换和压缩时重建。
 
-Thinking 以连续 reasoning run 为粒度，支持标题、尾部预览、局部点击、宿主 Ctrl+T、耗时与分支历史恢复。持久化只写非模型上下文的耗时元数据。活动完成提示使用公开 entry renderer，在 agent_settled 后追加一次非模型上下文的净工作耗时和结束时刻；不改写回复，不新增计时器或历史索引。Footer 按事件刷新，不启动活动计时器；render 不遍历历史，历史只在启动/分支切换/压缩后重建。Thinking 动画只请求宿主重绘，不读取会话历史或重新构建消息。
+Thinking 和 fullscreen 置顶没有公开 renderer 入口。包内适配只装饰宿主 Thinking 子组件并合成置顶行与点击定位；能力缺失只停用该项并告警。Thinking 按连续 reasoning run 显示标题、预览和局部展开，保留宿主 Ctrl+T。动画只请求重绘，不扫描会话历史或重建消息。耗时写入非模型上下文的元数据，按分支恢复。
 
-组件不保留完整事件/渲染 context 或 lastComponent 链。布局缓存、展开选择和耗时索引有界，计时器、订阅及兼容适配均有幂等清理。配置的读取、校验和原子写入属于 pi-ui 内部，不恢复旧共享库。没有旧工具分组、消息摘要或 Markdown 改写。细则由 pi-ui README 持有。
+活动完成使用公开 entry renderer，`agent_settled` 后追加一条包含净工作耗时与结束时刻的非模型上下文记录；Footer 不为此启动计时器。会话命名通过公开模型和会话接口发起独立请求，不修改主会话消息。
+
+组件不保留完整事件/渲染 context 或 `lastComponent` 链；布局缓存、展开状态和耗时索引有界。退出、reload 或会话替换时幂等清理计时器、订阅和兼容适配。配置校验和原子写入由 pi-ui 负责。交互及设置见 [pi-ui README](../packages/pi-ui/README.md)。
 
 ## 资源与构建
 
-- pi-session-recap 使用 TS 入口；默认自动摘要在 settled 后空闲 30 分钟、3 个已完成用户 exchange 且距上次摘要新增 2 个 exchange 时请求模型。只展示临时 widget，不持久化 recap、不进入上下文；可独立配置摘要模型和关闭自动请求，详见包 README。许可随包交付。
-- pi-schedule 使用独立 TS 入口，仅在创建任务后计时。Pi 适配及能力边界见 [Schedule README](../packages/pi-schedule/README.md)。
-- conversion 保留原生工具源码/随附二进制、WASM、Code runtime 资源和许可。
-- conversion 的 Code、VM Code 与 TS Notebook 按需准备各自运行时；普通启动不要求提前下载全部可选运行时。
-- Codex Provider 的 npm 包提供已构建的 JS 入口、压缩所需的 `vendor/js-tiktoken/` 与许可。
-- Live Voice 的 npm 包提供 TS 入口、音频助手及已构建的 Node `host-settings` 导出。语音运行时按需加载。
-- Agent Comms 保留 TS 入口、历史检索 worker、Board 查看器与许可；Notes 的 better-sqlite3 和 Board 的 Node SQLite 在开发、生产安装和离线快照中均须验证数据库可加载。会话裁剪默认关闭，只由用户显式启用。
-- Suggestions 使用 TS 入口；Markdown 默认指令和原生 ESM 会话资源清理模块随包交付。预测默认关闭，配置见包 README。
-- ask、imagegen、Shepherdr、auto-trees、github-watch 使用 Pi 支持的 TS 入口；prompts、profiles、远端脚本及包内资源跟随交付。
-- pi-ui 将包内模块合为已去除类型的 `dist/index.ts` 单入口，Pi host imports 保持 external，避免原生 JS 加载绕过实际宿主组件绑定；公开类型由 `types/index.d.ts` 提供，避免消费者检查类型已擦除的运行产物。保留包许可与来源，不导入旧 pi-ui 工具渲染及框架。
-- conversion 保留上游 legacy command-backed CDP custom-tool 示例，默认不启用；用法见 [示例 README](../packages/pi-codex-conversion/examples/custom-tools/browser/README.md)。
-- pi-extensions 使用 TS 入口与成员公开包入口；成员自己的资源仍由成员包拥有。
-- pi-pstack 不需要构建；仅由原生 `pi.skills` 加载。角色、辅助脚本、资料和双份许可都归包自身，不进入整合包。
-- 不迁入上游个人 AGENTS/.pi、Changesets 发布系统、整合包自动生成流程或无关跨包原生工作流。
+- Conversion 随包交付原生源码和二进制、WASM、Code runtime 资源与许可。Code、VM Code 和 TS Notebook 按需准备运行时。上游 legacy CDP 示例默认停用，见[示例 README](../packages/pi-codex-conversion/examples/custom-tools/browser/README.md)。
+- Codex Provider 的 npm 包提供已构建 JS 入口和压缩所需的 `vendor/js-tiktoken/`。Live Voice 的 npm 包提供 TS 入口、音频助手和 Node `host-settings` 导出，语音运行时按需加载。
+- Agent Comms 交付 TS 入口、历史检索 worker 和 Board 查看器。Notes 在 Node 下使用 better-sqlite3，在 Bun 下使用内置 SQLite；Board 和查看器使用 Node SQLite。
+- pi-ui 构建为去除类型的 `dist/index.ts` 单入口。宿主导入保持 external；TS 入口保留 Pi loader 的实际组件绑定。消费者使用 `types/index.d.ts`。
+- Recap 和 Schedule 使用独立 TS 入口。Recap 卡片只存在于内存，不持久化或进入上下文；Schedule 自己拥有当前会话的计时资源。Suggestions 交付 TS 入口、Markdown 默认指令与原生 ESM 清理模块。Ask、Imagegen、Shepherdr、Auto Trees 和 GitHub Watch 使用 TS 入口及各自的包资源。
+- pi-pstack 不需要构建。技能、角色、辅助脚本、资料及两份许可由该包交付，不并入 pi-extensions。
 
-build 只生成产物，支持按包及其 workspace 构建依赖选择；check/test 不隐式构建，test 支持包对应的定向集成测试；verify 构建一次后检查、测试。release 只消费现有产物和锁定缓存，不重新构建或联网。
+构建命令、定向检查和原生验证见[开发流程](development.md#工具链与命令)。
 
 ## 完整安装工作区
 
@@ -73,11 +67,7 @@ build 只生成产物，支持按包及其 workspace 构建依赖选择；check/
   node_modules/         锁定的 npm 扩展及其他 Bun 依赖
 ```
 
-安装工作区独立于开发树，保留完整仓库文件但不含 `.git`；Git 历史只保留在开发仓库。所有包共用这一工作区，包括独立登记的 pi-ui 和 pi-session-recap。依赖安装和构建通过普通 Bun workspace 命令完成，登记、资源过滤、加载与移除属于原生 Pi。生产依赖树不携带物理宿主包；准备和整仓更新命令由 development 持有。
-
-所有成员存在并可导入，不代表被启用。默认逐包 pi install；Shepherdr 不会自动登记 Agent Comms 入口。根 manifest 不注册资源。可选整合包只有被显式登记才提供各扩展的入口，成员的加载由 Pi 资源开关控制。
-
-更新整个工作区可能同时改变多个已登记包，下次完整启动统一加载。备份与回滚以完整安装工作区和必要的 settings 为单位；安装目录不负责保存 Git 历史。
+所有包共用一个独立安装工作区，Git 历史只在开发仓库。运行依赖树不携带物理 Pi host。准备、更新与回滚见[本地安装工作区](development.md#本地安装工作区)。
 
 ## 固定版本运行树
 
@@ -87,13 +77,11 @@ build 只生成产物，支持按包及其 workspace 构建依赖选择；check/
   bun.lock
   release.json
   packages/<包名>/       清单允许的源码、dist、许可与资源
-  node_modules/          npm 扩展、其他运行依赖及树内 workspace 链接
+  node_modules/          锁定的 npm 依赖及树内 workspace 链接
 ```
 
-根 manifest 不注册扩展，安装时选择各包路径。运行依赖以及指向已交付成员的 peer 导入保留树内链接，包括可选的 conversion 集成；可导入不等于自动启用。release 不含物理 Pi host、开发工具或指向开发树的链接。目标必须是开发树之外的新绝对路径，完整组装校验后才发布，不覆写正在使用的版本。
-
-整仓 release 是可选快照。本地 release 版本来自根 package.json；各包版本保留各自上游基线，本地差异由 Git 和包内本地 changelog 标识。release.json 记录根版本与成员身份，真实设置切换不属于 release 命令。
+快照从已构建产物和离线缓存组装。`release.json` 记录根版本和成员身份，保留已交付成员之间的 peer 链接，不携带物理 Pi host、开发工具或指回开发树的链接。命令和设置切换见[可选整仓 Release](development.md#可选整仓-release)。
 
 ## 文档边界
 
-README 索引入口；本文定义职责与产物；development 定义操作；各包 README/许可定义使用与条款，各包 UPSTREAM 定义固定来源和当前差异；根 UPSTREAM 只做索引。
+[README](../README.md) 是入口索引；本文记录职责、宿主契约与产物；[开发文档](development.md) 记录操作步骤。使用和许可分别由各包 README 与许可文件说明。[根 UPSTREAM.md](../UPSTREAM.md) 记录版本、固定来源和第三方归属；七个上游衍生包的 `CHANGELOG.local.md` 只记录差异背景与当前仍保留的适配。
