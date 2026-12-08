@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+
+if [ ! -t 0 ]; then
+	saw_ref=false
+	all_deletes=true
+	while read -r local_ref local_oid remote_ref remote_oid || [ -n "$local_ref" ]; do
+		saw_ref=true
+		if [ "$local_oid" != "0000000000000000000000000000000000000000" ]; then
+			all_deletes=false
+		fi
+	done
+	if $saw_ref && $all_deletes; then
+		exit 0
+	fi
+fi
+
+top="$(git rev-parse --show-toplevel)" || exit 1
+exec node "$top/scripts/check.mjs"

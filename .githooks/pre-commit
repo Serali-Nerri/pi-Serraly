@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+
+branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+if [ "$branch" = "main" ]; then
+	printf '%s\n' 'Direct commits to main are blocked. Switch to dev or a feature branch.' >&2
+	exit 1
+fi
+
+top="$(git rev-parse --show-toplevel)" || exit 1
+exec node "$top/scripts/check-staged-format.mjs"
