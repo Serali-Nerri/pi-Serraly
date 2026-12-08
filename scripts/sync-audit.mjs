@@ -51,6 +51,8 @@ function expandIndent(line, column) {
 function visibleInlineText(text) {
 	const punctuation = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
 	const backticks = /`+/g;
+	const unmatchedBackticks = new Set();
+	let nextCommentClose = text.indexOf("-->");
 	let visible = "";
 	for (let i = 0; i < text.length;) {
 		if (text[i] === "\\" && punctuation.test(text[i + 1] ?? "")) {
@@ -60,8 +62,13 @@ function visibleInlineText(text) {
 			backticks.lastIndex = i;
 			const length = backticks.exec(text)[0].length;
 			const start = i + length;
-			let close = backticks.exec(text);
-			while (close && close[0].length !== length) close = backticks.exec(text);
+			let close = null;
+			if (!unmatchedBackticks.has(length)) {
+				close = backticks.exec(text);
+				while (close && close[0].length !== length)
+					close = backticks.exec(text);
+				if (!close) unmatchedBackticks.add(length);
+			}
 			visible += close ? text.slice(start, close.index) : text.slice(i, start);
 			i = close ? backticks.lastIndex : start;
 		} else if (text.startsWith("<!-->", i)) {
@@ -69,9 +76,15 @@ function visibleInlineText(text) {
 		} else if (text.startsWith("<!--->", i)) {
 			i += 6;
 		} else if (text.startsWith("<!--", i)) {
-			const end = text.indexOf("-->", i + 4);
-			if (end === -1) visible += text[i++];
-			else i = end + 3;
+			if (nextCommentClose !== -1 && nextCommentClose < i + 4) {
+				nextCommentClose = text.indexOf("-->", i + 4);
+			}
+			if (nextCommentClose === -1) {
+				visible += "<!--";
+				i += 4;
+			} else {
+				i = nextCommentClose + 3;
+			}
 		} else {
 			visible += text[i++];
 		}
