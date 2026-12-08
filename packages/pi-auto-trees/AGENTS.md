@@ -1,3 +1,2 @@
-- Keep `index.ts` a composition root; prompts, marker persistence, summary routing, and command orchestration retain separate owners.
-- Marker state lives in branch custom entries; semantic-leaf lookup MUST skip custom/label metadata.
+- Persist marker state in branch custom entries; skip custom and label metadata when finding the semantic leaf.
 - Summary hooks handle only navigation armed by this extension; unavailable configured models fall back visibly to Pi's current model.
