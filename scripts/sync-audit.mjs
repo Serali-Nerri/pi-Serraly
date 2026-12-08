@@ -2,6 +2,7 @@ import { lstatSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { marked } from "marked";
 import { packages, requireNode, root } from "./lib/workspace.mjs";
 
 const usage = "Usage: node scripts/sync-audit.mjs [--json | --help]";
@@ -19,343 +20,190 @@ const maintenanceByName = {
 	"pi-extensions": "本地原创",
 };
 
-const blankLine = /^[ \t]*$/;
-const quoteMarker = /^ {0,3}>/;
-const fenceMarker = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-const bulletMarker = /^( {0,3})([-*+])(?:([ \t]+)(.*)|[ \t]*)$/;
-const orderedMarker = /^( {0,3})(\d{1,9}[.)])(?:([ \t]+)(.*)|[ \t]*)$/;
-const htmlCommentEnd = /-->/;
-const htmlBlocks = [
-	[
-		/^ {0,3}<(?:pre|script|style|textarea)(?:[\s>]|$)/i,
-		/<\/(?:pre|script|style|textarea)>/i,
-	],
-	[/^ {0,3}<!--/, htmlCommentEnd],
-	[/^ {0,3}<\?/, /\?>/],
-	[/^ {0,3}<![A-Za-z]/, />/],
-	[/^ {0,3}<!\[CDATA\[/, /\]\]>/],
-	[
-		/^ {0,3}<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[\s>]|\/?>|$)/i,
-		blankLine,
-	],
-];
-
-function expandIndent(line, column) {
-	return line.replace(/^ *\t[ \t]*/, (indent) => {
-		let end = column;
-		for (const char of indent) end += char === "\t" ? 4 - (end % 4) : 1;
-		return " ".repeat(end - column);
-	});
+function htmlState() {
+	return { openComment: false, openRawTag: null };
 }
 
-function scanHtmlCommentLine(line, inComment) {
-	let hasVisible = false;
-	let open = inComment;
-	for (let i = 0; i < line.length;) {
-		if (open) {
-			const end = line.indexOf("-->", i);
-			if (end === -1) return { hasVisible, open: true };
-			i = end + 3;
-			open = false;
-		} else if (line.startsWith("<!-->", i)) {
+function isHidden(state) {
+	return state.openComment || state.openRawTag !== null;
+}
+
+// Stop at the close so an inline token's remaining Markdown can be lexed again.
+function skipHiddenHtml(html, state, start = 0) {
+	if (state.openComment) {
+		const end = html.indexOf("-->", start);
+		if (end === -1) return html.length;
+		state.openComment = false;
+		return end + 3;
+	}
+
+	const closeTag = new RegExp(`</${state.openRawTag}[ \\t]*>`, "iy");
+	for (
+		let i = html.indexOf("</", start);
+		i !== -1;
+		i = html.indexOf("</", i + 2)
+	) {
+		closeTag.lastIndex = i;
+		if (closeTag.test(html)) {
+			state.openRawTag = null;
+			return closeTag.lastIndex;
+		}
+	}
+	return html.length;
+}
+
+// Unquoted '<' can't be part of an attribute; let it start a new candidate.
+const tagRe =
+	/<\/?([A-Za-z][A-Za-z0-9-]*)(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?\/?>/y;
+const rawTag = /^(?:pre|script|style|textarea)$/i;
+
+function scanHtmlFragment(html, state) {
+	let out = "";
+	for (let i = 0; i < html.length;) {
+		if (isHidden(state)) {
+			i = skipHiddenHtml(html, state, i);
+		} else if (html[i] !== "<") {
+			const next = html.indexOf("<", i);
+			const end = next === -1 ? html.length : next;
+			out += html.slice(i, end);
+			i = end;
+		} else if (html.startsWith("<!-->", i)) {
 			i += 5;
-		} else if (line.startsWith("<!--->", i)) {
+		} else if (html.startsWith("<!--->", i)) {
 			i += 6;
-		} else if (line.startsWith("<!--", i)) {
+		} else if (html.startsWith("<!--", i)) {
 			i += 4;
-			open = true;
+			state.openComment = true;
 		} else {
-			const next = line.indexOf("<!--", i);
-			const slice = next === -1 ? line.slice(i) : line.slice(i, next);
-			if (slice.trim()) hasVisible = true;
-			if (next === -1) return { hasVisible, open: false };
-			i = next;
-		}
-	}
-	return { hasVisible, open };
-}
+			let endMarker;
+			if (html.startsWith("<![CDATA[", i)) endMarker = "]]>";
+			else if (html.startsWith("<?", i)) endMarker = "?>";
+			else if (html[i + 1] === "!" && /[A-Za-z]/.test(html[i + 2] ?? ""))
+				endMarker = ">";
 
-function visibleInlineText(text) {
-	const punctuation = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
-	const backticks = /`+/g;
-	const unmatchedBackticks = new Set();
-	let nextCommentClose = text.indexOf("-->");
-	let visible = "";
-	for (let i = 0; i < text.length;) {
-		if (text[i] === "\\" && punctuation.test(text[i + 1] ?? "")) {
-			visible += text[i + 1];
-			i += 2;
-		} else if (text[i] === "`") {
-			backticks.lastIndex = i;
-			const length = backticks.exec(text)[0].length;
-			const start = i + length;
-			let close = null;
-			if (!unmatchedBackticks.has(length)) {
-				close = backticks.exec(text);
-				while (close && close[0].length !== length)
-					close = backticks.exec(text);
-				if (!close) unmatchedBackticks.add(length);
-			}
-			visible += close ? text.slice(start, close.index) : text.slice(i, start);
-			i = close ? backticks.lastIndex : start;
-		} else if (text.startsWith("<!-->", i)) {
-			i += 5;
-		} else if (text.startsWith("<!--->", i)) {
-			i += 6;
-		} else if (text.startsWith("<!--", i)) {
-			if (nextCommentClose !== -1 && nextCommentClose < i + 4) {
-				nextCommentClose = text.indexOf("-->", i + 4);
-			}
-			if (nextCommentClose === -1) {
-				visible += "<!--";
-				i += 4;
-			} else {
-				i = nextCommentClose + 3;
-			}
-		} else {
-			visible += text[i++];
-		}
-	}
-	return visible;
-}
-
-function openingBlock(line, inParagraph) {
-	if (blankLine.test(line)) return { type: "break" };
-	const quote = quoteMarker.exec(line);
-	if (quote) return { type: "blockquote", width: quote[0].length };
-	const fence = fenceMarker.exec(line);
-	if (fence && (fence[1][0] === "~" || !fence[2].includes("`")))
-		return { type: "fence", marker: fence[1] };
-	const html = htmlBlocks.find(([open]) => open.test(line));
-	if (html) return { type: "html", end: html[1] };
-	const heading = /^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)/.exec(line);
-	if (heading) {
-		const [, level, content = ""] = heading;
-		const text = content.replace(/(?:^|[ \t]+)#+[ \t]*$/, "").trim();
-		return { type: "heading", heading: `${level} ${text}`, text };
-	}
-	if (
-		(inParagraph && /^ {0,3}(?:=+|-+)[ \t]*$/.test(line)) ||
-		/^ {0,3}(?:(\*[ \t]*){3,}|(-[ \t]*){3,}|(_[ \t]*){3,})$/.test(line)
-	)
-		return { type: "break" };
-
-	const list = bulletMarker.exec(line) ?? orderedMarker.exec(line);
-	if (!list) return;
-	const [, leading, marker, , rest = ""] = list;
-	if (
-		inParagraph &&
-		(blankLine.test(rest) ||
-			(marker.length > 1 && Number.parseInt(marker, 10) !== 1))
-	)
-		return;
-	return { type: "listItem", width: leading.length + marker.length, marker };
-}
-
-// Retain only audit-relevant events. The open leaf belongs to the innermost container.
-function scanMarkdown(markdown) {
-	const events = [];
-	const containers = [];
-	let fence;
-	let htmlBlock;
-	let inParagraph = false;
-
-	function appendParagraph(line) {
-		const item = containers.at(-1);
-		if (item?.type === "listItem") item.paragraphLines.push(line);
-		inParagraph = true;
-	}
-
-	function finishParagraph() {
-		if (!inParagraph) return;
-		const item = containers.at(-1);
-		if (item?.type === "listItem") {
-			item.hasVisibleText ||= Boolean(
-				visibleInlineText(item.paragraphLines.join("\n")).trim(),
-			);
-			item.paragraphLines.length = 0;
-		}
-		inParagraph = false;
-	}
-
-	const rawLines = markdown.split(/\r\n?|\n/);
-	for (let lineNumber = 0; lineNumber < rawLines.length; lineNumber++) {
-		const raw = rawLines[lineNumber];
-		let column = 0;
-		let line = expandIndent(raw, column);
-		function consume(width) {
-			column += width;
-			line = expandIndent(line.slice(width), column);
-		}
-		function consumeQuote(width) {
-			consume(width);
-			if (line.startsWith(" ")) consume(1);
-		}
-
-		let matched = 0;
-		for (; matched < containers.length; matched++) {
-			const container = containers[matched];
-			if (container.type === "blockquote") {
-				const quote = quoteMarker.exec(line);
-				if (!quote) break;
-				consumeQuote(quote[0].length);
-			} else if (blankLine.test(line)) {
-				if (container.justOpenedEmpty) break;
-			} else {
-				if (!line.startsWith(" ".repeat(container.indent))) break;
-				consume(container.indent);
-				container.justOpenedEmpty = false;
-			}
-		}
-		if (matched < containers.length) {
-			// Only paragraph text can continue after a missing container prefix.
-			if (inParagraph && !openingBlock(line, false)) {
-				appendParagraph(line);
+			if (endMarker) {
+				const end = html.indexOf(endMarker, i + 2);
+				i = end === -1 ? html.length : end + endMarker.length;
 				continue;
 			}
-			finishParagraph();
-			containers.length = matched;
-			fence = undefined;
-			htmlBlock = undefined;
-		}
 
-		for (;;) {
-			if (fence) {
-				const close = fenceMarker.exec(line);
+			tagRe.lastIndex = i;
+			const tag = tagRe.exec(html);
+			if (tag) {
 				if (
-					close &&
-					close[1][0] === fence[0] &&
-					close[1].length >= fence.length &&
-					blankLine.test(close[2])
+					html[i + 1] !== "/" &&
+					!tag[0].endsWith("/>") &&
+					rawTag.test(tag[1])
 				)
-					fence = undefined;
-				break;
+					state.openRawTag = tag[1].toLowerCase();
+				i = tagRe.lastIndex;
+			} else {
+				out += "<";
+				i++;
 			}
-			const block = htmlBlock ? undefined : openingBlock(line, inParagraph);
-			const htmlEnd =
-				htmlBlock ?? (block?.type === "html" ? block.end : undefined);
-			if (htmlEnd) {
-				finishParagraph();
-				if (htmlEnd === htmlCommentEnd) {
-					const result = scanHtmlCommentLine(
-						line,
-						htmlBlock === htmlCommentEnd,
-					);
-					htmlBlock = result.open ? htmlCommentEnd : undefined;
-					const item = containers.at(-1);
-					if (result.hasVisible && item?.type === "listItem")
-						item.hasVisibleText = true;
-				} else {
-					htmlBlock = htmlEnd.test(line) ? undefined : htmlEnd;
-				}
-				break;
-			}
-			if (!block) {
-				if (!inParagraph && line.startsWith("    ")) break;
-				if (!containers.length && /^ {0,3}\|/.test(line))
-					events.push({ type: "tableLine", line: line.trim(), lineNumber });
-				appendParagraph(line);
-				break;
-			}
-
-			finishParagraph();
-			if (block.type === "blockquote") {
-				consumeQuote(block.width);
-				containers.push({ type: "blockquote" });
-				continue;
-			}
-			if (block.type === "listItem") {
-				consume(block.width);
-				const empty = blankLine.test(line);
-				const spaces = /^ */.exec(line)[0].length;
-				const padding = empty || spaces >= 5 ? 1 : spaces;
-				consume(padding);
-				const item = {
-					type: "listItem",
-					indent: block.width + padding,
-					depth:
-						1 +
-						(containers.findLast(({ type }) => type === "listItem")?.depth ??
-							0),
-					inBlockquote: containers.some(({ type }) => type === "blockquote"),
-					justOpenedEmpty: empty,
-					hasVisibleText: false,
-					paragraphLines: [],
-					firstLineRest: line,
-					marker: block.marker,
-				};
-				events.push(item);
-				containers.push(item);
-				continue;
-			}
-			if (block.type === "fence") fence = block.marker;
-			if (block.type === "heading") {
-				const item = containers.at(-1);
-				if (!item) events.push(block);
-				else if (item.type === "listItem")
-					item.hasVisibleText ||= Boolean(visibleInlineText(block.text).trim());
-			}
-			break;
 		}
 	}
-	finishParagraph();
-	return events;
+	return out;
 }
 
-function upstreamSection(events, heading) {
-	const matches = (event) =>
-		event.type === "heading" && event.heading === heading;
-	const start = events.findIndex(matches);
-	if (start === -1 || start !== events.findLastIndex(matches))
-		throw new Error(`UPSTREAM.md: expected one ${heading} section`);
-	const end = events.findIndex(
-		(event, index) => index > start && event.type === "heading",
-	);
-	return events.slice(start + 1, end === -1 ? events.length : end);
-}
+function visibleInline(tokens, state = htmlState(), visit) {
+	let out = "";
+	function append(inline) {
+		for (const token of inline) {
+			if (isHidden(state)) {
+				const end = skipHiddenHtml(token.raw, state);
+				if (end < token.raw.length)
+					append(marked.Lexer.lexInline(token.raw.slice(end)));
+				continue;
+			}
 
-function tableCells(line) {
-	return line
-		.replace(/^\||\|$/g, "")
-		.split("|")
-		.map((cell) => cell.trim());
-}
-
-function auditedRows(events, heading, expectedVersions) {
-	const label = `UPSTREAM.md (${heading})`;
-	const rows = new Map();
-	const runs = [];
-	let current = [];
-	for (const event of upstreamSection(events, heading)) {
-		if (event.type !== "tableLine") {
-			if (current.length) runs.push(current);
-			current = [];
-			continue;
+			visit?.(token, out);
+			switch (token.type) {
+				case "text":
+					if (token.tokens) append(token.tokens);
+					else out += token.text;
+					break;
+				case "image":
+					if (token.tokens?.length) append(token.tokens);
+					else out += token.text ?? "";
+					break;
+				case "codespan":
+				case "escape":
+					out += token.text;
+					break;
+				case "strong":
+				case "em":
+				case "del":
+				case "link":
+					append(token.tokens ?? []);
+					break;
+				case "html":
+					out += scanHtmlFragment(token.raw ?? token.text, state);
+					break;
+			}
 		}
-		const prev = current.at(-1);
-		if (prev && event.lineNumber !== prev.lineNumber + 1) {
-			runs.push(current);
-			current = [];
-		}
-		current.push(event);
 	}
-	if (current.length) runs.push(current);
-	const tables = runs.filter((run) => {
-		if (run.length < 2) return false;
-		const header = tableCells(run[0].line);
-		const delimiter = tableCells(run[1].line);
-		return (
-			delimiter.length >= 1 &&
-			header.length === delimiter.length &&
-			delimiter.every((cell) => /^:?-+:?$/.test(cell))
+	append(tokens);
+	return out;
+}
+
+function* visibleListItems(items, state) {
+	for (const item of items) {
+		if (isHidden(state)) scanHtmlFragment(item.raw, state);
+		else yield item;
+	}
+}
+
+function* visibleTopLevelTokens(tokens) {
+	const docState = htmlState();
+	for (const token of tokens) {
+		if (token.type === "html") {
+			scanHtmlFragment(token.raw, docState);
+		} else if (!isHidden(docState)) {
+			yield token;
+		} else if (token.type === "list") {
+			const items = [...visibleListItems(token.items, docState)];
+			if (items.length) yield { ...token, items };
+		} else {
+			scanHtmlFragment(token.raw, docState);
+		}
+	}
+}
+
+function upstreamSection(tokens, depth, title) {
+	const matches = (token) =>
+		token.type === "heading" &&
+		token.depth === depth &&
+		visibleInline(token.tokens ?? []).trim() === title;
+	const start = tokens.findIndex(matches);
+	if (start === -1 || start !== tokens.findLastIndex(matches))
+		throw new Error(
+			`UPSTREAM.md: expected one ${"#".repeat(depth)} ${title} section`,
 		);
-	});
+	const end = tokens.findIndex(
+		(token, index) => index > start && token.type === "heading",
+	);
+	return tokens.slice(start + 1, end === -1 ? tokens.length : end);
+}
+
+function auditedRows(tokens, depth, title, expectedVersions, minColumns) {
+	const label = `UPSTREAM.md (${"#".repeat(depth)} ${title})`;
+	const tables = upstreamSection(tokens, depth, title).filter(
+		(token) => token.type === "table",
+	);
 	if (tables.length !== 1)
 		throw new Error(`${label}: expected one Markdown table`);
-	for (const { line } of tables[0].slice(2)) {
-		const [nameCell = "", versionCell, maintenance, sourceCell] =
-			tableCells(line);
-		const name = nameCell.replace(/^`|`$/g, "");
+	const [table] = tables;
+	if (table.header.length < minColumns)
+		throw new Error(
+			`${label}: expected at least ${minColumns} rendered table columns`,
+		);
+
+	const rows = new Map();
+	for (const row of table.rows) {
+		const [name = "", versionCell, maintenance, sourceCell] = row
+			.slice(0, table.header.length)
+			.map((cell) => visibleInline(cell.tokens).trim());
 		const version = versionCell?.split(/[;；(（]/, 1)[0].trim();
 		if (!expectedVersions.has(name))
 			throw new Error(`${label}: unexpected package ${name}`);
@@ -376,15 +224,137 @@ function auditedRows(events, heading, expectedVersions) {
 	return [...rows.values()];
 }
 
+const githubTree = /https:\/\/github\.com\/[^/\s)]+\/[^/\s)]+\/tree\//;
+
+function looksPinned(tokens) {
+	let hasPin = false;
+	const text = visibleInline(tokens, htmlState(), (token, prefix) => {
+		hasPin ||=
+			(token.type === "link" && token.href.search(githubTree) === 0) ||
+			(token.type === "codespan" && prefix.endsWith(" @ "));
+	});
+	return hasPin || githubTree.test(text);
+}
+
+function withoutEmptyHtml(tokens) {
+	const state = htmlState();
+	return tokens.filter(
+		(token) =>
+			token.type !== "html" ||
+			scanHtmlFragment(token.raw, state).trim() ||
+			isHidden(state),
+	);
+}
+
+function auditedBaselines(tokens, referencedSources) {
+	const baselines = new Map();
+	const pinOwners = new Map();
+	for (const list of upstreamSection(tokens, 3, "源码基线")) {
+		if (list.type !== "list" || list.ordered) continue;
+		for (const item of list.items) {
+			const state = htmlState();
+			const first = item.tokens.find(
+				(token) =>
+					token.type !== "space" &&
+					(token.type !== "html" || scanHtmlFragment(token.raw, state).trim()),
+			);
+			if (
+				isHidden(state) ||
+				(first?.type !== "text" && first?.type !== "paragraph")
+			)
+				continue;
+
+			const [label, ...definition] = withoutEmptyHtml(first.tokens ?? []);
+			if (label?.type !== "strong") continue;
+			const source = visibleInline(label.tokens ?? []).trim();
+			if (!referencedSources.has(source) && !looksPinned(definition)) continue;
+
+			const [separator, link] = definition;
+			const [labelRepository, labelCommit, extra] =
+				link?.type === "link" ? withoutEmptyHtml(link.tokens) : [];
+			const repository =
+				labelRepository?.type === "text" &&
+				/^([\w.-]+\/[\w.-]+) @ $/.exec(labelRepository.text)?.[1];
+			const commit = labelCommit?.type === "codespan" && labelCommit.text;
+			const urlPin =
+				link?.type === "link" &&
+				/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/tree\/([0-9a-fA-F]{40})(?:\/[^\s)#?]*)?$/.exec(
+					link.href,
+				);
+			if (
+				separator?.type !== "text" ||
+				!/^[:：]\s*$/.test(separator.text) ||
+				extra ||
+				!repository ||
+				repository !== urlPin?.[1] ||
+				commit !== urlPin?.[2]
+			)
+				throw new Error(
+					`UPSTREAM.md: ${source} requires a GitHub tree link matching its displayed repository and 40-hex commit`,
+				);
+
+			if (baselines.has(source))
+				throw new Error(`UPSTREAM.md: duplicate source baseline ${source}`);
+			const pin = `${repository} @ ${commit}`;
+			const pinKey = pin.toLowerCase();
+			if (pinOwners.has(pinKey))
+				throw new Error(
+					`UPSTREAM.md: ${source} and ${pinOwners.get(pinKey)} share source pin ${pin}`,
+				);
+			pinOwners.set(pinKey, source);
+			baselines.set(source, { source, repository, commit });
+		}
+	}
+	return baselines;
+}
+
 function sourceName(sourceCell) {
 	return sourceCell?.split(/[;；]/, 1)[0].trim();
 }
 
+function countList(list, parentState = htmlState()) {
+	let count = 0;
+	for (const item of visibleListItems(list.items, parentState)) {
+		const state = htmlState();
+		let hasVisible = false;
+		for (const token of item.tokens) {
+			switch (token.type) {
+				case "list":
+					count += countList(token, state);
+					break;
+				case "text":
+				case "paragraph":
+				case "heading":
+					if (visibleInline(token.tokens ?? [token], state).trim())
+						hasVisible = true;
+					break;
+				case "html":
+					if (scanHtmlFragment(token.raw, state).trim()) hasVisible = true;
+					break;
+				case "table":
+					for (const row of [token.header, ...token.rows]) {
+						for (const cell of row) {
+							if (visibleInline(cell.tokens, state).trim()) hasVisible = true;
+						}
+					}
+					break;
+				default:
+					if (isHidden(state)) scanHtmlFragment(token.raw, state);
+			}
+		}
+		if (hasVisible) count++;
+	}
+	return count;
+}
+
 function countLocalChanges(changelog) {
-	return scanMarkdown(changelog).filter(
-		(event) =>
-			event.type === "listItem" && !event.inBlockquote && event.hasVisibleText,
-	).length;
+	let count = 0;
+	for (const token of visibleTopLevelTokens(
+		marked.lexer(changelog, { gfm: true }),
+	)) {
+		if (token.type === "list") count += countList(token);
+	}
+	return count;
 }
 
 export async function auditSync({ rootDir = root } = {}) {
@@ -408,11 +378,15 @@ export async function auditSync({ rootDir = root } = {}) {
 		if (!byName.has(name)) throw new Error(`Missing workspace package ${name}`);
 	}
 
-	const events = scanMarkdown(upstream);
+	const tokens = [
+		...visibleTopLevelTokens(marked.lexer(upstream, { gfm: true })),
+	];
 	const workspaceRows = auditedRows(
-		events,
-		"## 工作区包",
+		tokens,
+		2,
+		"工作区包",
 		new Map(workspaces.map(({ name, manifest }) => [name, manifest.version])),
+		4,
 	);
 	const referencedSources = new Set(
 		workspaceRows
@@ -422,45 +396,7 @@ export async function auditSync({ rootDir = root } = {}) {
 			)
 			.map(({ sourceCell }) => sourceName(sourceCell)),
 	);
-	const baselines = new Map();
-	const pinOwners = new Map();
-	for (const item of upstreamSection(events, "### 源码基线")) {
-		if (
-			item.type !== "listItem" ||
-			item.depth !== 1 ||
-			item.inBlockquote ||
-			item.marker !== "-"
-		)
-			continue;
-		const entry = /^\*\*([^*]+)\*\*(.*)$/.exec(item.firstLineRest);
-		if (!entry) continue;
-		const [, source, definition] = entry;
-		if (
-			!referencedSources.has(source) &&
-			!definition.includes(" @ `") &&
-			!/https:\/\/github\.com\/[^/\s)]+\/[^/\s)]+\/tree\//.test(definition)
-		)
-			continue;
-		const match =
-			/^[：:]\s*\[([\w.-]+\/[\w.-]+) @ `([0-9a-fA-F]{40})`\]\(https:\/\/github\.com\/\1\/tree\/\2(?:\/[^\s)#?]*)?\)/.exec(
-				definition,
-			);
-		if (!match)
-			throw new Error(
-				`UPSTREAM.md: ${source} requires a GitHub tree link matching its displayed repository and 40-hex commit`,
-			);
-		const [, repository, commit] = match;
-		if (baselines.has(source))
-			throw new Error(`UPSTREAM.md: duplicate source baseline ${source}`);
-		const pin = `${repository} @ ${commit}`;
-		const pinKey = pin.toLowerCase();
-		if (pinOwners.has(pinKey))
-			throw new Error(
-				`UPSTREAM.md: ${source} and ${pinOwners.get(pinKey)} share source pin ${pin}`,
-			);
-		pinOwners.set(pinKey, source);
-		baselines.set(source, { source, repository, commit });
-	}
+	const baselines = auditedBaselines(tokens, referencedSources);
 
 	const workspacePackages = [];
 	for (const { name, version, maintenance, sourceCell } of workspaceRows) {
@@ -519,7 +455,7 @@ export async function auditSync({ rootDir = root } = {}) {
 				`packages/pi-extensions/package.json: npm pin for ${name} does not match the root manifest`,
 			);
 	}
-	const npmExtensions = auditedRows(events, "## 锁定的 npm 扩展", pins).map(
+	const npmExtensions = auditedRows(tokens, 2, "锁定的 npm 扩展", pins, 2).map(
 		({ name, version }) => ({ name, version }),
 	);
 	return {
