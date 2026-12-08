@@ -1,1 +1,3 @@
 openai/codex b545c94041017d000e2c8b2f6272705d21b85dfb
+openai/codex 40eac3ce8a transparent_background defaults to opaque unless explicitly true
+openai/codex 6ea62c4396 resolve proxy and no_proxy for each redirect destination

@@ -18,11 +18,11 @@ Pi keeps its sessions, project context, skills and UI. The model gets the dialec
 
 Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
 
-Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) for realtime voice, dictation and remote browser control, or [Imagegen](../pi-codex-imagegen) for image generation. Web search is an external extension.
+Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) for realtime voice, dictation and remote browser control, or `pi-codex-imagegen` for image generation. Web search is an external extension.
 
 ## Install
 
-Prepare the [local installation workspace](../../docs/development.md#本地安装工作区), then register the package from that workspace:
+Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register the package from that workspace:
 
 ```bash
 pi install ~/.pi/pi-Serraly/packages/pi-codex-conversion
@@ -40,7 +40,7 @@ Provider features that previously lived in this package now require [Pi Codex Pr
 
 Built-in voice and dictation have moved to [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1). Use `/live-voice` there.
 
-Saved **Structured** settings switch to **VM Code** automatically. If your old settings enable Notes, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) or explicitly set `compaction.continuity` to `"compaction"` in the legacy settings file.
+Saved **Structured** settings switch to **VM Code** automatically. If your old settings enable Notes, install Agent Comms or explicitly set `compaction.continuity` to `"compaction"` in the legacy settings file.
 
 ## Reference
 
@@ -114,7 +114,7 @@ Press **Ctrl+O** to expand tool output and see the available source, output and 
 <a name="context-management"></a>
 <a name="cache-diagnostics"></a>
 
-For compaction, cache diagnostics and usage, see [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1). For notes, history, context-window rollover and shared agent context, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) and use `/notes`.
+For compaction, cache diagnostics and usage, see [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1). For notes, history, context-window rollover and shared agent context, install Agent Comms and use `/notes`; see its `docs/NOTES.md` guide.
 
 <a name="code-mode-and-custom-tools"></a>
 

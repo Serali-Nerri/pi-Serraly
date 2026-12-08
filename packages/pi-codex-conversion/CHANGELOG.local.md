@@ -1,4 +1,4 @@
-# Local changes ([baseline](../../UPSTREAM.md), [upstream history](./CHANGELOG.md))
+# Local changes (baseline in repository root `UPSTREAM.md`, [upstream history](./CHANGELOG.md))
 
 - **Pi tool selection.** Keep the user's selected `read`, `bash`, `find`, `grep` and `ls` as fallbacks. Hide them from nested tools only when `exec_command` is callable, and carry the hidden declarations through the provider layout for replay and compaction.
 - **Session ownership.** Direct and nested shells get the five current-session `PI_*` variables instead of inheriting stale values. Copy UTF-16 replay tails so small receipts do not retain the full command output. Aborted runs discard late context briefings, shell delivery, binding inventories and execution-host startup results.

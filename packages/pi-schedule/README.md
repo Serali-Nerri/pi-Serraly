@@ -12,7 +12,7 @@ From a prepared installation workspace, not the development checkout:
 pi install ./packages/pi-schedule
 ```
 
-Follow the [workspace installation instructions](../../README.md). Loading the extension starts no timers and needs no account or network access. It registers one tool, `schedule`, and two commands, `/schedule` and `/tasks`. Scheduled instructions use the session's normal agent and permissions.
+For workspace installation, see the repository's `docs/development.md` (本地安装工作区). Loading the extension starts no timers and needs no account or network access. It registers one tool, `schedule`, and two commands, `/schedule` and `/tasks`. Scheduled instructions use the session's normal agent and permissions.
 
 Models receive the `schedule` tool's description and parameter schema. The tool adds no summary or rules to Pi's default system prompt.
 
@@ -73,9 +73,9 @@ Cancellation does not send the timer's prompt or another cancellation wake-up. T
 - `ExactTiming`: defaults to false. Use true only when the user explicitly requires an exact wall-clock boundary. It disables the per-schedule jitter, not event-loop or operating-system delays.
 - `@every` accepts a Go-style duration such as `@every 1h30m`. It has no jitter. Durations are truncated to whole seconds with a minimum of one second: `1500ms`, `500ms`, `0s` and `-1s` all produce a one-second interval. Use a positive duration appropriate for the work. Units are `ns`, `us`/`µs`/`μs`, `ms`, `s`, `m`, `h`.
 
-**Jitter window.** Calendar cron normally spreads each trigger within its scheduled minute. When day-of-month, month and weekday are wildcards, check the first three slots from midnight on 1970-01-01. If the first slot is exactly at midnight and both gaps are equal, positive and under 24 hours, use that gap as the window. The window check uses the specified IANA timezone, or UTC for default/local schedules; actual slots still use the schedule's timezone. For example, `*/30 * * * *` uses 30 minutes; `0 9 * * *` and `15 * * * *` use one minute. No next slot, `ExactTiming: true` and `@every` all give zero jitter.
+**Jitter window.** Calendar cron normally spreads each trigger within its scheduled minute. When day-of-month, month and weekday are wildcards, check the first three slots from midnight on 1970-01-01. If the first slot is exactly at midnight and both gaps are equal, positive and under 24 hours, use that gap as the window. The window check uses the specified IANA timezone, or UTC for default/local schedules; actual slots still use the schedule's timezone. For example, `*/30 * * * *` uses 30 minutes; `0 9 * * *` and `15 * * * *` use one minute. Jitter is zero if the 1970-01-01 reference-epoch calculation finds no slot, or when using `ExactTiming: true` or `@every`. Creation rejects a schedule with no future slot.
 
-**Stable offset.** Hash the UTF-8 seed `sessionId_taskId_expression_prompt` with FNV-1a-64. Take the unsigned hash modulo the window in nanoseconds, then truncate to milliseconds. The offset stays fixed for the lifetime of the schedule; Croner handles calendar dates and DST.
+**Stable offset.** Hash the UTF-8 seed `sessionId_taskId_expression_prompt` with FNV-1a-64, using the trimmed cron expression and the prompt as supplied. Take the unsigned hash modulo the window in nanoseconds, then truncate to milliseconds. The offset stays fixed for the lifetime of the schedule; Croner handles calendar dates and DST.
 
 ## Manage schedules
 

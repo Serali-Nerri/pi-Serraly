@@ -15,7 +15,7 @@
 | pi-codex-imagegen | 0.0.19 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
 | pi-ui | 0.3.0 | 本地原创 | 本仓 UI 抽取；[第三方归属](#第三方归属) |
 | pi-session-recap | 0.1.0 | 本地原创 | 独立 Pi 扩展；[Codex 参考与归属](#第三方归属) |
-| pi-schedule | 0.1.0 | 本地原创 | 独立 TypeScript 实现；日历解析使用 MIT 的 [Croner](https://github.com/Hexagon/croner) 11.0.1 |
+| pi-schedule | 0.1.0 | 本地原创 | 独立 TypeScript 实现；日历解析使用 [Croner](https://github.com/Hexagon/croner) 11.0.1 (MIT)，参数校验使用 `@earendil-works/pi-schema` 1.8.0 (MIT) |
 | pi-extensions | 0.4.0 | 本地原创 | [整合包模式参考](#第三方归属)，成员和转发入口由本仓维护 |
 
 ### 源码基线
@@ -29,7 +29,7 @@
 
 ### 第三方归属
 
-- **Imagegen**：历史 Codex 契约来自 [openai/codex @ `b545c94041017d000e2c8b2f6272705d21b85dfb`](https://github.com/openai/codex/tree/b545c94041017d000e2c8b2f6272705d21b85dfb) 的 `codex-rs/ext/image-generation/`、`codex-rs/codex-api/src/endpoint/images.rs` 和 `codex-rs/codex-api/src/images.rs`。包内 `upstream/` 只保留 [REVISION](packages/pi-codex-imagegen/upstream/REVISION) 和 [LICENSE](packages/pi-codex-imagegen/upstream/LICENSE)，不包含 Rust 客户端。
+- **Imagegen**：历史 Codex 契约来自 [openai/codex @ `b545c94041017d000e2c8b2f6272705d21b85dfb`](https://github.com/openai/codex/tree/b545c94041017d000e2c8b2f6272705d21b85dfb) 的 `codex-rs/ext/image-generation/`、`codex-rs/codex-api/src/endpoint/images.rs` 和 `codex-rs/codex-api/src/images.rs`。另参考 [`40eac3ce8a`](https://github.com/openai/codex/commit/40eac3ce8a)（背景默认不透明，仅在 `transparent_background` 显式为 `true` 时透明）和 [`6ea62c4396`](https://github.com/openai/codex/commit/6ea62c4396)（每次重定向按目标重新解析代理和 `no_proxy`）。包内 `upstream/` 只保留 [REVISION](packages/pi-codex-imagegen/upstream/REVISION) 和 [LICENSE](packages/pi-codex-imagegen/upstream/LICENSE)，不包含 Rust 客户端。
 - **UI 展示**：从本仓 `c3e3585232ca4b9ae709fe980d78ff345baceb0e` 的 `extensions/pi-ui` 抽取显示功能，活动完成提示另取自同一提交的 `state/activity-completion.ts`。Thinking 和 Footer 的早期归属（pi-cc-extensions、pi-compact-thinking、claude-style-tools）保留在包内 `licenses/`。Git 段改编自 [OldSuns/pi-open-tui 0.4.5 @ `d1b0cb423e71022094d9b6628583883dc4376a01`](https://github.com/OldSuns/pi-open-tui/tree/d1b0cb423e71022094d9b6628583883dc4376a01/extensions/open-tui) 的 `git.ts`、`footer.ts`、`icons.ts` 和 `utils.ts`；其 porcelain 解析参考 [pi-zentui](https://github.com/lmilojevicc/pi-zentui)。见 [MIT 归属](packages/pi-ui/licenses/pi-open-tui-LICENSE)。
 - **UI 会话命名**：指令、最近消息组织和 960 字节预算改编自 [openai/codex @ `5943d7acdf01b293c950397844dd37aa70779df4`](https://github.com/openai/codex/blob/5943d7acdf01b293c950397844dd37aa70779df4/codex-rs/tui/src/app/thread_title.rs)。请求和交互使用 Pi 接口；见 [Apache-2.0](packages/pi-ui/licenses/openai-codex-LICENSE) 和 [NOTICE](packages/pi-ui/licenses/openai-codex-NOTICE)。
 - **Recap**：参考 [openai/codex @ `69231e119bfca0b14453515e97d99688ce1c47c9`](https://github.com/openai/codex/tree/69231e119bfca0b14453515e97d99688ce1c47c9) 的 `codex-rs/context-fragments/src/recap_prompt.rs`（提示词和预算）、`codex-rs/tui/src/app/recap_history.rs`（历史选择）和 `codex-rs/tui/src/app/recap.rs`（空闲门槛与重试）。Pi 控制器和界面为本仓实现；见 [Apache-2.0](packages/pi-session-recap/licenses/Apache-2.0.txt) 和 [NOTICE](packages/pi-session-recap/NOTICE)。

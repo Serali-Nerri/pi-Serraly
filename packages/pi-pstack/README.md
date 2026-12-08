@@ -12,7 +12,7 @@ Requires Pi 1.7.0 or newer. From a prepared independent installation workspace, 
 pi install ~/.pi/pi-Serraly/packages/pi-pstack
 ```
 
-See [workspace preparation and rollback](../../docs/development.md#本地安装工作区). Pi loads the package from that path; it does not install local package dependencies. This package is not part of `pi-extensions`.
+See the repository's `docs/development.md` (本地安装工作区) for workspace preparation and rollback. Pi loads the package from that path; it does not install local package dependencies. This package is not part of `pi-extensions`.
 
 ## Use
 
@@ -21,7 +21,7 @@ See [workspace preparation and rollback](../../docs/development.md#本地安装�
 /skill:poteto-help Which skill should I use to review this branch?
 ```
 
-Pi expands `/skill:<name>` only at the start of a message. Invoke a standalone skill there, or name a [playbook](skills/poteto-mode/playbooks/) in the main skill's task. The [guide](docs/guide/README.md) is retained verbatim from upstream Cursor documentation for workflow concepts. Follow this README and [`/skill:poteto-help`](skills/poteto-help/SKILL.md) for Pi invocation.
+Pi expands `/skill:<name>` only at the start of a message. Invoke a standalone skill there, or name a [playbook](skills/poteto-mode/playbooks/) in the main skill's task. The [guide](docs/guide/README.md) retains the upstream Cursor documentation for workflow concepts; links to material not shipped here point to the pinned upstream. Follow this README and [`/skill:poteto-help`](skills/poteto-help/SKILL.md) for Pi invocation.
 
 Invoking a skill does not enable a persistent mode; follow-ups use ordinary session context. The 57 pstack skills remain explicit-only. The three companions keep their upstream automatic discovery behavior. Names are unchanged, so if you already have a skill such as `tdd`, resolve the duplicate using Pi's normal resource controls.
 
@@ -31,10 +31,10 @@ The playbooks guide the model; they are not an execution engine. Some call for c
 
 | Workflow | Uses |
 | --- | --- |
-| Delegation and independent reviews | [Shepherdr](../pi-shepherdr/README.md), Herdr Core, and available agent profiles. pstack prefers configured `poteto-agent` and `comment-sicko` profiles, falling back to write-capable profiles with the bundled role briefs. It does not choose or change model or reasoning settings. Independent subagents do not require cross-vendor models. |
-| Checkpoints and history | Optional [Agent Comms](../pi-agent-comms/README.md) `notes` for checklists. History and mining use [native saved Pi sessions](skills/poteto-mode/references/session-history.md) (`$PI_SESSION_FILE` or workspace session directories). Recent-work and preference mining use main sessions only. |
+| Delegation and independent reviews | Shepherdr, Herdr Core, and available agent profiles. pstack prefers configured `poteto-agent` and `comment-sicko` profiles, falling back to write-capable profiles with the bundled role briefs. It does not choose or change model or reasoning settings. Independent subagents do not require cross-vendor models. |
+| Checkpoints and history | Optional Agent Comms `notes` for checklists. History and mining use [native saved Pi sessions](skills/poteto-mode/references/session-history.md) (`$PI_SESSION_FILE` or workspace session directories). Recent-work and preference mining use main sessions only. |
 | Structured questions | [Ask](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.24) when available. |
-| Scheduling & PRs | Git and authenticated `gh`. The bundled `watch-pr` helper needs Node ≥22.19 and the workspace's pinned Commander dependency; the worktree audit uses Bash and `jq`. Optional [pi-schedule](../pi-schedule/README.md) provides timed and cron wakes; optional [GitHub Watch](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11) wakes a running Pi session on GitHub events, but does not restart an offline session or compute stack gates. |
+| Scheduling & PRs | Git and authenticated `gh`. The bundled `watch-pr` helper needs Node ≥22.19 and the workspace's pinned Commander dependency; the worktree audit uses Bash and `jq`. Optional `pi-schedule` provides timed and cron wakes; optional [GitHub Watch](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11) wakes a running Pi session on GitHub events, but does not restart an offline session or compute stack gates. |
 | Real app verification | The project's browser, desktop, CLI or API driver. The control skills are instructions, not installed drivers. |
 | Formal verification | [Statechart](skills/statechart/SKILL.md) uses Java/TLC or Lean 4.34.1 and optionally [Pele](skills/statechart/references/render.md) for SVG. Prepare missing tools only when needed and with authorization. |
 | Video catch-up | An available local renderer and MP4 encoder. The skill checks the rendered file and returns its path. No renderer or video model ships with the package. |
@@ -47,7 +47,7 @@ When changing Statechart scripts, run `bun run --cwd packages/pi-pstack test:sta
 
 With the workspace dependencies prepared, run `bun run test:watch-pr` from this package to include the watcher CLI tests. Test or runtime downloads are not needed for skill loading.
 
-See the [pinned sources](../../UPSTREAM.md#源码基线), [Pi port differences](CHANGELOG.local.md), [pstack license](LICENSE), and [companion skill license](LICENSE.cursor-team-kit).
+See the repository root `UPSTREAM.md` for pinned sources, [local changes](CHANGELOG.local.md) for Pi port differences, and [LICENSE](LICENSE) and [LICENSE.cursor-team-kit](LICENSE.cursor-team-kit) for license terms.
 
 ## Reference
 

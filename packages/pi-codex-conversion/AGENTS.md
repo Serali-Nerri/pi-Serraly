@@ -3,7 +3,7 @@
 - Heavy system prompt overwrite off: preserve Pi's scaffold, add PCC guidance in plain prose. On: replace the stock scaffold, use telegraphic PCC prose. Keep behaviour separate from runtime mechanics. Preserve foreign prompts and contributions.
 - README: foldable, user-facing, no duplicate APIs/developer setup.
 - Display execution modes from `EXECUTION_MODE_LABELS`.
-- Session startup is offline; never poll npm for updates.
+- Use the package's scoped Oxfmt glob so Cargo manifests and pinned vendor resources stay untouched. Session startup is offline; never poll npm for updates.
 - Run bundled helpers directly. Rebuild checkout, don't patch npm install. Web/image: TS packages. `tools.customRustBinariesDir`: filename-based helper override, not Code host. Incompatibility errors point there, no loader noise.
 - Native builds: `github_watch` with Actions run URL. If unavailable or unsupported → `gh run watch <id> --exit-status` near 10–15 min. No polling loops, background shells or temp logs.
 - Instructions → `src/developer-messages.ts`. `trySendCodexDeveloperCustomMessage` preserves rendering; false = unsent → `pi.sendMessage`. Delivery errors throw.

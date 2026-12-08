@@ -6,7 +6,7 @@ Keep checkpoints and searchable session history across fresh context windows, an
 
 Requires Pi 1.8.0 or newer and Node.js 22.19 or newer. The prepared workspace installs the pinned `@howaboua/agent-comms-core` dependency; no separate Core source build is needed.
 
-Prepare the installation workspace as described in [development](../../docs/development.md#本地安装工作区), then register its package path:
+Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register its package path:
 
 ```sh
 pi install ~/.pi/pi-Serraly/packages/pi-agent-comms

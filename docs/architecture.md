@@ -47,7 +47,7 @@ Thinking 和 fullscreen 置顶没有公开 renderer 入口。包内适配只装�
 
 ## 资源与构建
 
-- Conversion 随包交付原生源码和二进制、WASM、Code runtime 资源与许可。Code、VM Code 和 TS Notebook 按需准备运行时。上游 legacy CDP 示例默认停用，见[示例 README](../packages/pi-codex-conversion/examples/custom-tools/browser/README.md)。
+- 工作区保留 Conversion 的原生 Rust 源码（`packages/pi-codex-conversion/src/tools/rust/`）；打包产物交付预构建的原生二进制、WASM、Code runtime 资源与许可，不包含 Rust 源码。Code、VM Code 和 TS Notebook 按需准备运行时。上游 legacy CDP 示例默认停用，见[示例 README](../packages/pi-codex-conversion/examples/custom-tools/browser/README.md)。
 - Codex Provider 的 npm 包提供已构建 JS 入口和压缩所需的 `vendor/js-tiktoken/`。Live Voice 的 npm 包提供 TS 入口、音频助手和 Node `host-settings` 导出，语音运行时按需加载。
 - Agent Comms 交付 TS 入口、历史检索 worker 和 Board 查看器。Notes 在 Node 下使用 better-sqlite3，在 Bun 下使用内置 SQLite；Board 和查看器使用 Node SQLite。
 - pi-ui 构建为去除类型的 `dist/index.ts` 单入口。宿主导入保持 external；TS 入口保留 Pi loader 的实际组件绑定。消费者使用 `types/index.d.ts`。

@@ -25,13 +25,13 @@
 - Agent-facing text is behavior. Keep contracts, skills, prompt metadata and subagent prompts compact. Default to general-purpose assistance; scope coding assumptions to coding tasks.
 - Hide extension internals from agent-facing text, including errors. State what happened, what remains available and an actionable next step. Users own account and configuration decisions; do not invent workflow advice.
 - Extend existing tools, not overlapping choices. Do not repeat obvious contracts across names, descriptions, schemas, `promptSnippet` and `promptGuidelines`. Never rewrite prior tool calls or results to integrate a tool.
-- Skills and extensions must work for any user. Do not ship personal names, machine assumptions or private workflows.
+- Skills and extensions must work for any user. Do not ship personal names, local paths, machine assumptions or private workflows.
 
 ## Validation
 
 - Prefer static checks or disposable probes unless the user requests a permanent test, the repository requires one, or existing tests would miss a specific regression. Do not delete existing tests by default. Judge pruning by the failure a test catches and the coverage that would remain, not a contract label.
 - If agents misuse tools or ignore prompts, fix the model-facing contract from real-use evidence, not programmatic tests. Tests may cover deterministic parser, executor, result and routing boundaries.
-- Put editing hazards and fragile ownership/order constraints in the nearest `AGENTS.md`, not regression suites. Keep runtime validation in owning code. Test behavior, not private call sequences or duplicated dependency algorithms.
+- Put editing hazards and fragile ownership/order constraints in the nearest `AGENTS.md`, not regression suites. Keep runtime validation in owning code. Test behavior, not source text, private call sequences or duplicated dependency algorithms.
 - Automated checks and probes use isolated HOME/config/session and an environment allowlist. Keep them offline unless network use is explicitly authorized; registry access requires explicit dependency-installation authorization. Time/process checks need deadlines and cleanup.
 - Live sandbox acceptance with real login or models requires explicit user authorization, which may be agreed during planning. Stay within the authorized login and model scope; never expose credentials in output or evidence.
 - For end-to-end sandbox acceptance, run consecutive turns in Pi's TUI via Herdr that execute tools and use the guest environment. Probes are insufficient. Refresh the guest candidate after host edits.
@@ -48,11 +48,11 @@
 
 | Layer | Rules | Mechanism |
 | --- | --- | --- |
-| L1 | ESM entrypoints, public API and host peers | Package `package.json`: `type`, `exports`, `peerDependencies`. |
-| L2 | Types, imports and formatting | `.oxlintrc.json`: `eslint/no-restricted-imports` (public imports and canonical relative paths), `typescript/no-explicit-any` and type-aware rules. Package type checks use `tsrs` or `tsc`; format checks use `oxfmt --check`. |
+| L1 | ESM entrypoints, public API and host peers | Workspace manifests declare `type: module`. Standalone extension manifests declare `exports` and host peers; `pi-pstack` and `pi-extensions` intentionally omit `exports`. |
+| L2 | Types, imports and formatting | Where configured, checks run type-aware Oxlint (`.oxlintrc.json`, including `eslint/no-restricted-imports` for public imports and canonical relative paths), `tsrs` or `tsc`, and `oxfmt --check`. Conversion's `public-tools.ts` is exempt from `typescript/no-explicit-any`. `pi-pstack` runs shell and Node syntax checks plus two `tsc` checks. |
 | L2 | Workspace alignment, empty root resources and release paths | `scripts/lib/repo-checks.mjs` (`checkManifestAlignment`): manifests, forwarders, runtime assertions and root `UPSTREAM.md`. `scripts/lib/release.mjs`: `assertEmptyRootResources` and release resource path validation. |
-| L2 | Packlists, private home paths and native assets | `scripts/lib/repo-checks.mjs`: `checkPacklistsAndPaths` (offline npm packlists), `checkPccOfflineAssets` (binary and Code Mode host metadata). |
-| L2 | Test source-text reads | `scripts/lib/test-source-reads.mjs`: `checkNoTestSourceReads`. |
+| L2 | Packlists, private home paths and native assets | In `scripts/lib/repo-checks.mjs`, `checkPacklistsAndPaths` uses offline npm packlists and scans packed files for recognized absolute home-path forms, with allowlisted sample usernames and six SHA-pinned native binary exceptions. `checkPccOfflineAssets` checks binaries and Code Mode host metadata. |
+| L2 | Test source-text reads | `scripts/lib/test-source-reads.mjs` detects statically resolvable filesystem reads targeting `packages/*/src` in scanned test directories. |
 | L3 | Runtime data and behavior | Owning validators (including `@earendil-works/pi-schema`); `npm test` runs package behavior/state tests and integration tests, including offline release validation. |
 | Instruction only | No direct edits or commits on `main` | Branch workflow above. The commit guard is planned for Phase 5 in `.githooks/pre-commit`. |
 

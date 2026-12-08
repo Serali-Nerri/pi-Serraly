@@ -2,15 +2,15 @@
 
 Optional local aggregate that exposes fourteen member extensions as independently switchable Pi entries. Installing packages individually remains the default.
 
-This private package depends on nine workspace extensions and five pinned npm extensions. Its member set differs from the `@howaboua/pi-extensions` npm bundle; see the [repository provenance index](../../UPSTREAM.md).
+This private package depends on nine workspace extensions and five pinned npm extensions. Its member set differs from the `@howaboua/pi-extensions` npm bundle; see the repository root `UPSTREAM.md`.
 
 ## Requirements
 
 - Pi 1.8.0 or newer.
 - Node.js 22.19 or newer.
-- Agent orchestration also needs the [Shepherdr runtime requirements](../pi-shepherdr/README.md#install).
+- Agent orchestration also needs the runtime prerequisites listed in `packages/pi-shepherdr/README.md` (Install).
 - GitHub watches need an authenticated `gh` CLI; see the Install section of the [GitHub Watch README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11).
-- A separate installation workspace prepared as described in [development](../../docs/development.md#本地安装工作区). Pi loads local packages in place without installing dependencies or building outputs.
+- A separate installation workspace prepared as described in the repository's `docs/development.md` (本地安装工作区). Pi loads local packages in place without installing dependencies or building outputs.
 
 ## Included packages
 
@@ -31,7 +31,7 @@ This private package depends on nine workspace extensions and five pinned npm ex
 | `pi-session-recap`    | Manual and idle session recap cards.                                                                            |
 | `pi-schedule`         | Requested same-session timers, cron notifications, and task management.                                         |
 
-Enabling Agent Comms and its Notes feature provides Notes/History; session auto-pruning remains off by default. Suggestions' prediction requests remain off by default; see its [README](../pi-suggestions/README.md) for setup. Recap's idle automatic mode is on by default and makes model requests; existing member settings are preserved. See each member's README for configuration. `context-view` and other extensions outside this repository remain separate installs.
+Enabling Agent Comms and its Notes feature provides Notes/History; session auto-pruning remains off by default. Suggestions' prediction requests remain off by default; see `packages/pi-suggestions/README.md` for setup. Recap's idle automatic mode is on by default and makes model requests; existing member settings are preserved. See each member's README for configuration. `context-view` and other extensions outside this repository remain separate installs.
 
 The aggregate registers each member's public default extension entry, without separate changelog entries. Pi's native update notices cover the registered package, not its dependencies. The aggregate has no `CHANGELOG.md` for Pi to display; individual member registrations retain their native notices.
 
@@ -93,4 +93,4 @@ To roll back, remove the aggregate and reinstall the desired member packages. Re
 
 The package manifest lists the forwarding entries in `extensions/`; no build step is needed. Run `bun run check -- --package pi-extensions` at the repository root for its type and format check.
 
-MIT licensed; see [LICENSE](LICENSE). Member packages retain their own licenses and notices.
+MIT licensed; see [LICENSE](LICENSE). Member packages retain their own licenses and notices, with provenance recorded in the repository root `UPSTREAM.md`.

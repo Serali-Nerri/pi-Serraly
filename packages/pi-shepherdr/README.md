@@ -10,7 +10,7 @@ With Pi Codex's compatible custom developer-message API active, asynchronous wor
 
 ## Install
 
-Prepare the installation workspace as described in [development](../../docs/development.md#本地安装工作区), then register its package path:
+Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register its package path:
 
 ```bash
 pi install ~/.pi/pi-Serraly/packages/pi-shepherdr
@@ -20,7 +20,7 @@ Requires Pi 1.8.0 or newer, Node.js 22.19 or newer and Herdr Core 0.1.21 or newe
 
 Do not load Pi Codex's example `agents.toml` custom tool alongside Shepherdr; they own the same agent surface.
 
-Shepherdr installs and runs on its own. Pi Codex, shared Notes and boards are optional. Delegation, supervision, messages, focus and orchestration work without them. For shared Notes or Board, install [Agent Comms](../pi-agent-comms) and enable that feature in every participating session.
+Shepherdr installs and runs on its own. Pi Codex, shared Notes and boards are optional. Delegation, supervision, messages, focus and orchestration work without them. For shared Notes or Board, install Agent Comms and enable that feature in every participating session.
 
 Workers start as background Core terminals by default. Use `placement: "new_workspace"` for a new app workspace, or `placement: "new_tab"` with a `workspace` ID advertised by a live terminal on the target Core. A connected Herdr app adopts these terminals. Pane placement is no longer supported. Focus requires a Herdr app window running on the target Core's machine and connected to that Core.
 

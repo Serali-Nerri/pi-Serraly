@@ -1,5 +1,5 @@
 - TypeScript only; no Rust snapshots.
-- Codex edit targets accept validated PNG, JPEG, GIF, or WebP bytes; OpenAI API targets accept PNG, JPEG, or WebP. Recent targets come only from Pi's active compaction-aware context.
+- Codex local edit paths accept validated PNG, JPEG, GIF, or WebP bytes; OpenAI API local edit paths accept PNG, JPEG, or WebP. Recent targets come only from Pi's active compaction-aware context, checked via data-URL headers and API MIME/length gates.
 - Native Pi and nested Code wrappers own result-content images. Keep custom result renderers text-only; never mutate model-visible results to fix display.
 - API endpoint and credential-provider settings are independent of the chat model and Codex resolver. Keep the shared quality choices for all API models. Keep 2.6-only complexity and GIF/SVG controls aligned across settings UI, requests and ordinary/Code Mode schemas.
 - The settings heading adds a row; translate mouse coordinates before forwarding to SettingsList.

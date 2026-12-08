@@ -26,7 +26,7 @@ When **Notes storage** is set to `server` (in `/notes` or via `/notes storage se
 
 Notes and History use case-insensitive substring search. Enable **Ranked history search** in `/notes` to rank retired user messages and visible assistant replies in the current session with BM25. It matches all query words without regard to case, accents or word order. Set `recent_first: true` to sort newest first. Explicit searches of live context, tool activity or another session still use substring matching. Listing and reading History can include live context and tool activity regardless of that setting.
 
-With [Shepherdr](../../pi-shepherdr/README.md) and active sharing, local notes and history can be read from accessible saved Pi sessions after workers close. History follows the saved session's selected branch. A retained attachment checkpoint can supply read-only notes when the owner is unavailable or detached, but it does not include history. Cross-agent writes need the live owner.
+With Shepherdr and active sharing, local notes and history can be read from accessible saved Pi sessions after workers close. History follows the saved session's selected branch. A retained attachment checkpoint can supply read-only notes when the owner is unavailable or detached, but it does not include history. Cross-agent writes need the live owner.
 
 By default, `new_context` starts a fresh window without generating a summary. The agent receives recent note paths, and Pi's saved history remains available for lookup.
 

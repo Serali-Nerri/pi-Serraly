@@ -4,7 +4,7 @@ Image generation and editing through Codex OAuth or the OpenAI API, for ordinary
 
 ## Install
 
-Prepare the installation workspace as described in [development](../../docs/development.md#本地安装工作区), then register its package path:
+Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register its package path:
 
     pi install ~/.pi/pi-Serraly/packages/pi-codex-imagegen
 
