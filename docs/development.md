@@ -11,6 +11,7 @@ bun run check
 bun run test:packages
 npm test
 npm run verify
+bun run sync:audit
 bun run build -- --package pi-codex-conversion
 bun run check -- --package pi-codex-conversion
 bun run test -- --package pi-codex-conversion
@@ -20,6 +21,8 @@ bun run release -- --output /absolute/path/to/new-release
 build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 无需构建，锁定的 npm 扩展使用已发布的产物。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
 
 完整 `check` 执行各包静态检查及根 `scripts/`、`test/` 下 `.mjs` 文件的语法、格式和类型感知 lint。仓库检查验证根 Pi 资源为空，核对成员清单、转发入口和集成测试的注册清单，并只用[根 UPSTREAM.md](../UPSTREAM.md)核对包版本。
+
+`bun run sync:audit`（`node scripts/sync-audit.mjs`）离线核对根 UPSTREAM.md 和清单中的工作区版本与 npm 固定版本，汇总源码基线和各包的本地差异条目，并检查 `bun.lock` 是否存在。使用 `node scripts/sync-audit.mjs --json` 输出结构化结果；审计不检查远端更新。
 
 离线 npm packlist 检查要求各包包含 `LICENSE`，扫描打包文件中可识别的绝对主目录路径，允许白名单中的示例用户名和六个 SHA-256 固定的原生二进制例外。检查还验证 PCC 原生工具及 `apply_patch` 来源记录齐全、二进制文件头与目标平台匹配。测试源码读取检查覆盖根测试、包测试和 skill 的 `scripts/test/`；Git 工作区扫描已跟踪文件，无 Git 的工作区按相同范围扫描磁盘。
 
@@ -34,6 +37,14 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 不使用 Changesets、全仓发布工作流或 npm 发布命令。原生源码改变时显式运行 conversion 对应构建脚本，普通 TS 构建不重新编译跨平台原生程序。
 
 原生与交叉目标构建参数由 [Bundled native builds](../packages/pi-codex-conversion/src/tools/native/README.md) 持有；apply_patch 的响应协议与 provenance 见 [Native patch response](../packages/pi-codex-conversion/src/tools/apply-patch/README.md)。修改后须重建对应随包产物并验证 provenance，不能只更新源码或摘要。
+
+## Git hooks 与 CI
+
+本地 hooks 默认不启用。在开发仓库执行 `git config core.hooksPath .githooks` 启用，执行 `git config --unset core.hooksPath` 关闭。已有自定义 hooks 路径时，先记录原值，回滚时恢复该值。
+
+`pre-commit` 禁止直接提交到 `main`，允许 detached HEAD，并用 Oxfmt 检查暂存区中的受管文件。格式有误时，修正后只重新暂存要提交的变更。`pre-push` 运行 `node scripts/check.mjs`；仅删除远端引用时跳过检查。
+
+[Verify 工作流](../.github/workflows/verify.yml) 在 `ubuntu-latest` 和 `windows-latest` 上执行 `npm run verify`、离线上游审计和离线 release 冒烟测试。推送到 `dev` 或 `main`、以这两个分支为目标的 PR，以及手动触发都会运行；对于推送和 PR，若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md` 则跳过。同一 ref 的后续运行会取消正在进行的验证。
 
 ## 测试与隔离
 
@@ -141,7 +152,7 @@ release 不构建、不联网、不改真实设置。按各包 files 清单交�
 
 只同步 `pi-codex-conversion`、`pi-shepherdr`、`pi-agent-comms` 和 `pi-pstack`。前三个跟踪 Howaboua Agent Stuff，pstack 跟踪 Cursor Plugins。
 
-1. 从[根 UPSTREAM.md](../UPSTREAM.md)核对当前固定提交，结合包的 `CHANGELOG.local.md`，选定新提交后逐包做三方对比。
+1. 先运行 `bun run sync:audit`（`node scripts/sync-audit.mjs`）。从[根 UPSTREAM.md](../UPSTREAM.md)核对当前固定提交，结合包的 `CHANGELOG.local.md`，选定新提交后逐包做三方对比。
 2. 核对 peer/运行依赖、Pi/Node 基线、原生程序、WASM、profiles、远端脚本、许可和新增跨包引用。
 3. 手动合入所需变更，上游已覆盖的修复优先采用上游；保留未覆盖的修复、局部点击展开和生命周期约束。渲染主体及 Display 默认值跟随上游，不恢复未迁入包工作流。
 4. 在根 UPSTREAM.md 更新固定来源和版本；在 `CHANGELOG.local.md` 更新仍保留的差异及原因，删除已吸收或不再保留的条目。原始 `CHANGELOG.md` 保留上游发布历史。

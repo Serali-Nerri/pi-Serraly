@@ -54,7 +54,7 @@
 | L2 | Packlists, private home paths and native assets | In `scripts/lib/repo-checks.mjs`, `checkPacklistsAndPaths` uses offline npm packlists and scans packed files for recognized absolute home-path forms, with allowlisted sample usernames and six SHA-pinned native binary exceptions. `checkPccOfflineAssets` checks binaries and Code Mode host metadata. |
 | L2 | Test source-text reads | `scripts/lib/test-source-reads.mjs` detects statically resolvable filesystem reads targeting `packages/*/src` in scanned test directories. |
 | L3 | Runtime data and behavior | Owning validators (including `@earendil-works/pi-schema`); `npm test` runs package behavior/state tests and integration tests, including offline release validation. |
-| Instruction only | No direct edits or commits on `main` | Branch workflow above. The commit guard is planned for Phase 5 in `.githooks/pre-commit`. |
+| L5 | Branch, staged format and cross-OS verification gates | Opt in with `git config core.hooksPath .githooks`. `.githooks/pre-commit` blocks direct commits to `main` and checks staged formatting; `.githooks/pre-push` runs `node scripts/check.mjs` except for deletion-only pushes. [Verify CI](.github/workflows/verify.yml) runs on `ubuntu-latest` and `windows-latest`. |
 
 <!-- CODEGRAPH_START -->
 ## CodeGraph

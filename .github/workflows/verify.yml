@@ -1,0 +1,63 @@
+name: Verify
+
+permissions:
+  contents: read
+
+"on":
+  push:
+    branches: [dev, main]
+    paths-ignore: ["README.md", "docs/**", "**/CHANGELOG*.md", "**/UPSTREAM*.md"]
+  pull_request:
+    branches: [dev, main]
+    paths-ignore: ["README.md", "docs/**", "**/CHANGELOG*.md", "**/UPSTREAM*.md"]
+  workflow_dispatch: {}
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: Set Bun cache directory
+        env:
+          BUN_INSTALL_CACHE_DIR: "${{ runner.temp }}/bun-install-cache"
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            BUN_INSTALL_CACHE_DIR="$(cygpath -m "$BUN_INSTALL_CACHE_DIR")"
+          fi
+          printf 'BUN_INSTALL_CACHE_DIR=%s\n' "$BUN_INSTALL_CACHE_DIR" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.BUN_INSTALL_CACHE_DIR }}
+          key: ${{ runner.os }}-bun-1.4.2-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-1.4.2-
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: npm run verify
+      - run: node scripts/sync-audit.mjs
+      - name: Smoke-test offline release
+        env:
+          RELEASE_DIR: "${{ runner.temp }}/pi-serraly-release"
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            RELEASE_DIR="$(cygpath -m "$RELEASE_DIR")"
+          fi
+          trap 'rm -rf -- "$RELEASE_DIR"' EXIT
+          node scripts/release.mjs --output "$RELEASE_DIR"
+          node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$RELEASE_DIR/release.json"
