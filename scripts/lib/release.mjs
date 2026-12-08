@@ -166,7 +166,10 @@ function validateManifest(manifest, directory) {
 		(!Array.isArray(manifest.pi.extensions) ||
 			manifest.pi.extensions.length === 0 ||
 			!manifest.pi.extensions.every(
-				(entry) => typeof entry === "string" && entry.startsWith("./"),
+				(entry) =>
+					typeof entry === "string" &&
+					entry.startsWith("./") &&
+					!entry.includes("\0"),
 			))
 	) {
 		throw new Error(`${label} must register at least one ./extension entry`);
@@ -176,7 +179,10 @@ function validateManifest(manifest, directory) {
 		(!Array.isArray(manifest.pi.skills) ||
 			manifest.pi.skills.length === 0 ||
 			!manifest.pi.skills.every(
-				(entry) => typeof entry === "string" && entry.startsWith("./"),
+				(entry) =>
+					typeof entry === "string" &&
+					entry.startsWith("./") &&
+					!entry.includes("\0"),
 			))
 	) {
 		throw new Error(`${label} must register at least one ./skill directory`);
@@ -194,11 +200,12 @@ function validateManifest(manifest, directory) {
 				typeof entry !== "string" ||
 				!entry.startsWith("./") ||
 				entry.length === 2 ||
+				entry.includes("\0") ||
 				/[*?![\]]/.test(entry) ||
 				entry.split(/[/\\]/).includes("..")
 			) {
 				throw new Error(
-					`${label} has invalid pi.${key} entry ${JSON.stringify(entry)}; expected a ./ path without globs, filters or .. segments`,
+					`${label} has invalid pi.${key} entry ${JSON.stringify(entry)}; expected a ./ path without NUL bytes, globs, filters or .. segments`,
 				);
 			}
 		}

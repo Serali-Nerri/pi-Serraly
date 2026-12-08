@@ -292,6 +292,16 @@ test(
 						/packages\/p-a\/package\.json has invalid pi\.themes entry "\.\/themes\/\[a-z\]\.json"/,
 				},
 				{
+					overrides: { pi: { ...pi, prompts: ["./prompts/note.md\0"] } },
+					diagnostic:
+						/packages\/p-a\/package\.json has invalid pi\.prompts entry "\.\/prompts\/note\.md\\u0000"/,
+				},
+				{
+					overrides: { pi: { ...pi, themes: ["./themes/theme.json\0"] } },
+					diagnostic:
+						/packages\/p-a\/package\.json has invalid pi\.themes entry "\.\/themes\/theme\.json\\u0000"/,
+				},
+				{
 					overrides: { pi: { ...pi, prompts: [] } },
 					diagnostic:
 						/packages\/p-a\/package\.json has invalid pi\.prompts: \[\]/,

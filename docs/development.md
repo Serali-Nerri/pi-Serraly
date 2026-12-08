@@ -132,7 +132,7 @@ bun run release -- --output /absolute/path/to/new-release
 # pi install /absolute/path/to/new-release/packages/pi-codex-conversion
 ```
 
-release 不构建、不联网、不改真实设置。按各包 files 清单交付源码、产物、许可和资源，检查声明的扩展文件和包含 `SKILL.md` 的技能目录；仅含技能的包不需要扩展入口。可选的 `pi.prompts` 和 `pi.themes` 必须声明包内的 `./` 路径，不接受 glob、过滤器或 `..`；目标必须是对应的 `.md`、`.json` 文件或含此类文件的目录。每个成员仍需扩展或技能入口。从本地 Bun 缓存安装锁定生产依赖，保留已交付成员之间的 peer 导入链接，排除物理宿主 peer 与开发工具；缺缓存或产物即失败。同级临时目录完成组装再发布，拒绝覆盖、开发树内目标和向外链接。
+release 不构建、不联网、不改真实设置。按各包 files 清单交付源码、产物、许可和资源，检查声明的扩展文件和包含 `SKILL.md` 的技能目录；仅含技能的包不需要扩展入口。清单中的 Pi 资源路径不得包含 NUL 字节。可选的 `pi.prompts` 和 `pi.themes` 必须声明包内的 `./` 路径，不接受 glob、过滤器或 `..`；目标必须是对应的 `.md`、`.json` 文件或含此类文件的目录。每个成员仍需扩展或技能入口。从本地 Bun 缓存安装锁定生产依赖，保留已交付成员之间的 peer 导入链接，排除物理宿主 peer 与开发工具；缺缓存或产物即失败。同级临时目录完成组装再发布，拒绝覆盖、开发树内目标和向外链接。
 
 真实切换遵循上述授权和 settings 备份要求；只改选定包路径，下一次完整启动加载新版本。回滚恢复 settings 备份指回旧 release，不覆写版本、不自动 reload 或终止会话。
 

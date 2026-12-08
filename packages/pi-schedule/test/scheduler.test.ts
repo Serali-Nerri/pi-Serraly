@@ -14,7 +14,6 @@ import type {
 	TimerRequest,
 } from "../src/parameters.js";
 import {
-	isActive,
 	TaskScheduler,
 	taskView,
 	type ScheduledTask,
@@ -294,6 +293,10 @@ test("scheduler invariants hold across seeded state transitions", (t) => {
 		state ^= state << 5;
 		return (state >>> 0) % limit;
 	};
+	const isActiveByStatus = (task: ScheduledTask) =>
+		task.kind === "timer"
+			? task.status === "pending"
+			: task.status === "active";
 	const deliveries = new Map<string, number>();
 	const { scheduler } = schedulerFixture(t, ({ id }) => {
 		deliveries.set(id, (deliveries.get(id) ?? 0) + 1);
@@ -342,7 +345,7 @@ test("scheduler invariants hold across seeded state transitions", (t) => {
 							(task) =>
 								task.kind === "timer" &&
 								task.condition === "any" &&
-								isActive(task),
+								isActiveByStatus(task),
 						)
 					) {
 						assert.throws(
@@ -394,7 +397,9 @@ test("scheduler invariants hold across seeded state transitions", (t) => {
 			assert.ok(
 				[...scheduler.tasks.values()].filter(
 					(task) =>
-						task.kind === "timer" && task.condition === "any" && isActive(task),
+						task.kind === "timer" &&
+						task.condition === "any" &&
+						isActiveByStatus(task),
 				).length <= 1,
 			);
 			for (const id of deliveries.keys()) assert.ok(issued.has(id));
@@ -403,7 +408,7 @@ test("scheduler invariants hold across seeded state transitions", (t) => {
 				assert.equal(deliveries.get(id) ?? 0, current.iterations);
 				const previous = retired.get(id);
 				if (previous) assert.deepEqual(current, previous);
-				else if (!isActive(task) || !scheduler.tasks.has(id))
+				else if (!isActiveByStatus(task) || !scheduler.tasks.has(id))
 					retired.set(id, current);
 			}
 		} catch (error) {
