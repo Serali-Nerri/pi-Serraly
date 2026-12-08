@@ -386,3 +386,307 @@ test("native turn zero is valid; missing, negative and inexact counters are reje
 		);
 	}
 });
+
+function settlementHarness(t) {
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	const native = {
+		address: "t1",
+		state: "live",
+		turn: 0,
+		status: { app: "pi", state: "idle" },
+		labels: { "pi.session_file": "/fixture/session.jsonl" },
+	};
+	const state = new MonitorState();
+	state.watch(terminalPane(native), undefined, false);
+	const writes = [];
+	const injections = [];
+	const unwatched = [];
+	let generation = 0;
+	let lookup = async () => native;
+	let read = async () => ({});
+	const reporter = new SettlementReporter(
+		{
+			getActiveTools: () => [],
+			events: { emit() {} },
+			sendMessage: (message, options) => injections.push({ message, options }),
+		},
+		{
+			core: {
+				async request(method, params) {
+					assert.equal(method, "terminal.get");
+					assert.equal(params.terminal, "t1");
+					return lookup();
+				},
+				async localSnapshot() {
+					return { terminals: [native] };
+				},
+			},
+		},
+		state,
+		(terminal) => writes.push(state.byTerminal(terminal)),
+		{ view: () => read() },
+		{ machine: "local", label: () => "local", operatorPrefix: "hc" },
+		async (record) => {
+			unwatched.push(record.terminalId);
+			state.removePane(record.paneId);
+		},
+	);
+	t.after(() => reporter.stop());
+	return {
+		native,
+		state,
+		reporter,
+		writes,
+		injections,
+		unwatched,
+		set lookup(value) {
+			lookup = value;
+		},
+		set read(value) {
+			read = value;
+		},
+		activate() {
+			const current = ++generation;
+			const notices = [];
+			return {
+				generation: current,
+				context: {
+					ui: { notify: (message, level) => notices.push({ message, level }) },
+				},
+				isCurrent: () => current === generation,
+				notices,
+			};
+		},
+		accept(task, expectedInput) {
+			const attempt = state.beginWork("t1", task, expectedInput);
+			assert.ok(attempt);
+			assert.equal(state.acceptWork(attempt), true);
+			return attempt;
+		},
+		reconcile() {
+			return state.reconcile(terminalSnapshot({ terminals: [native] }));
+		},
+		async tick(ms) {
+			t.mock.timers.tick(ms);
+			await setImmediate();
+		},
+	};
+}
+
+for (const transcript of ["available", "unavailable"]) {
+	test(`blocked wins over an in-flight done report for the same attempt (transcript ${transcript})`, async (t) => {
+		const f = settlementHarness(t);
+		const lifecycle = f.activate();
+		const attempt = f.accept("assigned task", {
+			after: null,
+			turn: f.native.turn,
+		});
+		const claim = f.reporter.claim(attempt, new AbortController().signal);
+		assert.ok(claim);
+		f.native.status.state = "done";
+		f.native.turn++;
+		const entered = Promise.withResolvers();
+		const transcriptResult = Promise.withResolvers();
+		f.read = () => {
+			entered.resolve();
+			return transcriptResult.promise;
+		};
+		const [done] = f.reconcile().completions;
+		const doneReport = f.reporter.report(lifecycle, done);
+		await entered.promise;
+
+		f.native.status.state = "blocked";
+		const question = {
+			extension: "fixture",
+			id: "question-1",
+			message: "Which branch should I use?",
+			blocking: true,
+		};
+		let blockedReads = 0;
+		f.read = async () => {
+			blockedReads++;
+			if (transcript === "unavailable")
+				throw new Error("transcript read failed");
+			return { extensionMessages: [question] };
+		};
+		const [blocked] = f.reconcile().completions;
+		assert.equal(blocked.record.activity.attemptId, attempt.attemptId);
+		const blockedReport = f.reporter.report(lifecycle, {
+			...blocked,
+			blockedMessage: "Waiting for branch selection.",
+		});
+		transcriptResult.resolve(persisted());
+		await Promise.all([doneReport, blockedReport]);
+		const outcome = await claim;
+
+		assert.equal(blockedReads, 1);
+		assert.equal(outcome.status, "blocked");
+		assert.equal(outcome.blockedMessage, "Waiting for branch selection.");
+		assert.equal(outcome.reply, undefined);
+		assert.deepEqual(
+			outcome.extensionMessages,
+			transcript === "available" ? [question] : undefined,
+		);
+		await f.tick(8_000);
+		assert.deepEqual(
+			f.writes.map((record) => record.activity),
+			[{ phase: "settled", status: "blocked" }],
+		);
+		assert.equal(f.writes[0].lastAssistantId, undefined);
+		assert.deepEqual(f.injections, []);
+		assert.deepEqual(lifecycle.notices, []);
+	});
+}
+
+for (const collection of ["transcript", "confirmed closure"]) {
+	test(`a stale generation cannot apply ${collection} to the current monitor`, async (t) => {
+		const f = settlementHarness(t);
+		const old = f.activate();
+		const attempt = f.accept("old task", { after: null, turn: f.native.turn });
+		f.native.status.state = "done";
+		f.native.turn++;
+		const [completion] = f.reconcile().completions;
+		const entered = Promise.withResolvers();
+		const result = Promise.withResolvers();
+		const collect = () => {
+			entered.resolve();
+			return result.promise;
+		};
+		if (collection === "transcript") f.read = collect;
+		else f.lookup = collect;
+		const oldReport = f.reporter.report(old, completion);
+		await entered.promise;
+
+		const current = f.activate();
+		assert.equal(old.isCurrent(), false);
+		result.resolve(
+			collection === "transcript"
+				? persisted()
+				: { ...f.native, state: "finished" },
+		);
+		await oldReport;
+		assert.equal(
+			f.state.byTerminal("t1").activity.attemptId,
+			attempt.attemptId,
+		);
+		assert.deepEqual(f.writes, []);
+		assert.deepEqual(f.unwatched, []);
+		assert.deepEqual(f.injections, []);
+		assert.deepEqual(old.notices, []);
+		assert.deepEqual(current.notices, []);
+
+		// The replacement context can watch and finish work on the same terminal.
+		f.state.restore([]);
+		f.native.status.state = "idle";
+		f.state.watch(terminalPane(f.native), undefined, false);
+		f.lookup = async () => f.native;
+		f.read = async () => persisted("new-input", "new-assistant");
+		const fresh = f.accept("new task", { after: null, turn: f.native.turn });
+		assert.notEqual(fresh.attemptId, attempt.attemptId);
+		const claim = f.reporter.claim(fresh, new AbortController().signal);
+		assert.ok(claim);
+		f.native.status.state = "done";
+		f.native.turn++;
+		const [newCompletion] = f.reconcile().completions;
+		await f.reporter.report(current, newCompletion);
+		const outcome = await claim;
+		assert.equal(outcome.status, "done");
+		assert.equal(outcome.reply.id, "new-assistant");
+		assert.deepEqual(
+			f.writes.map((record) => record.lastAssistantId),
+			["new-assistant"],
+		);
+		assert.deepEqual(f.unwatched, []);
+		assert.deepEqual(f.injections, []);
+		assert.deepEqual(current.notices, []);
+	});
+}
+
+test("a transient terminal.get failure keeps the watch until an exact not_found", async (t) => {
+	const f = settlementHarness(t);
+	const lifecycle = f.activate();
+	f.accept("lookup task");
+	f.native.status.state = "done";
+	f.native.turn++;
+	const [completion] = f.reconcile().completions;
+	f.lookup = async () => {
+		throw new Error("not_found in a transient transport response");
+	};
+	await f.reporter.report(lifecycle, completion);
+	assert.ok(f.state.byTerminal("t1"));
+	assert.deepEqual(f.unwatched, []);
+	assert.deepEqual(lifecycle.notices, [
+		{
+			message:
+				"Could not collect t1: not_found in a transient transport response",
+			level: "warning",
+		},
+	]);
+
+	f.lookup = async () => {
+		throw Object.assign(new Error("terminal no longer exists"), {
+			kind: "not_found",
+		});
+	};
+	await f.tick(250);
+	await f.tick(8_000);
+	assert.equal(f.state.byTerminal("t1"), undefined);
+	assert.deepEqual(f.unwatched, ["t1"]);
+	assert.deepEqual(f.writes, []);
+	assert.deepEqual(f.injections, []);
+	assert.equal(lifecycle.notices.length, 1);
+});
+
+test("late progress after a waiter aborts settles once through the controller", async (t) => {
+	const f = settlementHarness(t);
+	const lifecycle = f.activate();
+	// Exercise the tool-use gate independently of the submitted input baseline.
+	const attempt = f.accept("assigned task");
+	const abort = new AbortController();
+	const claim = f.reporter.claim(attempt, abort.signal);
+	assert.ok(claim);
+	const abandoned = assert.rejects(claim, /caller stopped waiting/);
+	f.native.status.state = "done";
+	f.native.turn++;
+	const [completion] = f.reconcile().completions;
+	const finalView = persisted("later-input", "final-assistant");
+	let view = { input: finalView.input, assistantPending: true };
+	let reads = 0;
+	f.read = async () => {
+		reads++;
+		return view;
+	};
+	await f.reporter.report(lifecycle, completion);
+	abort.abort(new Error("caller stopped waiting"));
+	await abandoned;
+	// The latest native turn has only persisted an assistant tool call so far.
+	for (const delay of [250, 500, 1_000, 2_000]) await f.tick(delay);
+	assert.equal(reads, 5);
+	assert.equal(f.state.byTerminal("t1").activity.phase, "working");
+	assert.deepEqual(f.writes, []);
+	assert.deepEqual(f.injections, []);
+	assert.deepEqual(lifecycle.notices, []);
+
+	view = finalView;
+	await f.tick(4_000);
+	await f.tick(8_000);
+	assert.equal(f.reconcile().completions.length, 0);
+	assert.equal(reads, 6);
+	const record = f.state.byTerminal("t1");
+	assert.equal(record.scope, "persistent");
+	assert.deepEqual(record.activity, { phase: "settled", status: "done" });
+	assert.equal(record.lastAssistantId, "final-assistant");
+	assert.deepEqual(
+		f.writes.map((write) => write.lastAssistantId),
+		["final-assistant"],
+	);
+	assert.equal(f.injections.length, 1);
+	assert.equal(f.injections[0].message.details.task, "assigned task");
+	assert.equal(f.injections[0].message.details.response, "finished");
+	assert.deepEqual(f.injections[0].options, {
+		triggerTurn: true,
+		deliverAs: "steer",
+	});
+	assert.deepEqual(f.unwatched, []);
+	assert.deepEqual(lifecycle.notices, []);
+});

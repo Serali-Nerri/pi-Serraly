@@ -46,6 +46,7 @@
     "check": "bun run lint && bun run typecheck",
     "lint": "bun run format:check && oxlint --type-aware",
     "typecheck": "tsrs --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
     "format": "oxfmt --write '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
     "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'"
   },

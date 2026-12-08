@@ -334,3 +334,263 @@ test(
 		assert.equal(core.attachmentCount(), 0);
 	},
 );
+
+async function heldHelperCore(t) {
+	t.mock.timers.enable({ apis: ["Date", "setInterval", "setTimeout"], now: 0 });
+	const directory = await mkdtemp(join(tmpdir(), "shepherdr-held-"));
+	const path =
+		process.platform === "win32"
+			? `\\\\.\\pipe\\shepherdr-${randomUUID()}`
+			: join(directory, "core.sock");
+	const sockets = new Set();
+	const started = Promise.withResolvers();
+	const closing = Promise.withResolvers();
+	const callReceived = Promise.withResolvers();
+	const detached = Promise.withResolvers();
+	const kills = [];
+	const wireFailures = [];
+	let nonce;
+	let attachment;
+	let peer;
+	let subscription;
+	let sentBytes = 0;
+	let creditedBytes = 0;
+	let drain;
+
+	const server = createServer((socket) => {
+		sockets.add(socket);
+		socket.on("close", () => sockets.delete(socket));
+		socket.on("error", () => {});
+		let framed = false;
+		let buffer = Buffer.alloc(0);
+		socket.on("data", (bytes) => {
+			buffer = Buffer.concat([buffer, bytes]);
+			if (!framed) {
+				const newline = buffer.indexOf(10);
+				if (newline < 0) return;
+				const request = JSON.parse(buffer.subarray(0, newline));
+				buffer = buffer.subarray(newline + 1);
+				if (request.method === "terminal.run") {
+					({ nonce } = JSON.parse(
+						Buffer.from(request.params.argv.at(-1), "base64"),
+					));
+					socket.end(
+						Buffer.concat([
+							response({ address: "peer/t1" }),
+							Buffer.from("\n"),
+						]),
+					);
+					return;
+				}
+				if (request.method === "terminal.kill") {
+					kills.push(request.params.terminal);
+					socket.end(Buffer.concat([response({}), Buffer.from("\n")]));
+					return;
+				}
+				assert.equal(request.method, "hello");
+				framed = true;
+				socket.write(
+					Buffer.concat([
+						response({ generation: 1, framed: true }),
+						Buffer.from("\n"),
+					]),
+				);
+			}
+			while (buffer.length >= 9) {
+				const channel = buffer.readUInt32LE(0);
+				const kind = buffer[4];
+				const length = buffer.readUInt32LE(5);
+				if (buffer.length < length + 9) return;
+				const payload = buffer.subarray(9, 9 + length);
+				buffer = buffer.subarray(9 + length);
+				if (channel === 0) {
+					const request = JSON.parse(payload);
+					assert.equal(request.method, "terminal.attach");
+					assert.equal(request.params.terminal, "peer-id/t1");
+					assert.equal(attachment, undefined);
+					attachment = socket;
+					socket.once("close", () => {
+						peer.close();
+						detached.resolve();
+					});
+					const write = (data) => {
+						sentBytes += data.length;
+						socket.write(frame(7, 0, data));
+					};
+					peer = focusWire(
+						nonce,
+						write,
+						(message) => {
+							if (message.type === "start") started.resolve();
+							else if (message.type === "close") closing.resolve();
+							else if (message.op === "subscribe") {
+								subscription = message.id;
+								peer.send({ id: message.id, ok: true, result: {} });
+							} else if (message.op === "core") callReceived.resolve(message);
+						},
+						(error) => wireFailures.push(error),
+						undefined,
+						{
+							maxMessageBytes: 8 * 1024 * 1024,
+							maxQueuedBytes: 24 * 1024 * 1024,
+						},
+					);
+					socket.write(frame(0, 0, response({ channel: 7 })));
+					const ping = Buffer.from(JSON.stringify({ ping: true })).toString(
+						"base64",
+					);
+					write(Buffer.from(`!${nonce}!${ping}!\n`));
+				} else {
+					assert.equal(channel, 7);
+					if (kind === 0) peer.push(payload);
+					else {
+						assert.equal(kind, 1);
+						creditedBytes += payload.readUInt32LE(0);
+						if (drain && creditedBytes >= drain.through) {
+							drain.resolve();
+							drain = undefined;
+						}
+					}
+				}
+			}
+		});
+	});
+	t.after(async () => {
+		peer?.close();
+		for (const socket of sockets) socket.destroy();
+		await new Promise((resolve) => server.close(resolve));
+		await rm(directory, { recursive: true, force: true });
+	});
+	server.listen(path);
+	await once(server, "listening");
+
+	return {
+		path,
+		started: started.promise,
+		closing: closing.promise,
+		callReceived: callReceived.promise,
+		detached: detached.promise,
+		kills,
+		wireFailures,
+		send: (message) => peer.send(message),
+		sendHeartbeat: (seq) =>
+			peer.send({ subscription, event: { method: "heartbeat", seq } }),
+		exit: () => attachment.write(frame(7, 2, Buffer.alloc(0))),
+		async advanceWithPings(ms) {
+			for (let remaining = ms; remaining > 0; remaining -= 1_000) {
+				t.mock.timers.tick(Math.min(remaining, 1_000));
+				// Wait for Core credit to prove that the client consumed each heartbeat.
+				if (creditedBytes < sentBytes) {
+					const waiting = Promise.withResolvers();
+					drain = { through: sentBytes, resolve: waiting.resolve };
+					await waiting.promise;
+				}
+			}
+		},
+	};
+}
+
+for (const failure of ["abort", "startup timeout"]) {
+	test(
+		`${failure} after attach and before ready rejects startup and cleans up once`,
+		{ timeout: 5_000 },
+		async (t) => {
+			const core = await heldHelperCore(t);
+			const controller = new AbortController();
+			t.after(() => controller.abort());
+			const payloads = [];
+			const losses = [];
+			const opening = openRemoteHelper(
+				core.path,
+				machine,
+				(message) => payloads.push(message),
+				(error) => losses.push(error),
+				controller.signal,
+			).catch((error) => error);
+			// Receiving start proves that launch and framed attach have both completed.
+			await core.started;
+			if (failure === "startup timeout") await core.advanceWithPings(29_999);
+			assert.deepEqual(core.kills, []);
+			assert.deepEqual(losses, []);
+			if (failure === "abort") controller.abort();
+			else t.mock.timers.tick(1);
+
+			core.send({ type: "ready" });
+			core.send({ notice: "stale payload" });
+			core.exit();
+			const error = await opening;
+			assert.ok(error instanceof Error);
+			assert.match(
+				error.message,
+				failure === "abort" ? /connection cancelled/ : /did not become ready/,
+			);
+			await core.detached;
+			t.mock.timers.tick(30_000);
+			assert.deepEqual(payloads, []);
+			assert.deepEqual(losses, [error]);
+			assert.deepEqual(core.kills, ["peer-id/t1"]);
+			assert.deepEqual(core.wireFailures, []);
+		},
+	);
+}
+
+test(
+	"graceful close is bounded even while the admitted helper keeps pinging without a closed acknowledgement",
+	{ timeout: 5_000 },
+	async (t) => {
+		const { CoreRemoteTransport } =
+			await import("../src/core/remote-transport.ts");
+		const core = await heldHelperCore(t);
+		const losses = [];
+		const transport = new CoreRemoteTransport(
+			core.path,
+			machine,
+			undefined,
+			(error) => losses.push(error),
+		);
+		t.after(() => {
+			void transport.close();
+		});
+		await core.started;
+		core.send({ type: "ready" });
+
+		const events = [];
+		const firstEvent = Promise.withResolvers();
+		const subscription = await transport.subscribe({}, (event) => {
+			events.push(event);
+			firstEvent.resolve();
+		});
+		core.sendHeartbeat(1);
+		await firstEvent.promise;
+		const pending = transport
+			.call({ op: "core", method: "terminal.list" }, { timeoutMs: 0 })
+			.catch((error) => error);
+		const request = await core.callReceived;
+
+		let closed = false;
+		const closing = transport.close().then(() => {
+			closed = true;
+		});
+		await core.closing;
+		const error = await pending;
+		assert.ok(error instanceof Error);
+		assert.match(error.message, /Remote connection closed/);
+		assert.equal(await subscription.closed, error);
+
+		core.send({ id: request.id, ok: true, result: { terminals: [] } });
+		core.sendHeartbeat(2);
+		await core.advanceWithPings(11_999);
+		assert.equal(closed, false);
+		assert.deepEqual(core.kills, []);
+		assert.deepEqual(core.wireFailures, []);
+
+		t.mock.timers.tick(1);
+		await closing;
+		await core.detached;
+		await transport.close();
+		assert.equal(closed, true);
+		assert.deepEqual(core.kills, ["peer-id/t1"]);
+		assert.deepEqual(losses, []);
+		assert.deepEqual(events, [{ method: "heartbeat", seq: 1 }]);
+	},
+);

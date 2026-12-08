@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add offline tests for competing settlements, monitor handoff, and bounded helper admission and shutdown.
 - Type-check the admission broker, admission owner and focus channel helpers, which are loaded outside the static import graph.
 - Read the outdated Code Mode diagnostic's requirement from Shepherdr's peer range so it stays in sync with the manifest.
 - Declare Agent Comms as an optional runtime peer for saved Notes. Keep the exact development pin for type checking.
