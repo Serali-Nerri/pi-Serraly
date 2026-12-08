@@ -48,6 +48,33 @@ function expandIndent(line, column) {
 	});
 }
 
+function scanHtmlCommentLine(line, inComment) {
+	let hasVisible = false;
+	let open = inComment;
+	for (let i = 0; i < line.length;) {
+		if (open) {
+			const end = line.indexOf("-->", i);
+			if (end === -1) return { hasVisible, open: true };
+			i = end + 3;
+			open = false;
+		} else if (line.startsWith("<!-->", i)) {
+			i += 5;
+		} else if (line.startsWith("<!--->", i)) {
+			i += 6;
+		} else if (line.startsWith("<!--", i)) {
+			i += 4;
+			open = true;
+		} else {
+			const next = line.indexOf("<!--", i);
+			const slice = next === -1 ? line.slice(i) : line.slice(i, next);
+			if (slice.trim()) hasVisible = true;
+			if (next === -1) return { hasVisible, open: false };
+			i = next;
+		}
+	}
+	return { hasVisible, open };
+}
+
 function visibleInlineText(text) {
 	const punctuation = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
 	const backticks = /`+/g;
@@ -151,7 +178,9 @@ function scanMarkdown(markdown) {
 		inParagraph = false;
 	}
 
-	for (const raw of markdown.split(/\r\n?|\n/)) {
+	const rawLines = markdown.split(/\r\n?|\n/);
+	for (let lineNumber = 0; lineNumber < rawLines.length; lineNumber++) {
+		const raw = rawLines[lineNumber];
 		let column = 0;
 		let line = expandIndent(raw, column);
 		function consume(width) {
@@ -207,21 +236,24 @@ function scanMarkdown(markdown) {
 				htmlBlock ?? (block?.type === "html" ? block.end : undefined);
 			if (htmlEnd) {
 				finishParagraph();
-				const close = htmlEnd.exec(line);
-				htmlBlock = close ? undefined : htmlEnd;
-				const item = containers.at(-1);
-				if (close && htmlEnd === htmlCommentEnd && item?.type === "listItem") {
-					const tail = line.slice(close.index + close[0].length);
-					item.hasVisibleText ||= Boolean(
-						tail.replace(/<!--(?:-?>|.*?(?:-->|$))/gs, "").trim(),
+				if (htmlEnd === htmlCommentEnd) {
+					const result = scanHtmlCommentLine(
+						line,
+						htmlBlock === htmlCommentEnd,
 					);
+					htmlBlock = result.open ? htmlCommentEnd : undefined;
+					const item = containers.at(-1);
+					if (result.hasVisible && item?.type === "listItem")
+						item.hasVisibleText = true;
+				} else {
+					htmlBlock = htmlEnd.test(line) ? undefined : htmlEnd;
 				}
 				break;
 			}
 			if (!block) {
 				if (!inParagraph && line.startsWith("    ")) break;
 				if (!containers.length && /^ {0,3}\|/.test(line))
-					events.push({ type: "tableLine", line: line.trim() });
+					events.push({ type: "tableLine", line: line.trim(), lineNumber });
 				appendParagraph(line);
 				break;
 			}
@@ -282,16 +314,47 @@ function upstreamSection(events, heading) {
 	return events.slice(start + 1, end === -1 ? events.length : end);
 }
 
+function tableCells(line) {
+	return line
+		.replace(/^\||\|$/g, "")
+		.split("|")
+		.map((cell) => cell.trim());
+}
+
 function auditedRows(events, heading, expectedVersions) {
 	const label = `UPSTREAM.md (${heading})`;
 	const rows = new Map();
-	const table = upstreamSection(events, heading).filter(
-		(event) => event.type === "tableLine",
-	);
-	for (const { line } of table.slice(2)) {
-		const [, nameCell, versionCell, maintenance, sourceCell] = line
-			.split("|")
-			.map((cell) => cell.trim());
+	const runs = [];
+	let current = [];
+	for (const event of upstreamSection(events, heading)) {
+		if (event.type !== "tableLine") {
+			if (current.length) runs.push(current);
+			current = [];
+			continue;
+		}
+		const prev = current.at(-1);
+		if (prev && event.lineNumber !== prev.lineNumber + 1) {
+			runs.push(current);
+			current = [];
+		}
+		current.push(event);
+	}
+	if (current.length) runs.push(current);
+	const tables = runs.filter((run) => {
+		if (run.length < 2) return false;
+		const header = tableCells(run[0].line);
+		const delimiter = tableCells(run[1].line);
+		return (
+			delimiter.length >= 1 &&
+			header.length === delimiter.length &&
+			delimiter.every((cell) => /^:?-+:?$/.test(cell))
+		);
+	});
+	if (tables.length !== 1)
+		throw new Error(`${label}: expected one Markdown table`);
+	for (const { line } of tables[0].slice(2)) {
+		const [nameCell = "", versionCell, maintenance, sourceCell] =
+			tableCells(line);
 		const name = nameCell.replace(/^`|`$/g, "");
 		const version = versionCell?.split(/[;；(（]/, 1)[0].trim();
 		if (!expectedVersions.has(name))
