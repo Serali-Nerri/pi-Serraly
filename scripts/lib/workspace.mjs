@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import path, { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -32,6 +32,68 @@ export async function packages(directory = root) {
 		result.push({ name: entry.name, directory: path, manifest });
 	}
 	return result.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function resolveWindowsNpmCli({
+	execPath = process.execPath,
+	env = process.env,
+	pathImpl = path,
+} = {}) {
+	const readEnv = (name) =>
+		env[name] ??
+		Object.entries(env).find(
+			([key]) => key.toLowerCase() === name.toLowerCase(),
+		)?.[1];
+	const unquote = (entry) => entry?.replace(/^"(.*)"$/, "$1");
+	const fromNpm = unquote(readEnv("npm_execpath"));
+	const candidates =
+		fromNpm &&
+		pathImpl.isAbsolute(fromNpm) &&
+		pathImpl.basename(fromNpm).toLowerCase() === "npm-cli.js"
+			? [fromNpm]
+			: [];
+	const appData = unquote(readEnv("APPDATA"));
+	for (const entry of [
+		pathImpl.dirname(execPath),
+		...(readEnv("PATH") ?? "").split(pathImpl.delimiter),
+		...(appData ? [pathImpl.join(appData, "npm")] : []),
+	]) {
+		const directory = unquote(entry);
+		if (pathImpl.isAbsolute(directory))
+			candidates.push(
+				pathImpl.join(directory, "node_modules", "npm", "bin", "npm-cli.js"),
+			);
+	}
+	for (const candidate of new Set(candidates)) {
+		const info = await stat(candidate).catch((error) => {
+			if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+		});
+		if (info?.isFile()) return candidate;
+	}
+	throw new Error(
+		"npm not found. Install npm with Node.js or add its directory to PATH, then retry.",
+	);
+}
+
+export async function resolveNpmCommand(
+	args,
+	{
+		platform = process.platform,
+		execPath = process.execPath,
+		env = process.env,
+		pathImpl,
+	} = {},
+) {
+	if (platform === "win32") {
+		// Windows cannot spawn npm.cmd without a shell. Run its JS entry point directly.
+		const npmCli = await resolveWindowsNpmCli({
+			execPath,
+			env,
+			pathImpl: pathImpl ?? path.win32,
+		});
+		return { command: execPath, args: [npmCli, ...args] };
+	}
+	return { command: "npm", args: [...args] };
 }
 
 /** A command owns its temporary home and process group, including failure paths. */

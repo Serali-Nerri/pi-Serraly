@@ -25,6 +25,7 @@ import {
 	resolve,
 	sep,
 } from "node:path";
+import { resolveNpmCommand } from "./workspace.mjs";
 
 const commandTimeoutMs = 120_000;
 const emptyPiResources = ["extensions", "skills", "prompts", "themes"];
@@ -314,8 +315,7 @@ async function copyWorkspaceInputs(root, stage, rootManifest) {
 async function packMember(member, work, stage, environments) {
 	const tarballDirectory = join(work, "tarballs", member.directory);
 	await mkdir(tarballDirectory, { recursive: true });
-	const { stdout } = await run(
-		"npm",
+	const npm = await resolveNpmCommand(
 		[
 			"pack",
 			"--json",
@@ -324,8 +324,12 @@ async function packMember(member, work, stage, environments) {
 			"--pack-destination",
 			tarballDirectory,
 		],
-		{ cwd: member.directoryPath, env: environments.npm },
+		{ env: environments.npm },
 	);
+	const { stdout } = await run(npm.command, npm.args, {
+		cwd: member.directoryPath,
+		env: environments.npm,
+	});
 	let packed;
 	try {
 		packed = JSON.parse(stdout);

@@ -8,7 +8,7 @@ import { bundledCodexToolBinaries } from "../../packages/pi-codex-conversion/scr
 import { assertEmptyRootResources } from "./release.mjs";
 import { checkNoTestSourceReads } from "./test-source-reads.mjs";
 import { parseSources } from "./typescript-ast.mjs";
-import { root, runIsolated } from "./workspace.mjs";
+import { resolveNpmCommand, root, runIsolated } from "./workspace.mjs";
 
 export { checkNoTestSourceReads };
 
@@ -409,6 +409,14 @@ async function checkPackedPath(pkg, path, platform) {
 }
 
 export async function checkPacklistsAndPaths({ workspacePackages }) {
+	const npm = await resolveNpmCommand([
+		"pack",
+		"--dry-run",
+		"--json",
+		"--ignore-scripts",
+		"--offline",
+		"--workspaces=false",
+	]);
 	const results = await Promise.allSettled(
 		workspacePackages.map(async (pkg) => {
 			const label = `packages/${pkg.name}/package.json`;
@@ -419,18 +427,9 @@ export async function checkPacklistsAndPaths({ workspacePackages }) {
 				!pkg.manifest.license.trim()
 			)
 				throw new Error(`${label}: expected a license`);
-			const { stdout } = await runIsolated(
-				"npm",
-				[
-					"pack",
-					"--dry-run",
-					"--json",
-					"--ignore-scripts",
-					"--offline",
-					"--workspaces=false",
-				],
-				{ cwd: pkg.directory },
-			);
+			const { stdout } = await runIsolated(npm.command, npm.args, {
+				cwd: pkg.directory,
+			});
 			const pack = JSON.parse(stdout);
 			if (
 				!Array.isArray(pack) ||
