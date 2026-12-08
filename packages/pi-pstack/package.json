@@ -8,7 +8,7 @@
   "author": "Lauren Tan",
   "keywords": ["pi-package", "pstack", "poteto-mode", "workflow"],
   "engines": { "node": ">=22.19.0" },
-  "files": ["skills", "agents", "docs", "assets", "README.md", "UPSTREAM.md", "CHANGELOG.local.md", "LICENSE", "LICENSE.cursor-team-kit"],
+  "files": ["skills", "agents", "docs", "assets", "README.md", "CHANGELOG.local.md", "LICENSE", "LICENSE.cursor-team-kit"],
   "pi": { "skills": ["./skills"] },
   "dependencies": { "commander": "14.0.0" },
   "scripts": {

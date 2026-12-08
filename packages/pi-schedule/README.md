@@ -67,15 +67,15 @@ Cancellation does not send the timer's prompt or another cancellation wake-up. T
 
 ### Cron
 
-- `CronExpression`: five fields, for example `*/5 * * * *` or `0 9 * * MON-FRI`. Lists, ranges, steps, month/day names, and the usual calendar aliases (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `@midnight`, `@annually`) are accepted. Weekdays are **0–6, Sunday=0**; numeric 7 is rejected, matching the reference parser rather than Croner's Sunday alias. Six/seven-field expressions and Croner-specific `L`, `W`, `#` and `+` modifiers are not accepted.
+- `CronExpression`: five fields, for example `*/5 * * * *` or `0 9 * * MON-FRI`. Lists, ranges, steps, month/day names, and the usual calendar aliases (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `@midnight`, `@annually`) are accepted. Weekdays are **0–6, Sunday=0**; numeric 7 is rejected. Six/seven-field expressions and Croner-specific `L`, `W`, `#` and `+` modifiers are not accepted.
 - The default timezone is the Pi process's local timezone. Use a prefix such as `CRON_TZ=Europe/London 0 9 * * MON-FRI` or `TZ=UTC ...` to choose an IANA timezone. `TZ=Local` uses local time.
 - `MaxIterations`: positive integer trigger cap. Omitted or zero means unlimited. Every delivered trigger carries its iteration number; reaching the cap sends an additional completion notification. Counts describe trigger dispatch attempts, not successful completion of the requested work.
 - `ExactTiming`: defaults to false. Use true only when the user explicitly requires an exact wall-clock boundary. It disables the per-schedule jitter, not event-loop or operating-system delays.
-- `@every` accepts a Go-style duration such as `@every 1h30m`. It has no jitter. The recovered behavior clamps the duration to at least one second and truncates to whole seconds: `1500ms`, `500ms`, `0s` and `-1s` all produce a one-second interval. Use a positive duration appropriate for the work. Units are `ns`, `us`/`µs`/`μs`, `ms`, `s`, `m`, `h`.
+- `@every` accepts a Go-style duration such as `@every 1h30m`. It has no jitter. Durations are truncated to whole seconds with a minimum of one second: `1500ms`, `500ms`, `0s` and `-1s` all produce a one-second interval. Use a positive duration appropriate for the work. Units are `ns`, `us`/`µs`/`μs`, `ms`, `s`, `m`, `h`.
 
-Jitter follows the recovered new `oneharness.ScheduleTool` algorithm: stable FNV-1a-64 offset, nanosecond modulus, then truncated to JavaScript milliseconds. For instance, `*/30 * * * *` has a 30-minute window, while `0 9 * * *` stays within its scheduled minute. Phase-shifted expressions such as `15 * * * *` use a one-minute window. The full algorithm and its reference-epoch rules are in the [static research](../../docs/research/antigravity-1.5.23.md#23-稳定-cron-jitter-的完整算法).
+**Jitter window.** Calendar cron normally spreads each trigger within its scheduled minute. When day-of-month, month and weekday are wildcards, check the first three slots from midnight on 1970-01-01. If the first slot is exactly at midnight and both gaps are equal, positive and under 24 hours, use that gap as the window. The window check uses the specified IANA timezone, or UTC for default/local schedules; actual slots still use the schedule's timezone. For example, `*/30 * * * *` uses 30 minutes; `0 9 * * *` and `15 * * * *` use one minute. No next slot, `ExactTiming: true` and `@every` all give zero jitter.
 
-The seed uses **Pi session ID, this package's task ID, expression and prompt**, not Antigravity's cascade ID and step index. Offsets are therefore stable within this schedule, but are not byte-for-byte identical to the official product's. Calendar dates and DST behavior come from Croner; equivalence to the Go calendar parser at every DST transition is not claimed.
+**Stable offset.** Hash the UTF-8 seed `sessionId_taskId_expression_prompt` with FNV-1a-64. Take the unsigned hash modulo the window in nanoseconds, then truncate to milliseconds. The offset stays fixed for the lifetime of the schedule; Croner handles calendar dates and DST.
 
 ## Manage schedules
 
@@ -103,7 +103,7 @@ These limitations are intentional and surfaced in tool help/results:
 | --- | --- |
 | Specific `TimerCondition` sender ID | Rejected. Public Pi events expose no equivalent subagent/background-task sender identity. Text resembling an ID is not treated as proof of identity. |
 | Already queued, undelivered messages | No mailbox pre-check. `any` observes public `input` events on receipt and `message_start` events on delivery after creation. Pi has no public enqueue event for custom messages. |
-| `IsDaemon: true` | Rejected. Pi does not expose Antigravity's current-task completion/classification model. This option never starts an OS daemon. |
+| `IsDaemon: true` | Rejected. Public Pi events do not expose completion of the user's scheduled work. This option never starts an OS daemon. |
 | Default / `IsDaemon: false` cron | **Not** automatically cancelled when an assistant reply ends. Cancel explicitly, use a finite `MaxIterations`, or close/change the session. Creation results repeat this difference. |
 | Restart or reload recovery | None. Schedules are in-memory resources, not reconstructed from transcript history. |
 
@@ -113,6 +113,6 @@ Due notifications use public `pi.sendMessage` with `triggerTurn: true` and steer
 
 All timers are unreferenced and cleared on session shutdown, reload, replacement, fork and branch-tree navigation. Compaction alone leaves them running. No timers survive process exit; print/JSON invocations will not remain alive merely to service a schedule. Transcript notices can remain visible after resuming a session, but the old schedules are not restarted.
 
-## Provenance
+## License
 
-See [UPSTREAM.md](UPSTREAM.md) for the fixed behavioral source and license boundary, and [CHANGELOG.local.md](CHANGELOG.local.md) for this package's local history. The MIT license applies to this original implementation, not to Google's binary or unpublished source.
+This implementation is MIT licensed; see [LICENSE](LICENSE).

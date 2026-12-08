@@ -17,8 +17,6 @@
   "files": [
     "extensions/",
     "README.md",
-    "UPSTREAM.md",
-    "CHANGELOG.local.md",
     "LICENSE",
     "tsconfig.json"
   ],

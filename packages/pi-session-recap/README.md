@@ -42,4 +42,4 @@ pi install /path/to/pi-Serraly/packages/pi-session-recap
 
 ## 来源与许可
 
-原创实现使用 MIT；提示词及历史选择算法改编自 OpenAI Codex，使用 Apache-2.0。固定来源、修改与条款见 [UPSTREAM.md](UPSTREAM.md)、[NOTICE](NOTICE) 和 [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt)。本地变更见 [CHANGELOG.local.md](CHANGELOG.local.md)。
+原创实现使用 [MIT](LICENSE)；提示词及历史选择算法改编自 OpenAI Codex，使用 [Apache-2.0](licenses/Apache-2.0.txt)。固定来源与归属见[仓库来源索引](../../UPSTREAM.md#第三方归属)和 [NOTICE](NOTICE)。

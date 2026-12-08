@@ -1,41 +1,39 @@
 # 上游来源索引
 
-保留的 Howaboua 源码包以
-[IgorWarzocha/howaboua-agent-stuff](https://github.com/IgorWarzocha/howaboua-agent-stuff) 的提交
-[`596ca1aa8a11252a0d8ac1025f31362e8a55757f`](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/596ca1aa8a11252a0d8ac1025f31362e8a55757f) 为同步基线。
-开发与集成验证使用 Pi `1.8.0`。11 个 workspace 包包括九个独立扩展、一个原生技能包和一个可选整合包；各包的 UPSTREAM 文档记录自己的来源和本地适配。另有五个独立扩展以锁定的 npm 版本安装。
+开发和集成验证使用 Pi `1.8.0`。工作区包的版本来自各包清单；只有标为「跟踪上游」的包继续按[同步流程](docs/development.md#手动同步上游)更新基线。
 
 ## 工作区包
 
-| 包 | 当前基线版本 | 来源与当前差异 |
-| --- | --- | --- |
-| pi-codex-conversion | 5.2.0 | [UPSTREAM](packages/pi-codex-conversion/UPSTREAM.md) |
-| pi-codex-imagegen | 0.0.19 | [UPSTREAM](packages/pi-codex-imagegen/UPSTREAM.md) |
-| pi-agent-comms | 0.0.9 | [UPSTREAM](packages/pi-agent-comms/UPSTREAM.md) |
-| pi-shepherdr | 1.0.7 | [UPSTREAM](packages/pi-shepherdr/UPSTREAM.md) |
-| pi-auto-trees | 0.1.19 | [UPSTREAM](packages/pi-auto-trees/UPSTREAM.md) |
-| pi-suggestions | 0.0.5 | [UPSTREAM](packages/pi-suggestions/UPSTREAM.md) |
-| pi-ui | 0.3.0 | [UPSTREAM](packages/pi-ui/UPSTREAM.md) |
-| pi-session-recap | 0.1.0 | [UPSTREAM](packages/pi-session-recap/UPSTREAM.md) |
-| pi-schedule | 0.1.0 | [UPSTREAM](packages/pi-schedule/UPSTREAM.md) |
-| pi-pstack | 0.15.50；配套技能 1.2.0 | [UPSTREAM](packages/pi-pstack/UPSTREAM.md) |
-| pi-extensions | 0.4.0（十四个转发入口） | [UPSTREAM](packages/pi-extensions/UPSTREAM.md) |
+| 包 | 版本 | 维护方式 | 来源与差异 |
+| --- | --- | --- | --- |
+| pi-codex-conversion | 5.2.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-conversion/CHANGELOG.local.md) |
+| pi-agent-comms | 0.0.9 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-agent-comms/CHANGELOG.local.md) |
+| pi-shepherdr | 1.0.7 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-shepherdr/CHANGELOG.local.md) |
+| pi-pstack | 0.15.50；配套技能 1.2.0 | 跟踪上游 | Cursor Plugins；[Pi 移植差异](packages/pi-pstack/CHANGELOG.local.md) |
+| pi-auto-trees | 0.1.19 | 自有分叉 | Howaboua Pi Stuff；[本地差异](packages/pi-auto-trees/CHANGELOG.local.md) |
+| pi-suggestions | 0.0.5 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-suggestions/CHANGELOG.local.md) |
+| pi-codex-imagegen | 0.0.19 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
+| pi-ui | 0.3.0 | 本地原创 | 本仓 UI 抽取；[第三方归属](#第三方归属) |
+| pi-session-recap | 0.1.0 | 本地原创 | 独立 Pi 扩展；[Codex 参考与归属](#第三方归属) |
+| pi-schedule | 0.1.0 | 本地原创 | 独立 TypeScript 实现；日历解析使用 MIT 的 [Croner](https://github.com/Hexagon/croner) 11.0.1 |
+| pi-extensions | 0.4.0 | 本地原创 | [整合包模式参考](#第三方归属)，成员和转发入口由本仓维护 |
 
-上游当前主线已移除 `pi-auto-trees`；本仓保留它作为本地独立包，未伪装成当前主线成员。Board 与 Notes 由 Agent Comms 提供，独立 Guardian 不在本仓维护。
+### 源码基线
 
-保留各包 LICENSE、NOTICE、vendor 和嵌套来源；MIT 包许可不替代所含 Apache-2.0 等第三方条款。conversion 卡片来源与 MIT 文本在包内 CARD-LICENSE.md。根工程不将继承代码重新授权为统一自有许可。
+- **Howaboua Agent Stuff**：[IgorWarzocha/howaboua-agent-stuff @ `596ca1aa8a11252a0d8ac1025f31362e8a55757f`](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/596ca1aa8a11252a0d8ac1025f31362e8a55757f)。根目录的 `.oxfmtrc.json` 和 `.oxlintrc.json` 也改编自该基线，MIT 许可见 [Conversion LICENSE](packages/pi-codex-conversion/LICENSE)。
+- **Howaboua Pi Stuff**：[IgorWarzocha/howaboua-pi-stuff @ `4006488d10e01b7da55c3ebac5b0a7913005ba00`](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/4006488d10e01b7da55c3ebac5b0a7913005ba00/packages/pi-auto-trees)。当前 Agent Stuff 不再提供 Auto Trees，本仓保留为独立扩展。
+- **Cursor Plugins**：[cursor/plugins @ `ee0b0d82edfc0b352f78943a4703b7866d0f98e6`](https://github.com/cursor/plugins/tree/ee0b0d82edfc0b352f78943a4703b7866d0f98e6)。Lauren Tan 的 `pstack` 和 Cursor 的 `cursor-team-kit`（`control-ui`、`control-cli`、`deslop`）分别保留 [MIT](packages/pi-pstack/LICENSE) 和[配套技能 MIT](packages/pi-pstack/LICENSE.cursor-team-kit)。
+- **配套依赖**：Conversion 和 Shepherdr 的共享 Codex 协议使用 `@howaboua/pi-codex-wire@0.0.1`；Agent Comms 的 Board 归档使用 `@howaboua/agent-comms-core@0.0.2`。Conversion 的 Code Mode、原生工具和 vendor 保留各自的来源记录与许可证；工具卡片归属见 [CARD-LICENSE.md](packages/pi-codex-conversion/src/tools/code-mode/CARD-LICENSE.md)。
 
-根目录 `.oxfmtrc.json`、`.oxlintrc.json` 改编自上游同步基线，按本仓包范围调整；对应上游 MIT 原文完整保存在 [LICENSE](packages/pi-codex-conversion/LICENSE)。
+自有分叉保留上游 MIT 归属，不再同步上游。各包保留原有许可证和第三方声明；包的 MIT 许可不替代所含 Apache-2.0 等第三方条款。
 
-独立的 [pi-ui](packages/pi-ui/UPSTREAM.md) 从本仓精简 UI 分支抽取 Thinking/Footer/活动完成提示/置顶消息的最小展示契约，并适配 pi-open-tui 的 Git Footer 段；保留相关 MIT 来源与许可。
+### 第三方归属
 
-[pi-extensions](packages/pi-extensions/UPSTREAM.md) 是本仓可选整合包，参照早期上游的包依赖模式；成员清单和版本由本仓维护，转发九个 workspace 扩展和五个 npm 扩展，不包含技能包。
-
-[pi-session-recap](packages/pi-session-recap/UPSTREAM.md) 是独立扩展，提示词与历史选择参考 OpenAI Codex 的固定提交 `69231e119bfca0b14453515e97d99688ce1c47c9`，包内保留 Apache-2.0 来源与条款；其余原创实现使用 MIT。
-
-[pi-schedule](packages/pi-schedule/UPSTREAM.md) 独立实现，参考 Antigravity CLI `1.5.23` 的公开文档和二进制静态证据。证据与推断的边界见 [逆向记录](docs/research/antigravity-1.5.23.md)，许可边界见包内 UPSTREAM。
-
-不保留上游个人 AGENTS/.pi 和全仓发布系统。包原始 CHANGELOG 记录上游历史，本仓当前差异由各包 UPSTREAM 持有；更新步骤见 [development](docs/development.md#手动同步上游)。
+- **Imagegen**：历史 Codex 契约来自 [openai/codex @ `b545c94041017d000e2c8b2f6272705d21b85dfb`](https://github.com/openai/codex/tree/b545c94041017d000e2c8b2f6272705d21b85dfb) 的 `codex-rs/ext/image-generation/`、`codex-rs/codex-api/src/endpoint/images.rs` 和 `codex-rs/codex-api/src/images.rs`。包内 `upstream/` 只保留 [REVISION](packages/pi-codex-imagegen/upstream/REVISION) 和 [LICENSE](packages/pi-codex-imagegen/upstream/LICENSE)，不包含 Rust 客户端。
+- **UI 展示**：从本仓 `c3e3585232ca4b9ae709fe980d78ff345baceb0e` 的 `extensions/pi-ui` 抽取显示功能，活动完成提示另取自同一提交的 `state/activity-completion.ts`。Thinking 和 Footer 的早期归属（pi-cc-extensions、pi-compact-thinking、claude-style-tools）保留在包内 `licenses/`。Git 段改编自 [OldSuns/pi-open-tui 0.4.5 @ `d1b0cb423e71022094d9b6628583883dc4376a01`](https://github.com/OldSuns/pi-open-tui/tree/d1b0cb423e71022094d9b6628583883dc4376a01/extensions/open-tui) 的 `git.ts`、`footer.ts`、`icons.ts` 和 `utils.ts`；其 porcelain 解析参考 [pi-zentui](https://github.com/lmilojevicc/pi-zentui)。见 [MIT 归属](packages/pi-ui/licenses/pi-open-tui-LICENSE)。
+- **UI 会话命名**：指令、最近消息组织和 960 字节预算改编自 [openai/codex @ `5943d7acdf01b293c950397844dd37aa70779df4`](https://github.com/openai/codex/blob/5943d7acdf01b293c950397844dd37aa70779df4/codex-rs/tui/src/app/thread_title.rs)。请求和交互使用 Pi 接口；见 [Apache-2.0](packages/pi-ui/licenses/openai-codex-LICENSE) 和 [NOTICE](packages/pi-ui/licenses/openai-codex-NOTICE)。
+- **Recap**：参考 [openai/codex @ `69231e119bfca0b14453515e97d99688ce1c47c9`](https://github.com/openai/codex/tree/69231e119bfca0b14453515e97d99688ce1c47c9) 的 `codex-rs/context-fragments/src/recap_prompt.rs`（提示词和预算）、`codex-rs/tui/src/app/recap_history.rs`（历史选择）和 `codex-rs/tui/src/app/recap.rs`（空闲门槛与重试）。Pi 控制器和界面为本仓实现；见 [Apache-2.0](packages/pi-session-recap/licenses/Apache-2.0.txt) 和 [NOTICE](packages/pi-session-recap/NOTICE)。
+- **整合包**：依赖声明模式参考 [IgorWarzocha/howaboua-pi-stuff @ `d67cb69b22decc4ea024236ba59dc4ddae9a2334`](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/d67cb69b22decc4ea024236ba59dc4ddae9a2334/packages/pi-extensions) 的 `@howaboua/pi-extensions@0.0.99`，未复制其实现。
 
 ## 锁定的 npm 扩展
 

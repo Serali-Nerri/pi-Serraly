@@ -5,7 +5,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 
 // Codex's title instructions and recent-message framing, adapted to Pi transcripts.
-// Pinned source and Apache-2.0 attribution: ../UPSTREAM.md.
+// Pinned source and Apache-2.0 attribution: see the root UPSTREAM.md.
 const INSTRUCTIONS =
 	"Generate a concise, single-line task title of at most 36 characters and under five words where possible. Start with an imperative verb. Capitalize only the first word unless the user's language, proper nouns, acronyms, or code terms require otherwise. Preserve ticket references exactly. Write in the user's language. Do not use quotes, markdown, or trailing punctuation. Do not answer the request.";
 const RECENT_INSTRUCTIONS = `${INSTRUCTIONS}\nPrioritize the current task and latest substantive user request.`;

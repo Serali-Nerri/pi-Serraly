@@ -20,7 +20,6 @@
     "LICENSE",
     "tsconfig.json",
     "CHANGELOG.md",
-    "UPSTREAM.md",
     "CHANGELOG.local.md",
     "!src/**/AGENTS.md"
   ],

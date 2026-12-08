@@ -257,17 +257,15 @@ export async function checkManifestAlignment({
 		"packages/pi-extensions/package.json pi.extensions",
 	);
 
-	const [rootProvenance, aggregateProvenance, [runtime, ...forwarders]] =
-		await Promise.all([
-			readFile(join(rootDir, "UPSTREAM.md"), "utf8"),
-			readFile(join(aggregateDir, "UPSTREAM.md"), "utf8"),
-			parseSources([
-				join(rootDir, "test/integration/runtime.test.mjs"),
-				...expectedForwarders.map((file) =>
-					join(aggregateDir, "extensions", file),
-				),
-			]),
-		]);
+	const [rootProvenance, [runtime, ...forwarders]] = await Promise.all([
+		readFile(join(rootDir, "UPSTREAM.md"), "utf8"),
+		parseSources([
+			join(rootDir, "test/integration/runtime.test.mjs"),
+			...expectedForwarders.map((file) =>
+				join(aggregateDir, "extensions", file),
+			),
+		]),
+	]);
 	checkProvenance(
 		rootProvenance,
 		new Map([
@@ -279,12 +277,6 @@ export async function checkManifestAlignment({
 		]),
 		"UPSTREAM.md",
 	);
-	checkProvenance(
-		aggregateProvenance,
-		new Map(members.map(({ slug, manifest }) => [slug, manifest.version])),
-		"packages/pi-extensions/UPSTREAM.md",
-	);
-
 	for (const [index, source] of forwarders.entries())
 		checkForwarder(source, members[index].manifest.name);
 	checkRuntimeAssertions(
@@ -452,7 +444,7 @@ export async function checkPacklistsAndPaths({ workspacePackages }) {
 					`${label}: npm pack did not report one packlist for this package`,
 				);
 			const paths = pack[0].files.map(({ path }) => path);
-			const required = ["LICENSE", "UPSTREAM.md"];
+			const required = ["LICENSE"];
 			const platformByPath = new Map();
 			if (pkg.name === "pi-codex-conversion") {
 				for (const {

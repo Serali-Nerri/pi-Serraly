@@ -1,10 +1,6 @@
-# Local changes
+# Local changes ([baseline](../../UPSTREAM.md), [upstream history](./CHANGELOG.md))
 
-## Unreleased
-
-- Sync to Agent Comms 0.0.9 (`596ca1a`) for Pi 1.8.0 and optional PCC 5.2.0. Keep `new_context` inactive by default, whole-card mouse expansion, deferred note reads (with delete receipts resolved before body lookup), two-entry saved-session reuse, seen-ID deduplication including external receipts, and board-scoped viewer reads.
-- Adopt `@howaboua/agent-comms-core@0.0.2` without a vendored copy. The deleted local Board archive's SQL `NOT IN` optimization is not carried forward; native archive queries now belong to the pinned dependency. Keep workspace installation instructions and provenance files, without npm publishing hooks.
-- Sync to upstream Agent Comms 0.0.8 (`13fedde`) for Pi 1.7.0 and optional Pi Codex Conversion 5.1.3: adopt unified idle-rollover eligibility for input and custom deliveries (continuing in the current window without requesting a checkpoint when no eligible save exists) and the newest-first Board help note, while keeping `new_context` `defaultActive: false`, whole-card click-to-expand on context-window/reminder cards, deferred SQLite note body loading, bounded two-entry saved-session load reuse, and Board query/deduplication/viewer adaptations.
-- Sync to upstream Agent Comms 0.0.7 (`5b641f0`) for Pi 1.6.1 and optional Pi Codex Conversion 5.1.2: adopt upstream 0.0.6/0.0.7 help/error/pruning updates and the `▾`/`▸` caret header with keyboard-synced `views` state in `src/notes/window-message.ts`, while keeping the entire context-window/reminder card clickable (not restricted to the header row), `new_context` `defaultActive: false`, deferred SQLite note body loading, bounded two-entry saved-session load reuse, and Board query/deduplication/viewer adaptations.
-- Replace the maintained standalone Board and Notes Compaction packages with upstream Agent Comms 0.0.5, while retaining the repository's source-loaded installation and provenance policy.
-- Carry forward the local Notes and Board adaptations not covered upstream: `new_context` `defaultActive: false` across `/tree` navigation, click-to-expand context-window/reminder cards, deferred SQLite note body loading, bounded two-entry saved-session load reuse, uncorrelated unread catch-up queries, seen-ID deduplication and board-scoped viewer reads.
+- **Notes interaction.** Keep `new_context` inactive by default so `/tree` cannot enable it with window requests off. Context-window and reminder cards expand on a left-click anywhere on the card as well as by keyboard.
+- **Notes storage.** Resolve branch revisions and deletes before reading SQLite bodies, so discarded notes incur no body reads. Keep two-entry saved-session load reuse to bound memory.
+- **Board receipts and viewer.** Deduplicate seen IDs across native and external receipts. Scope viewer point reads to the selected board before aggregating posts.
+- **Workspace delivery.** Source-load from the prepared installation workspace instead of publishing to npm or registering the development checkout in real Pi settings.

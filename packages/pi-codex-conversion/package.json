@@ -76,7 +76,6 @@
     "CHANGELOG.md",
     "CHANGELOG.local.md",
     "README.md",
-    "UPSTREAM.md",
     "LICENSE",
     "src/tools/code-mode/CARD-LICENSE.md",
     "src/tools/**/bin/**",

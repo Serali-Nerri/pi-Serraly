@@ -1,4 +1,4 @@
-// Adapted from pi-Serraly c3e3585 state/activity-completion.ts; see UPSTREAM.md.
+// Adapted from pi-Serraly c3e3585 state/activity-completion.ts; see the root UPSTREAM.md.
 import type {
 	EntryRenderer,
 	ExtensionAPI,

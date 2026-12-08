@@ -2,7 +2,7 @@
 
 Optional local aggregate that exposes fourteen member extensions as independently switchable Pi entries. Installing packages individually remains the default.
 
-This private package depends on nine workspace extensions and five pinned npm extensions. Its member set differs from the upstream `@howaboua/pi-extensions` npm bundle; see [UPSTREAM.md](UPSTREAM.md).
+This private package depends on nine workspace extensions and five pinned npm extensions. Its member set differs from the `@howaboua/pi-extensions` npm bundle; see the [repository provenance index](../../UPSTREAM.md).
 
 ## Requirements
 
@@ -93,4 +93,4 @@ To roll back, remove the aggregate and reinstall the desired member packages. Re
 
 The package manifest lists the forwarding entries in `extensions/`; no build step is needed. Run `bun run check -- --package pi-extensions` at the repository root for its type and format check.
 
-MIT licensed. See [LICENSE](LICENSE) and [UPSTREAM.md](UPSTREAM.md). Member packages retain their own licenses and notices.
+MIT licensed; see [LICENSE](LICENSE). Member packages retain their own licenses and notices.

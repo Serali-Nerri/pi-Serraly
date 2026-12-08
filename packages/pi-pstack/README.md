@@ -43,9 +43,11 @@ The playbooks guide the model; they are not an execution engine. Some call for c
 
 From the repository root, run `bun run check -- --package pi-pstack` to check the helper sources. Both `bun run test -- --package pi-pstack` and `npm test` run this package's `test:watch-pr-core` and `test:statechart-fast` suites. The fast Statechart unit tests run in memory without external toolchains.
 
-When changing Statechart scripts, run `bun run --cwd packages/pi-pstack test:statechart-offline` from the repository root for the full offline CLI/replay suite, including cases that skip without their toolchains. See [UPSTREAM](UPSTREAM.md) for toolchain-dependent tests. With the workspace dependencies prepared, run `bun run test:watch-pr` from this package to include the watcher CLI tests. Test or runtime downloads are not needed for skill loading.
+When changing Statechart scripts, run `bun run --cwd packages/pi-pstack test:statechart-offline` from the repository root for the full offline CLI/replay suite, including cases that skip without their toolchains. Other Statechart tests use `fast-check@4.5.3`, Java with `TLA2TOOLS`, Lean `v4.34.1` with `LEAN_SYSROOT`, or `pele@1.9.0` for rendering. Prepare only the tools needed for the relevant tests. The upstream render tests can install missing Pele into an external cache.
 
-See [fixed sources and port details](UPSTREAM.md), [local changes](CHANGELOG.local.md), the [pstack license](LICENSE), and the [companion skill license](LICENSE.cursor-team-kit).
+With the workspace dependencies prepared, run `bun run test:watch-pr` from this package to include the watcher CLI tests. Test or runtime downloads are not needed for skill loading.
+
+See the [pinned sources](../../UPSTREAM.md#源码基线), [Pi port differences](CHANGELOG.local.md), [pstack license](LICENSE), and [companion skill license](LICENSE.cursor-team-kit).
 
 ## Reference
 

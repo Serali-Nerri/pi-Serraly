@@ -1,16 +1,7 @@
-# Local changes
+# Local changes ([baseline](../../UPSTREAM.md))
 
-## 0.15.50
-
-- Port pstack to a native, independently registered Pi skills package. Preserve explicit invocation, the playbooks, principles, and role briefs without adding a persistent mode or extension.
-- Include Control UI, Control CLI, and Deslop so the existing verification and cleanup playbooks resolve their companion skills.
-- Retain all 11 upstream guide pages verbatim for workflow concepts and restore the reference tables in the Pi README. Help and examples use start-of-message Pi skill invocation; delegates read sibling skill files directly. Leave out Cursor model setup, Grok Bot UI, and Benny.
-- Prefer configured `poteto-agent` and `comment-sicko` profiles, falling back to writable profiles with the bundled briefs. Use independent subagents instead of forcing cross-vendor models; profiles supply model and reasoning settings.
-- Use optional `notes` for checklists and native `$PI_SESSION_FILE` or saved JSONL for main-session mining, without relying on the Agent Comms `history` tool. The audit handles workspace buckets and flat `sessionDir` storage and filters candidates before parsing headers.
-- Search `.agents/skills/` too when finding existing local skills, and `~/.agents/skills/` for personal mode skills. Keep Pi's default creation paths and check cross-directory links when copying a packaged skill.
-- Restore upstream Bugbot support and the triage reference verbatim. Keep the Node launcher and pinned workspace dependency so `watch-pr` does not install dependencies at launch.
-- Match unattended wakes to host capabilities. Document optional pi-schedule for timed or cron wakes and pi-github-watch for GitHub events instead of binding the playbook to one extension.
-- Retain Statechart and the decision-log helper. Give terminal users actual screenshot and video paths, and present Mermaid diagrams in fenced blocks.
-- Run `test:watch-pr-core` and the in-memory `test:statechart-fast` suites by default to shorten workspace tests. Keep the full offline Statechart CLI/replay suite in `test:statechart-offline` for changes to Statechart scripts.
-- Run the watch-pr fork identity fixture asynchronously under Node, matching the launcher and avoiding intermittent synchronous subprocess timeouts.
-- Keep the Statechart scripts and watch-pr type fixtures clean under repository-wide Oxlint while preserving sparse graph indexes and compile-time assertions.
+- **Pi skill loading.** Use native skill discovery and start-of-message `/skill:<name>` invocation without a persistent mode. Keep the 57 explicit-only pstack skills (including `poteto-mode`'s `icon` and `color`), all 11 illustrated guide pages verbatim, and the unchanged companion skills. The README and `poteto-help` own Pi instructions; omit host registration files and Cursor-specific setup, `setup-pstack`, `make-bot-ui`, and Benny outside the guide.
+- **Delegation and input.** Replace Cursor workers with Shepherdr's `agents`. Prefer configured `poteto-agent` and `comment-sicko` profiles or use writable profiles with the bundled briefs. Profiles own model/reasoning settings; independent reviewers prefer distinct profiles when available without requiring different vendors. Use optional `notes` checklists, Ask for structured questions, and Agent Skills format for skill authoring.
+- **History and discovery.** Mine native `$PI_SESSION_FILE` or saved JSONL instead of Agent Comms' `history` tool. The worktree audit handles workspace buckets and flat `sessionDir` and filters references before reading headers. Skill lookup also checks `.agents/skills/` and personal mode skills in `~/.agents/skills/`; new skills still default to Pi directories. Check relative links when copying a skill.
+- **PRs and wakes.** Use GitHub CLI and keep the five Bugbot TypeScript files and triage reference verbatim. Load pinned Commander 14.0.0 through the Bun workspace, with no startup install; run the watch-pr fork-identity fixture asynchronously under Node. Use available timer, GitHub event or delegate completion wakes instead of Cursor Projects and `/loop`; work or checkpoint if the host cannot wake while idle.
+- **Local tools and output.** Retain the decision-log helper and Statechart with a narrow exit type, canonical temp paths for the relative-symlink test and separate fast and full offline suites (see [Development](README.md#development)). Ketchup returns usable screenshot/video paths and fenced Mermaid; video keeps the slide, subtitle and rendered-frame checks and returns an MP4 path.

@@ -14,8 +14,6 @@
     "index.ts",
     "src",
     "README.md",
-    "UPSTREAM.md",
-    "CHANGELOG.local.md",
     "LICENSE",
     "tsconfig.json"
   ],
@@ -24,8 +22,7 @@
   "pi": {
     "extensions": [
       "./index.ts"
-    ],
-    "changelogPath": "./CHANGELOG.local.md"
+    ]
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.8.0",
