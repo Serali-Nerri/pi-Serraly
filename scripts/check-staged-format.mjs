@@ -44,7 +44,7 @@ function checkStagedFormat() {
 		"--cached",
 		"--raw",
 		"--no-renames",
-		"--diff-filter=ACM",
+		"--diff-filter=ACMT",
 		"-z",
 	])
 		.toString("utf8")
@@ -80,7 +80,7 @@ function checkStagedFormat() {
 	}
 	if (!managed.length) return [];
 
-	if (!stagedRegularFiles(".oxfmtrc.json").length)
+	if (!stagedRegularFiles(".oxfmtrc.json").includes(".oxfmtrc.json"))
 		throw new Error(
 			"Staged .oxfmtrc.json is required to check staged formatting.",
 		);

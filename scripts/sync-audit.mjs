@@ -19,23 +19,263 @@ const maintenanceByName = {
 	"pi-extensions": "本地原创",
 };
 
-function upstreamSection(lines, heading) {
-	const start = lines.indexOf(heading);
-	if (start === -1 || start !== lines.lastIndexOf(heading))
-		throw new Error(`UPSTREAM.md: expected one ${heading} section`);
-	const end = lines.findIndex(
-		(line, index) => index > start && /^#{1,6} /.test(line),
-	);
-	return lines.slice(start + 1, end === -1 ? lines.length : end);
+const blankLine = /^[ \t]*$/;
+const quoteMarker = /^ {0,3}>/;
+const fenceMarker = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const bulletMarker = /^( {0,3})([-*+])(?:([ \t]+)(.*)|[ \t]*)$/;
+const orderedMarker = /^( {0,3})(\d{1,9}[.)])(?:([ \t]+)(.*)|[ \t]*)$/;
+const htmlCommentEnd = /-->/;
+const htmlBlocks = [
+	[
+		/^ {0,3}<(?:pre|script|style|textarea)(?:[\s>]|$)/i,
+		/<\/(?:pre|script|style|textarea)>/i,
+	],
+	[/^ {0,3}<!--/, htmlCommentEnd],
+	[/^ {0,3}<\?/, /\?>/],
+	[/^ {0,3}<![A-Za-z]/, />/],
+	[/^ {0,3}<!\[CDATA\[/, /\]\]>/],
+	[
+		/^ {0,3}<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[\s>]|\/?>|$)/i,
+		blankLine,
+	],
+];
+
+function expandIndent(line, column) {
+	return line.replace(/^ *\t[ \t]*/, (indent) => {
+		let end = column;
+		for (const char of indent) end += char === "\t" ? 4 - (end % 4) : 1;
+		return " ".repeat(end - column);
+	});
 }
 
-function auditedRows(lines, heading, expectedVersions) {
+function visibleInlineText(text) {
+	const punctuation = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
+	const backticks = /`+/g;
+	let visible = "";
+	for (let i = 0; i < text.length;) {
+		if (text[i] === "\\" && punctuation.test(text[i + 1] ?? "")) {
+			visible += text[i + 1];
+			i += 2;
+		} else if (text[i] === "`") {
+			backticks.lastIndex = i;
+			const length = backticks.exec(text)[0].length;
+			const start = i + length;
+			let close = backticks.exec(text);
+			while (close && close[0].length !== length) close = backticks.exec(text);
+			visible += close ? text.slice(start, close.index) : text.slice(i, start);
+			i = close ? backticks.lastIndex : start;
+		} else if (text.startsWith("<!-->", i)) {
+			i += 5;
+		} else if (text.startsWith("<!--->", i)) {
+			i += 6;
+		} else if (text.startsWith("<!--", i)) {
+			const end = text.indexOf("-->", i + 4);
+			if (end === -1) visible += text[i++];
+			else i = end + 3;
+		} else {
+			visible += text[i++];
+		}
+	}
+	return visible;
+}
+
+function openingBlock(line, inParagraph) {
+	if (blankLine.test(line)) return { type: "break" };
+	const quote = quoteMarker.exec(line);
+	if (quote) return { type: "blockquote", width: quote[0].length };
+	const fence = fenceMarker.exec(line);
+	if (fence && (fence[1][0] === "~" || !fence[2].includes("`")))
+		return { type: "fence", marker: fence[1] };
+	const html = htmlBlocks.find(([open]) => open.test(line));
+	if (html) return { type: "html", end: html[1] };
+	const heading = /^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)/.exec(line);
+	if (heading) {
+		const [, level, content = ""] = heading;
+		const text = content.replace(/(?:^|[ \t]+)#+[ \t]*$/, "").trim();
+		return { type: "heading", heading: `${level} ${text}`, text };
+	}
+	if (
+		(inParagraph && /^ {0,3}(?:=+|-+)[ \t]*$/.test(line)) ||
+		/^ {0,3}(?:(\*[ \t]*){3,}|(-[ \t]*){3,}|(_[ \t]*){3,})$/.test(line)
+	)
+		return { type: "break" };
+
+	const list = bulletMarker.exec(line) ?? orderedMarker.exec(line);
+	if (!list) return;
+	const [, leading, marker, , rest = ""] = list;
+	if (
+		inParagraph &&
+		(blankLine.test(rest) ||
+			(marker.length > 1 && Number.parseInt(marker, 10) !== 1))
+	)
+		return;
+	return { type: "listItem", width: leading.length + marker.length, marker };
+}
+
+// Retain only audit-relevant events. The open leaf belongs to the innermost container.
+function scanMarkdown(markdown) {
+	const events = [];
+	const containers = [];
+	let fence;
+	let htmlBlock;
+	let inParagraph = false;
+
+	function appendParagraph(line) {
+		const item = containers.at(-1);
+		if (item?.type === "listItem") item.paragraphLines.push(line);
+		inParagraph = true;
+	}
+
+	function finishParagraph() {
+		if (!inParagraph) return;
+		const item = containers.at(-1);
+		if (item?.type === "listItem") {
+			item.hasVisibleText ||= Boolean(
+				visibleInlineText(item.paragraphLines.join("\n")).trim(),
+			);
+			item.paragraphLines.length = 0;
+		}
+		inParagraph = false;
+	}
+
+	for (const raw of markdown.split(/\r\n?|\n/)) {
+		let column = 0;
+		let line = expandIndent(raw, column);
+		function consume(width) {
+			column += width;
+			line = expandIndent(line.slice(width), column);
+		}
+		function consumeQuote(width) {
+			consume(width);
+			if (line.startsWith(" ")) consume(1);
+		}
+
+		let matched = 0;
+		for (; matched < containers.length; matched++) {
+			const container = containers[matched];
+			if (container.type === "blockquote") {
+				const quote = quoteMarker.exec(line);
+				if (!quote) break;
+				consumeQuote(quote[0].length);
+			} else if (blankLine.test(line)) {
+				if (container.justOpenedEmpty) break;
+			} else {
+				if (!line.startsWith(" ".repeat(container.indent))) break;
+				consume(container.indent);
+				container.justOpenedEmpty = false;
+			}
+		}
+		if (matched < containers.length) {
+			// Only paragraph text can continue after a missing container prefix.
+			if (inParagraph && !openingBlock(line, false)) {
+				appendParagraph(line);
+				continue;
+			}
+			finishParagraph();
+			containers.length = matched;
+			fence = undefined;
+			htmlBlock = undefined;
+		}
+
+		for (;;) {
+			if (fence) {
+				const close = fenceMarker.exec(line);
+				if (
+					close &&
+					close[1][0] === fence[0] &&
+					close[1].length >= fence.length &&
+					blankLine.test(close[2])
+				)
+					fence = undefined;
+				break;
+			}
+			const block = htmlBlock ? undefined : openingBlock(line, inParagraph);
+			const htmlEnd =
+				htmlBlock ?? (block?.type === "html" ? block.end : undefined);
+			if (htmlEnd) {
+				finishParagraph();
+				const close = htmlEnd.exec(line);
+				htmlBlock = close ? undefined : htmlEnd;
+				const item = containers.at(-1);
+				if (close && htmlEnd === htmlCommentEnd && item?.type === "listItem") {
+					const tail = line.slice(close.index + close[0].length);
+					item.hasVisibleText ||= Boolean(
+						tail.replace(/<!--(?:-?>|.*?(?:-->|$))/gs, "").trim(),
+					);
+				}
+				break;
+			}
+			if (!block) {
+				if (!inParagraph && line.startsWith("    ")) break;
+				if (!containers.length && /^ {0,3}\|/.test(line))
+					events.push({ type: "tableLine", line: line.trim() });
+				appendParagraph(line);
+				break;
+			}
+
+			finishParagraph();
+			if (block.type === "blockquote") {
+				consumeQuote(block.width);
+				containers.push({ type: "blockquote" });
+				continue;
+			}
+			if (block.type === "listItem") {
+				consume(block.width);
+				const empty = blankLine.test(line);
+				const spaces = /^ */.exec(line)[0].length;
+				const padding = empty || spaces >= 5 ? 1 : spaces;
+				consume(padding);
+				const item = {
+					type: "listItem",
+					indent: block.width + padding,
+					depth:
+						1 +
+						(containers.findLast(({ type }) => type === "listItem")?.depth ??
+							0),
+					inBlockquote: containers.some(({ type }) => type === "blockquote"),
+					justOpenedEmpty: empty,
+					hasVisibleText: false,
+					paragraphLines: [],
+					firstLineRest: line,
+					marker: block.marker,
+				};
+				events.push(item);
+				containers.push(item);
+				continue;
+			}
+			if (block.type === "fence") fence = block.marker;
+			if (block.type === "heading") {
+				const item = containers.at(-1);
+				if (!item) events.push(block);
+				else if (item.type === "listItem")
+					item.hasVisibleText ||= Boolean(visibleInlineText(block.text).trim());
+			}
+			break;
+		}
+	}
+	finishParagraph();
+	return events;
+}
+
+function upstreamSection(events, heading) {
+	const matches = (event) =>
+		event.type === "heading" && event.heading === heading;
+	const start = events.findIndex(matches);
+	if (start === -1 || start !== events.findLastIndex(matches))
+		throw new Error(`UPSTREAM.md: expected one ${heading} section`);
+	const end = events.findIndex(
+		(event, index) => index > start && event.type === "heading",
+	);
+	return events.slice(start + 1, end === -1 ? events.length : end);
+}
+
+function auditedRows(events, heading, expectedVersions) {
 	const label = `UPSTREAM.md (${heading})`;
 	const rows = new Map();
-	const table = upstreamSection(lines, heading)
-		.map((line) => line.trim())
-		.filter((line) => line.startsWith("|"));
-	for (const line of table.slice(2)) {
+	const table = upstreamSection(events, heading).filter(
+		(event) => event.type === "tableLine",
+	);
+	for (const { line } of table.slice(2)) {
 		const [, nameCell, versionCell, maintenance, sourceCell] = line
 			.split("|")
 			.map((cell) => cell.trim());
@@ -65,48 +305,10 @@ function sourceName(sourceCell) {
 }
 
 function countLocalChanges(changelog) {
-	let fence;
-	let inComment = false;
-	let count = 0;
-	for (const line of changelog.split(/\r?\n/)) {
-		const [, marker, suffix] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
-		if (fence) {
-			if (
-				marker?.[0] === fence[0] &&
-				marker.length >= fence.length &&
-				/^[ \t]*$/.test(suffix)
-			)
-				fence = undefined;
-			continue;
-		}
-		if (!inComment && marker && (marker[0] === "~" || !suffix.includes("`"))) {
-			fence = marker;
-			continue;
-		}
-
-		let uncommented = "";
-		let offset = 0;
-		while (offset < line.length) {
-			if (inComment) {
-				const end = line.indexOf("-->", offset);
-				if (end === -1) break;
-				offset = end + 3;
-				inComment = false;
-			} else {
-				const start = line.indexOf("<!--", offset);
-				if (start === -1) {
-					uncommented += line.slice(offset);
-					break;
-				}
-				uncommented += line.slice(offset, start);
-				offset = start + 4;
-				inComment = true;
-			}
-		}
-		if (/^ {0,3}(?:[-*+]|\d+[.)])[ \t]+(.*)$/.exec(uncommented)?.[1].trim())
-			count++;
-	}
-	return count;
+	return scanMarkdown(changelog).filter(
+		(event) =>
+			event.type === "listItem" && !event.inBlockquote && event.hasVisibleText,
+	).length;
 }
 
 export async function auditSync({ rootDir = root } = {}) {
@@ -130,9 +332,9 @@ export async function auditSync({ rootDir = root } = {}) {
 		if (!byName.has(name)) throw new Error(`Missing workspace package ${name}`);
 	}
 
-	const lines = upstream.split(/\r?\n/);
+	const events = scanMarkdown(upstream);
 	const workspaceRows = auditedRows(
-		lines,
+		events,
 		"## 工作区包",
 		new Map(workspaces.map(({ name, manifest }) => [name, manifest.version])),
 	);
@@ -146,8 +348,15 @@ export async function auditSync({ rootDir = root } = {}) {
 	);
 	const baselines = new Map();
 	const pinOwners = new Map();
-	for (const line of upstreamSection(lines, "### 源码基线")) {
-		const entry = /^ {0,3}- \*\*([^*]+)\*\*(.*)$/.exec(line);
+	for (const item of upstreamSection(events, "### 源码基线")) {
+		if (
+			item.type !== "listItem" ||
+			item.depth !== 1 ||
+			item.inBlockquote ||
+			item.marker !== "-"
+		)
+			continue;
+		const entry = /^\*\*([^*]+)\*\*(.*)$/.exec(item.firstLineRest);
 		if (!entry) continue;
 		const [, source, definition] = entry;
 		if (
@@ -168,11 +377,12 @@ export async function auditSync({ rootDir = root } = {}) {
 		if (baselines.has(source))
 			throw new Error(`UPSTREAM.md: duplicate source baseline ${source}`);
 		const pin = `${repository} @ ${commit}`;
-		if (pinOwners.has(pin))
+		const pinKey = pin.toLowerCase();
+		if (pinOwners.has(pinKey))
 			throw new Error(
-				`UPSTREAM.md: ${source} and ${pinOwners.get(pin)} share source pin ${pin}`,
+				`UPSTREAM.md: ${source} and ${pinOwners.get(pinKey)} share source pin ${pin}`,
 			);
-		pinOwners.set(pin, source);
+		pinOwners.set(pinKey, source);
 		baselines.set(source, { source, repository, commit });
 	}
 
@@ -233,7 +443,7 @@ export async function auditSync({ rootDir = root } = {}) {
 				`packages/pi-extensions/package.json: npm pin for ${name} does not match the root manifest`,
 			);
 	}
-	const npmExtensions = auditedRows(lines, "## 锁定的 npm 扩展", pins).map(
+	const npmExtensions = auditedRows(events, "## 锁定的 npm 扩展", pins).map(
 		({ name, version }) => ({ name, version }),
 	);
 	return {
