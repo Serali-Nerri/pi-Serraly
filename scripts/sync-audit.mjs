@@ -106,6 +106,25 @@ function scanHtmlFragment(html, state) {
 	return out;
 }
 
+const namedWhitespaceEntity =
+	/&(?:nbsp|NonBreakingSpace|Tab|NewLine|ensp|emsp|emsp13|emsp14|numsp|puncsp|thinsp|ThinSpace|hairsp|VeryThinSpace|MediumSpace|ThickSpace|ZeroWidthSpace);/g;
+const numericEntity = /&#(?:(\d+)|[xX]([0-9a-fA-F]+));/g;
+const blankChars = /^[\s\u200b\ufeff]*$/;
+
+function stripWhitespaceEntities(text) {
+	return text
+		.replace(namedWhitespaceEntity, " ")
+		.replace(numericEntity, (match, dec, hex) => {
+			const code = dec ? Number.parseInt(dec, 10) : Number.parseInt(hex, 16);
+			if (code > 0x10ffff) return match;
+			return blankChars.test(String.fromCodePoint(code)) ? " " : match;
+		});
+}
+
+function hasVisibleText(text) {
+	return !blankChars.test(text);
+}
+
 function visibleInline(tokens, state = htmlState(), visit) {
 	let out = "";
 	function append(inline) {
@@ -121,11 +140,11 @@ function visibleInline(tokens, state = htmlState(), visit) {
 			switch (token.type) {
 				case "text":
 					if (token.tokens) append(token.tokens);
-					else out += token.text;
+					else out += stripWhitespaceEntities(token.text);
 					break;
 				case "image":
 					if (token.tokens?.length) append(token.tokens);
-					else out += token.text ?? "";
+					else out += stripWhitespaceEntities(token.text ?? "");
 					break;
 				case "codespan":
 				case "escape":
@@ -138,7 +157,9 @@ function visibleInline(tokens, state = htmlState(), visit) {
 					append(token.tokens ?? []);
 					break;
 				case "html":
-					out += scanHtmlFragment(token.raw ?? token.text, state);
+					out += stripWhitespaceEntities(
+						scanHtmlFragment(token.raw ?? token.text, state),
+					);
 					break;
 			}
 		}
@@ -238,12 +259,36 @@ function looksPinned(tokens) {
 
 function withoutEmptyHtml(tokens) {
 	const state = htmlState();
-	return tokens.filter(
-		(token) =>
-			token.type !== "html" ||
-			scanHtmlFragment(token.raw, state).trim() ||
-			isHidden(state),
-	);
+	const result = [];
+	for (const token of tokens) {
+		if (isHidden(state)) {
+			const end = skipHiddenHtml(token.raw, state);
+			if (end < token.raw.length)
+				result.push(
+					...withoutEmptyHtml(marked.Lexer.lexInline(token.raw.slice(end))),
+				);
+			continue;
+		}
+		if (token.type === "html") {
+			const visible = stripWhitespaceEntities(
+				scanHtmlFragment(token.raw, state),
+			);
+			if (hasVisibleText(visible) || isHidden(state)) result.push(token);
+			continue;
+		}
+		const prev = result.at(-1);
+		if (
+			token.type === "text" &&
+			!token.tokens &&
+			prev?.type === "text" &&
+			!prev.tokens
+		) {
+			result[result.length - 1] = { ...prev, text: prev.text + token.text };
+		} else {
+			result.push(token);
+		}
+	}
+	return result;
 }
 
 function auditedBaselines(tokens, referencedSources) {
@@ -256,7 +301,10 @@ function auditedBaselines(tokens, referencedSources) {
 			const first = item.tokens.find(
 				(token) =>
 					token.type !== "space" &&
-					(token.type !== "html" || scanHtmlFragment(token.raw, state).trim()),
+					(token.type !== "html" ||
+						hasVisibleText(
+							stripWhitespaceEntities(scanHtmlFragment(token.raw, state)),
+						)),
 			);
 			if (
 				isHidden(state) ||
@@ -270,11 +318,21 @@ function auditedBaselines(tokens, referencedSources) {
 			if (!referencedSources.has(source) && !looksPinned(definition)) continue;
 
 			const [separator, link] = definition;
-			const [labelRepository, labelCommit, extra] =
+			const linkTokens =
 				link?.type === "link" ? withoutEmptyHtml(link.tokens) : [];
+			const last = linkTokens.at(-1);
+			if (
+				last?.type === "text" &&
+				!last.tokens &&
+				!hasVisibleText(stripWhitespaceEntities(last.text))
+			)
+				linkTokens.pop();
+			const [labelRepository, labelCommit, extra] = linkTokens;
 			const repository =
 				labelRepository?.type === "text" &&
-				/^([\w.-]+\/[\w.-]+) @ $/.exec(labelRepository.text)?.[1];
+				/^\s*([\w.-]+\/[\w.-]+)[ \t]+@[ \t]+$/.exec(
+					stripWhitespaceEntities(labelRepository.text),
+				)?.[1];
 			const commit = labelCommit?.type === "codespan" && labelCommit.text;
 			const urlPin =
 				link?.type === "link" &&
@@ -283,7 +341,7 @@ function auditedBaselines(tokens, referencedSources) {
 				);
 			if (
 				separator?.type !== "text" ||
-				!/^[:：]\s*$/.test(separator.text) ||
+				!/^\s*[:：]\s*$/.test(stripWhitespaceEntities(separator.text)) ||
 				extra ||
 				!repository ||
 				repository !== urlPin?.[1] ||
@@ -325,16 +383,22 @@ function countList(list, parentState = htmlState()) {
 				case "text":
 				case "paragraph":
 				case "heading":
-					if (visibleInline(token.tokens ?? [token], state).trim())
+					if (hasVisibleText(visibleInline(token.tokens ?? [token], state)))
 						hasVisible = true;
 					break;
 				case "html":
-					if (scanHtmlFragment(token.raw, state).trim()) hasVisible = true;
+					if (
+						hasVisibleText(
+							stripWhitespaceEntities(scanHtmlFragment(token.raw, state)),
+						)
+					)
+						hasVisible = true;
 					break;
 				case "table":
 					for (const row of [token.header, ...token.rows]) {
 						for (const cell of row) {
-							if (visibleInline(cell.tokens, state).trim()) hasVisible = true;
+							if (hasVisibleText(visibleInline(cell.tokens, state)))
+								hasVisible = true;
 						}
 					}
 					break;
