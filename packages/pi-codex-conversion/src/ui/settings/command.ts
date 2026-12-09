@@ -32,7 +32,7 @@ import { MODEL_SCOPE_LABELS } from "./config-items-adapter.ts";
 import { EXECUTION_MODE_LABELS } from "../../adapter/activation/execution-mode.ts";
 
 const CODEX_COMMAND_COMPLETIONS = ROUTABLE_SETTINGS_TABS.map(({ id }) => id);
-const CODEX_USAGE = "Usage: /codex [tools|display|about]";
+const CODEX_USAGE = "Usage: /codex [tools|display]";
 
 export function registerCodexCommand(
 	pi: ExtensionAPI,

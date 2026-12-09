@@ -22,6 +22,5 @@ export function buildConfigSettings(
 			ctx.modelRegistry,
 			imageDescriptionFallbackBlocked,
 		);
-	if (tab === "display") return buildDisplaySettings(config);
-	return [];
+	return buildDisplaySettings(config);
 }

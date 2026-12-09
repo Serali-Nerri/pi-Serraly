@@ -82,7 +82,6 @@ Background shells survive context compaction and Notes rollover. The agent recei
 | General | Settings scope, execution mode, model scope, compact system prompt, time reminders |
 | Tools | Auto reasoning, image description fallback and model |
 | Display | Status line, custom tool labels, tool details, background shells |
-| About | GitHub, changelog, Discord, issues |
 
 Open a tab directly with commands such as `/codex tools` or `/codex display`.
 

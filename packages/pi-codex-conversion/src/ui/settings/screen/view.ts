@@ -1,7 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { CodexConversionConfigScope } from "../../../adapter/activation/config-store.ts";
-import { renderAboutTab } from "../about-tab.ts";
 import { SETTINGS_TABS, type SettingsTab } from "../tabs.ts";
 import type { CodexSettingsScreenOptions } from "../screen.ts";
 import type { SettingsConfiguration } from "./configuration.ts";
@@ -13,14 +12,11 @@ export function renderSettingsScreen(
 	settings: SettingsConfiguration,
 ): string[] {
 	const { activeTab, list: settingsList } = settings;
-	const hasSettingsList = activeTab !== "about";
-	let settingsLines = hasSettingsList ? settingsList.render(width) : [];
-	if (hasSettingsList)
-		settingsLines = withConfigScopeDetails(
-			settingsLines,
-			theme,
-			options.configScope.current(),
-		);
+	let settingsLines = withConfigScopeDetails(
+		settingsList.render(width),
+		theme,
+		options.configScope.current(),
+	);
 	if (activeTab === "tools")
 		settingsLines = withSettingsDetails(
 			settingsLines,
@@ -30,11 +26,8 @@ export function renderSettingsScreen(
 		rule(width, theme, "accent"),
 		formatTabs(activeTab, theme),
 		rule(width, theme, "borderMuted"),
-		...(activeTab === "about" ? renderAboutTab(theme) : []),
 		"",
-		...(hasSettingsList
-			? withSettingsFooter(settingsLines, theme)
-			: [theme.fg("dim", formatFooter(activeTab))]),
+		...withSettingsFooter(settingsLines, theme),
 		rule(width, theme, "accent"),
 	].map((line) => truncateToWidth(line, width, ""));
 }
@@ -49,12 +42,6 @@ function rule(
 
 function formatTabs(activeTab: SettingsTab, theme: Theme): string {
 	return `  ${SETTINGS_TABS.map(({ id, label }) => (id === activeTab ? theme.bold(label) : theme.fg("dim", label))).join(`  ${theme.fg("dim", "/")}  `)}`;
-}
-
-function formatFooter(activeTab: SettingsTab): string {
-	if (activeTab === "about")
-		return "  Tab/Shift+Tab to switch sections · G/C/D/I to open links · Esc to close";
-	return "  Tab/Shift+Tab to switch sections · Esc to close";
 }
 
 function withSettingsFooter(lines: readonly string[], theme: Theme): string[] {

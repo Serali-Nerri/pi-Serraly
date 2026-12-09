@@ -2,7 +2,6 @@ import { type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey } from "@earendil-works/pi-tui";
 import type { CodexConversionConfig } from "../../adapter/activation/config.ts";
 import type { CodexConversionConfigScope } from "../../adapter/activation/config-store.ts";
-import { handleAboutTabInput } from "./about-tab.ts";
 import { SETTINGS_TABS, type SettingsTab } from "./tabs.ts";
 import { createSettingsConfiguration } from "./screen/configuration.ts";
 import { renderSettingsScreen } from "./screen/view.ts";
@@ -63,8 +62,6 @@ export async function openCodexSettingsScreen(
 					);
 					return;
 				}
-				if (settings.activeTab === "about" && handleAboutTabInput(data, ctx))
-					return;
 				settings.list.handleInput?.(data);
 				tui.requestRender();
 			},

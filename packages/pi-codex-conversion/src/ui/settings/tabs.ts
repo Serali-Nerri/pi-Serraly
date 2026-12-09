@@ -2,7 +2,6 @@ export const SETTINGS_TABS = [
 	{ id: "adapter", label: "General" },
 	{ id: "tools", label: "Tools" },
 	{ id: "display", label: "Display" },
-	{ id: "about", label: "About" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
