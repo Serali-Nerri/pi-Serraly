@@ -12,6 +12,7 @@ const maintenanceByName = {
 	"@thelya/pi-codex-conversion": "跟踪上游",
 	"@thelya/pi-agent-comms": "跟踪上游",
 	"@thelya/pi-shepherdr": "跟踪上游",
+	"@thelya/pi-better-skills-tool": "跟踪上游",
 	"@thelya/pi-pstack": "跟踪上游",
 	"@thelya/pi-auto-trees": "自有分叉",
 	"@thelya/pi-suggestions": "自有分叉",

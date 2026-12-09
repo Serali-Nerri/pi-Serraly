@@ -41,9 +41,9 @@
 
 - Install released `@thelya/*` packages with native `pi install npm:<package>`, or use a separate complete local install workspace without `.git`. Use normal Bun workspace commands for local installs and update that workspace as a whole. Keep Git history in development. Register packages individually by default; never load an aggregate alongside its members. Don't register the development checkout in real settings or add a custom installer/state file.
 - Real settings changes require explicit authorization, a verified backup and restore-based rollback.
-- Publish only the eleven `@thelya/*` workspace packages, using the [npm publish workflow and script](docs/development.md#npm-发布). Set release versions explicitly; the publisher skips versions already on npm. No Changesets or upstream npm publishing/version automation.
+- Publish only the `@thelya/*` workspace packages, using the [npm publish workflow and script](docs/development.md#npm-发布). Set release versions explicitly; the publisher skips versions already on npm. No Changesets or upstream npm publishing/version automation.
 - Preserve upstream licenses, binaries, WASM, vendor files, profiles and pins. Compare and merge upstream changes without overwriting intentional local behavior. Keep the upstream `@howaboua/*` npm dependencies, runtime protocol names and managed bridge markers unchanged by the workspace scope. Use normal SemVer patch increments for local-only releases. When an upstream-tracked package moves ahead of its upstream release, append `；上游 x.y.z` to its version in [UPSTREAM.md](UPSTREAM.md#工作区包).
-- Use Git for local changes. Only the seven upstream-derived packages in [UPSTREAM.md](UPSTREAM.md#工作区包) keep `CHANGELOG.local.md`: state why each behavior, prompt, contract or integration difference exists and what remains active against the pin. Prune absorbed or dropped changes. Pure-local packages omit it. Keep upstream history in `CHANGELOG.md`.
+- Use Git for local changes. Only the upstream-derived packages in [UPSTREAM.md](UPSTREAM.md#工作区包) keep `CHANGELOG.local.md`: state why each behavior, prompt, contract or integration difference exists and what remains active against the pin. Prune absorbed or dropped changes. Pure-local packages omit it. Keep upstream history in `CHANGELOG.md`.
 
 ## Rule enforcement
 

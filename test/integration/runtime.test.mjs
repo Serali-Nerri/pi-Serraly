@@ -15,6 +15,7 @@ const extensionEntries = [
 	"node_modules/@howaboua/pi-reactions/src/index.ts",
 	"packages/pi-agent-comms/index.ts",
 	"packages/pi-auto-trees/index.ts",
+	"packages/pi-better-skills-tool/index.ts",
 	"packages/pi-codex-conversion/dist/index.js",
 	"packages/pi-codex-imagegen/index.ts",
 	"packages/pi-schedule/index.ts",
@@ -47,6 +48,7 @@ test(
 			"node_modules/@howaboua/pi-reactions",
 			"packages/pi-agent-comms",
 			"packages/pi-auto-trees",
+			"packages/pi-better-skills-tool",
 			"packages/pi-codex-conversion",
 			"packages/pi-codex-imagegen",
 			"packages/pi-pstack",
@@ -68,6 +70,7 @@ test(
 				"@howaboua/pi-reactions",
 				"@thelya/pi-agent-comms",
 				"@thelya/pi-auto-trees",
+				"@thelya/pi-better-skills-tool",
 				"@thelya/pi-codex-conversion",
 				"@thelya/pi-codex-imagegen",
 				"@thelya/pi-schedule",
@@ -112,6 +115,7 @@ test(
 			"notebook",
 			"notes",
 			"schedule",
+			"skills",
 			"view_image",
 			"wait",
 			"write_stdin",
@@ -184,7 +188,7 @@ test(
 			configFile: "pi-live-voice.json",
 			scope: "Global",
 		});
-		assert.equal(report.optionalIntegrations.codeMode.providers, 6);
+		assert.equal(report.optionalIntegrations.codeMode.providers, 7);
 		assert.deepEqual(report.optionalIntegrations.codeMode.allToolNames, [
 			"agents",
 			"ask",
@@ -194,12 +198,14 @@ test(
 			"imagegen",
 			"new_context",
 			"notes",
+			"skills",
 		]);
 		assert.deepEqual(report.optionalIntegrations.codeMode.activeToolNames, [
 			"agents",
 			"ask",
 			"github_watch",
 			"imagegen",
+			"skills",
 		]);
 		assert.equal(report.shutdownCleanup.codeModeProviders, 0);
 		assert.equal(report.runtimeDisposed, true);
@@ -215,6 +221,7 @@ test(
 			"packages/pi-extensions/extensions/pi-agent-comms.ts",
 			"packages/pi-extensions/extensions/pi-ask.ts",
 			"packages/pi-extensions/extensions/pi-auto-trees.ts",
+			"packages/pi-extensions/extensions/pi-better-skills-tool.ts",
 			"packages/pi-extensions/extensions/pi-codex-conversion.ts",
 			"packages/pi-extensions/extensions/pi-codex-imagegen.ts",
 			"packages/pi-extensions/extensions/pi-codex-provider.ts",
@@ -248,6 +255,7 @@ test(
 			"imagegen",
 			"notes",
 			"schedule",
+			"skills",
 		]) {
 			assert.ok(report.tools.includes(tool), "missing tool " + tool);
 		}
@@ -266,7 +274,7 @@ test(
 			);
 		}
 		assert.ok(report.optionalIntegrations.codeMode.providers > 0);
-		for (const name of ["ask", "github_watch"]) {
+		for (const name of ["ask", "github_watch", "skills"]) {
 			assert.ok(
 				report.optionalIntegrations.codeMode.activeToolNames.includes(name),
 			);

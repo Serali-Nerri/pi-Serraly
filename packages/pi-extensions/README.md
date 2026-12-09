@@ -1,8 +1,8 @@
 # @thelya/pi-extensions
 
-An optional aggregate with fourteen independently switchable Pi extensions. Installing packages individually remains the default. Install the skills-only `@thelya/pi-pstack` separately.
+An optional aggregate with fifteen independently switchable Pi extensions. Installing packages individually remains the default. Install the skills-only `@thelya/pi-pstack` separately.
 
-The aggregate depends on nine `@thelya/*` extensions and five pinned `@howaboua/*` extensions. Its member set differs from the upstream `@howaboua/pi-extensions` bundle; see the repository root `UPSTREAM.md`.
+The aggregate depends on ten `@thelya/*` extensions and five pinned `@howaboua/*` extensions. Its member set differs from the upstream `@howaboua/pi-extensions` bundle; see the repository root `UPSTREAM.md`.
 
 ## Requirements
 
@@ -18,6 +18,7 @@ The aggregate depends on nine `@thelya/*` extensions and five pinned `@howaboua/
 | `@thelya/pi-codex-conversion` | Codex-style tools and prompts, tool execution, Code and Notebook integration, and tool cards. |
 | `@howaboua/pi-codex-provider` | Codex transport, encrypted compaction, OpenAI controls, and quota tracking. |
 | `@howaboua/pi-live-voice` | Realtime voice, dictation, and optional LAN browser controls. |
+| `@thelya/pi-better-skills-tool` | On-demand `skills` tool and [`$skill` mentions](../pi-better-skills-tool/README.md#mention-skills) in place of native skill commands. |
 | `@howaboua/pi-ask` | Interactive questions, review triage and human handoff. |
 | `@thelya/pi-codex-imagegen` | Image generation and editing tools. |
 | `@thelya/pi-agent-comms` | Agent Notes, History, Board, context windows and the read-only Board viewer. |
@@ -50,7 +51,7 @@ Extensions
 
 ## Dependency versus activation
 
-Ask, Codex Provider, GitHub Watch, Live Voice and Reactions use exact npm versions. The other nine members use `workspace:*` in source and exact versions in the published package. Each file listed in `pi.extensions` forwards one public member export; Pi loads only enabled entries. Dependencies alone do not register extensions. Shepherdr discovers active Notes and Board integrations optionally; neither entry is required for agent orchestration.
+Ask, Codex Provider, GitHub Watch, Live Voice and Reactions use exact npm versions. The other ten members use `workspace:*` in source and exact versions in the published package. Each file listed in `pi.extensions` forwards one public member export; Pi loads only enabled entries. Dependencies alone do not register extensions. Shepherdr discovers active Notes and Board integrations optionally; neither entry is required for agent orchestration.
 
 An optional npm alias lets the pinned Ask and GitHub Watch packages resolve Conversion's Code Mode API by its upstream name. The alias does not add another Pi entry.
 

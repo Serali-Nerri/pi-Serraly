@@ -51,9 +51,9 @@ pi-session-recap 无需构建，运行 `bun run check -- --package pi-session-re
 
 ## npm 发布
 
-公共 npm 只发布 `packages/*` 下的 11 个 `@thelya/*` 包，根包保持私有。不使用 Changesets 或自动改版本的工具。发布仅含本仓改动的新版本时，按 SemVer 递增补丁号。更新包清单和 [UPSTREAM.md](../UPSTREAM.md#工作区包) 中的版本，并重新同步 `bun.lock`；跟踪上游的包若版本高于上游基线，在版本栏追加 `；上游 x.y.z`。
+公共 npm 只发布 `packages/*` 下的 12 个 `@thelya/*` 包，根包保持私有。不使用 Changesets 或自动改版本的工具。发布仅含本仓改动的新版本时，按 SemVer 递增补丁号。更新包清单和 [UPSTREAM.md](../UPSTREAM.md#工作区包) 中的版本，并重新同步 `bun.lock`；跟踪上游的包若版本高于上游基线，在版本栏追加 `；上游 x.y.z`。
 
-整合包在发布时将九个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。五个上游扩展和两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
+整合包在发布时将十个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。五个上游扩展和两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
 
 上游 Ask 和 GitHub Watch 的可选 Code Mode 集成仍导入 `@howaboua/pi-codex-conversion`。根工作区和整合包用 npm 别名将该导入指向 `@thelya/pi-codex-conversion`，不额外登记扩展。更新工作区包版本时，同步内部 `devDependencies` 中的精确版本；更新 Conversion 时也同步两份清单的 `optionalDependencies` 别名。
 
@@ -80,7 +80,7 @@ npm run publish:npm -- --dry-run --skip-registry-check
   package.json
   bun.lock
   scripts/、docs/、test/  完整仓库源码
-  packages/             11 个 workspace 包
+  packages/             12 个 workspace 包
   node_modules/         锁定的 npm 扩展及其他 Bun 依赖
 ```
 
@@ -140,7 +140,7 @@ Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与
 
 ## 手动同步上游
 
-只同步 `pi-codex-conversion`、`pi-shepherdr`、`pi-agent-comms` 和 `pi-pstack`。前三个跟踪 Howaboua Agent Stuff，pstack 跟踪 Cursor Plugins。
+只同步 `pi-codex-conversion`、`pi-shepherdr`、`pi-agent-comms`、`pi-better-skills-tool` 和 `pi-pstack`。前四个跟踪 Howaboua Agent Stuff，pstack 跟踪 Cursor Plugins。
 
 1. 先运行 `bun run sync:audit`（`node scripts/sync-audit.mjs`）。从[根 UPSTREAM.md](../UPSTREAM.md)核对当前固定提交，结合包的 `CHANGELOG.local.md`，选定新提交后逐包做三方对比。
 2. 核对 peer/运行依赖、Pi/Node 基线、原生程序、WASM、profiles、远端脚本、许可和新增跨包引用。

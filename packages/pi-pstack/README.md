@@ -23,6 +23,8 @@ For a local install, see the repository's `docs/development.md` (本地安装工
 
 Pi expands `/skill:<name>` only at the start of a message. Invoke a standalone skill there, or name a [playbook](skills/poteto-mode/playbooks/) in the main skill's task. The [guide](docs/guide/README.md) retains the upstream Cursor documentation for workflow concepts; links to material not shipped here point to the pinned upstream. Follow this README and [`/skill:poteto-help`](skills/poteto-help/SKILL.md) for Pi invocation.
 
+If [Better Skills](../pi-better-skills-tool/README.md#mention-skills) is enabled, use `$poteto-mode` or `$poteto-help` instead of the native slash syntax.
+
 Invoking a skill does not enable a persistent mode; follow-ups use ordinary session context. The 57 pstack skills remain explicit-only. The three companions keep their upstream automatic discovery behavior. Names are unchanged, so if you already have a skill such as `tdd`, resolve the duplicate using Pi's normal resource controls.
 
 The playbooks guide the model; they are not an execution engine. Some call for commits, ready PRs, or merges within the task's authorization. The package registers no extension, tool, hook, profile, or scheduler.

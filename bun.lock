@@ -76,6 +76,26 @@
         "@thelya/pi-codex-conversion",
       ],
     },
+    "packages/pi-better-skills-tool": {
+      "name": "@thelya/pi-better-skills-tool",
+      "version": "0.0.18",
+      "dependencies": {
+        "@earendil-works/pi-schema": "1.8.0",
+      },
+      "devDependencies": {
+        "@earendil-works/pi-coding-agent": "1.8.0",
+        "@earendil-works/pi-tui": "1.8.0",
+        "@thelya/pi-codex-conversion": "5.2.1",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-coding-agent": ">=1.8.0",
+        "@earendil-works/pi-tui": ">=1.8.0",
+        "@thelya/pi-codex-conversion": ">=5.2.0",
+      },
+      "optionalPeers": [
+        "@thelya/pi-codex-conversion",
+      ],
+    },
     "packages/pi-codex-conversion": {
       "name": "@thelya/pi-codex-conversion",
       "version": "5.2.1",
@@ -133,7 +153,7 @@
     },
     "packages/pi-extensions": {
       "name": "@thelya/pi-extensions",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@howaboua/pi-ask": "0.0.24",
         "@howaboua/pi-codex-provider": "0.0.1",
@@ -142,6 +162,7 @@
         "@howaboua/pi-reactions": "0.0.3",
         "@thelya/pi-agent-comms": "workspace:*",
         "@thelya/pi-auto-trees": "workspace:*",
+        "@thelya/pi-better-skills-tool": "workspace:*",
         "@thelya/pi-codex-conversion": "workspace:*",
         "@thelya/pi-codex-imagegen": "workspace:*",
         "@thelya/pi-schedule": "workspace:*",
@@ -523,6 +544,8 @@
     "@thelya/pi-agent-comms": ["@thelya/pi-agent-comms@workspace:packages/pi-agent-comms"],
 
     "@thelya/pi-auto-trees": ["@thelya/pi-auto-trees@workspace:packages/pi-auto-trees"],
+
+    "@thelya/pi-better-skills-tool": ["@thelya/pi-better-skills-tool@workspace:packages/pi-better-skills-tool"],
 
     "@thelya/pi-codex-conversion": ["@thelya/pi-codex-conversion@workspace:packages/pi-codex-conversion"],
 

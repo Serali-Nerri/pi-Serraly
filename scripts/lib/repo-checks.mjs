@@ -192,15 +192,15 @@ export async function checkManifestAlignment({
 	const skills = workspacePackages.find(({ name }) => name === "pi-pstack")
 		?.manifest.pi;
 	if (
-		workspacePackages.length !== 11 ||
-		standalone.length !== 9 ||
+		workspacePackages.length !== 12 ||
+		standalone.length !== 10 ||
 		!workspacePackages.some(({ name }) => name === "pi-extensions") ||
 		!Array.isArray(skills?.skills) ||
 		!skills.skills.length ||
 		["extensions", "prompts", "themes"].some((key) => skills[key]?.length)
 	) {
 		throw new Error(
-			"Expected 11 workspace packages: pi-extensions, skills-only pi-pstack, and nine standalone extensions",
+			"Expected 12 workspace packages: pi-extensions, skills-only pi-pstack, and ten standalone extensions",
 		);
 	}
 
