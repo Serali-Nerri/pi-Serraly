@@ -1,0 +1,3 @@
+- Keep the imported tool and catalog faithful to the pinned upstream. Pi-loaded skills are authoritative; manual mentions include skills marked `disable-model-invocation`, which the model tool must still hide.
+- Register the `/skill:` guard before streaming mention delivery. Its leading newline bypasses Pi's expansion; remove it in `message_end` before persistence. Steering can overtake queued follow-ups, so restore only matching user messages.
+- Reuse the upstream package inventory so symlinked references stay inside the skill root.

@@ -1,0 +1,69 @@
+{
+  "name": "@thelya/pi-better-skills-tool",
+  "version": "0.0.18",
+  "description": "Progressive skill discovery and $skill mentions for Pi",
+  "type": "module",
+  "license": "MIT",
+  "author": "Igor Warzocha",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "packages/pi-better-skills-tool"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi",
+    "skills",
+    "code-mode"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "main": "index.ts",
+  "exports": "./index.ts",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "files": [
+    "index.ts",
+    "src",
+    "!**/AGENTS.md",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CHANGELOG.local.md",
+    "tsconfig.json"
+  ],
+  "scripts": {
+    "check": "bun run lint && bun run typecheck",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit",
+    "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "test": "node --import tsx --test test/*.test.ts",
+    "pack:dry": "npm pack --dry-run"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-tui": ">=1.8.0",
+    "@thelya/pi-codex-conversion": ">=5.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@thelya/pi-codex-conversion": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "1.8.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-tui": "1.8.0",
+    "@thelya/pi-codex-conversion": "5.2.1"
+  }
+}
