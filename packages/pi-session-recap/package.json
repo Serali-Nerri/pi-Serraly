@@ -6,7 +6,7 @@
   "description": "Ephemeral session recaps for Pi's interactive TUI",
   "license": "MIT AND Apache-2.0",
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=24.0.0"
   },
   "files": [
     "index.ts",

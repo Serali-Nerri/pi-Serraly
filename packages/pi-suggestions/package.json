@@ -27,7 +27,7 @@
   "main": "index.ts",
   "exports": "./index.ts",
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=24.0.0"
   },
   "pi": {
     "extensions": [

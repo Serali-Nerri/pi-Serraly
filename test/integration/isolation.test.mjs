@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { sep } from "node:path";
 import test from "node:test";
 import { runIsolated } from "../../scripts/lib/workspace.mjs";
 
@@ -19,8 +20,8 @@ test("development commands cannot inherit operator credentials or leave their te
 		const data = JSON.parse(result.stdout);
 		assert.equal(data.secret, undefined);
 		assert.notEqual(data.home, process.env.HOME);
-		assert(data.agent.startsWith(data.home + "/"));
-		assert(data.xdg.startsWith(data.home + "/"));
+		assert(data.agent.startsWith(data.home + sep));
+		assert(data.xdg.startsWith(data.home + sep));
 		assert.equal(existsSync(data.home), false);
 	} finally {
 		delete process.env.PI_SERRALY_OPERATOR_SECRET;

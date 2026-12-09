@@ -2,7 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { execFile, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import {
   ChecksUnavailable,
@@ -393,6 +394,8 @@ describe("review thread pagination", () => {
 });
 
 describe("context and stack discovery", () => {
+  const githubUrl = pathToFileURL(join(import.meta.dir, "github.ts")).href;
+
   it("returns a fully explicit context without any reader call", async () => {
     const reader = fakeReader();
     expect(
@@ -460,7 +463,7 @@ describe("context and stack discovery", () => {
 
   it("terminates when an unrelated fork opens main against main", () => {
     // Bound the subprocess so this regression reports a failure instead of hanging the suite.
-    const program = `import { orderStack } from ${JSON.stringify(import.meta.dir + "/github.ts")};
+    const program = `import { orderStack } from ${JSON.stringify(githubUrl)};
       console.log(JSON.stringify(orderStack(${JSON.stringify(context)}, [
         { number: 41, headRefName: "main", baseRefName: "main", isCrossRepository: true },
         { number: 42, headRefName: "feature", baseRefName: "main", isCrossRepository: false }
@@ -473,26 +476,51 @@ describe("context and stack discovery", () => {
 
   it("requests and parses fork identity from gh before stack discovery", async () => {
     const directory = mkdtempSync(join(tmpdir(), "watch-pr-fork-"));
+    const fields = "number,headRefName,baseRefName,isCrossRepository";
+    const response = [
+      { number: 42, headRefName: "feature", baseRefName: "main", isCrossRepository: true },
+    ];
     try {
-      writeFileSync(join(directory, "gh"), `#!/bin/sh
+      if (process.platform === "win32") {
+        writeFileSync(join(directory, "gh.cmd"), [
+          "@echo off",
+          'set "args=%*"',
+          `if "%args:${fields}=%"=="%args%" exit /b 2`,
+          `echo ${JSON.stringify(response)}`,
+          "",
+        ].join("\r\n"));
+      } else {
+        writeFileSync(join(directory, "gh"), `#!/bin/sh
 case "$*" in
-  *number,headRefName,baseRefName,isCrossRepository*) ;;
+  *${fields}*) ;;
   *) exit 2 ;;
 esac
-printf '%s\\n' '[{"number":42,"headRefName":"feature","baseRefName":"main","isCrossRepository":true}]'
+printf '%s\\n' '${JSON.stringify(response)}'
 `, { mode: 0o755 });
-      const program = `import { GhGitHubReader } from ${JSON.stringify(import.meta.dir + "/github.ts")};
+      }
+
+      // Node must launch .cmd files through cmd.exe.
+      const program = `
+        import childProcess from "node:child_process";
+        import { syncBuiltinESMExports } from "node:module";
+        if (process.platform === "win32") {
+          const { spawn } = childProcess;
+          childProcess.spawn = (command, args, options) => command === "gh"
+            ? spawn("cmd.exe", ["/d", "/c", "gh.cmd", ...args], options)
+            : spawn(command, args, options);
+          syncBuiltinESMExports();
+        }
+        const { GhGitHubReader } = await import(${JSON.stringify(githubUrl)});
         console.log(JSON.stringify(await new GhGitHubReader().openPullRequests({ owner: "owner", repo: "repo" })));`;
       const { stdout } = await execFileAsync("node", ["--input-type=module", "-e", program], {
-        encoding: "utf8", timeout: 2000,
-        env: { ...process.env, PATH: directory + ":" + process.env.PATH },
+        encoding: "utf8",
+        timeout: 10_000,
+        env: { ...process.env, PATH: [directory, process.env.PATH].join(delimiter) },
       });
-      expect(JSON.parse(stdout)).toEqual([
-        { number: 42, headRefName: "feature", baseRefName: "main", isCrossRepository: true },
-      ]);
+      expect(JSON.parse(stdout)).toEqual(response);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 
 });

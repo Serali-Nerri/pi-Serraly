@@ -7,7 +7,7 @@ This private package depends on nine workspace extensions and five pinned npm ex
 ## Requirements
 
 - Pi 1.8.0 or newer.
-- Node.js 22.19 or newer.
+- Node.js 24.0 or newer.
 - Agent orchestration also needs the runtime prerequisites listed in `packages/pi-shepherdr/README.md` (Install).
 - GitHub watches need an authenticated `gh` CLI; see the Install section of the [GitHub Watch README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11).
 - A separate installation workspace prepared as described in the repository's `docs/development.md` (本地安装工作区). Pi loads local packages in place without installing dependencies or building outputs.

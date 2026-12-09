@@ -6,7 +6,7 @@
   "description": "Thinking, footer, sticky prompts and automatic session names for Pi",
   "license": "MIT",
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=24.0.0"
   },
   "files": [
     "dist",

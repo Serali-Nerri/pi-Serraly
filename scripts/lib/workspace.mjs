@@ -12,10 +12,9 @@ export function requireNode(version = process.versions.node) {
 	if (
 		parts.length !== 3 ||
 		parts.some((part) => !Number.isInteger(part)) ||
-		parts[0] < 22 ||
-		(parts[0] === 22 && parts[1] < 19)
+		parts[0] < 24
 	) {
-		throw new Error("Node >=22.19.0 is required");
+		throw new Error("Node >=24.0.0 is required");
 	}
 }
 

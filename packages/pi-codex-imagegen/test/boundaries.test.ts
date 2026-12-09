@@ -155,7 +155,10 @@ test(
 		assert.equal(result.details.background, null);
 		assert.equal(result.details.size, null);
 		assert.equal(result.details.quality, null);
-		assert.match(result.details.path, /^\.pi\/openai-codex-images\/.+\.png$/);
+		assert.match(
+			result.details.path,
+			/^\.pi[\\/]openai-codex-images[\\/].+\.png$/,
+		);
 		assert.deepEqual(
 			readFileSync(join(cwd, result.details.path)),
 			Buffer.from(png, "base64"),

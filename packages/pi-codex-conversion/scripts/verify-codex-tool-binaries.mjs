@@ -81,6 +81,7 @@ for (const { platformArch, path, provenancePath } of bundledCodexToolBinaries) {
 		continue;
 	}
 	if (
+		process.platform !== "win32" &&
 		!platformArch.startsWith("win32-") &&
 		(statSync(binaryPath).mode & 0o111) === 0
 	)

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 const {
 	AssistantMessageComponent,
@@ -18,7 +19,11 @@ initTheme("dark", false);
 const cwd = join(process.env.TMPDIR, "ui-host");
 await mkdir(cwd);
 const loaded = await discoverAndLoadExtensions(
-	[new URL("../../../packages/pi-ui/dist/index.ts", import.meta.url).pathname],
+	[
+		fileURLToPath(
+			new URL("../../../packages/pi-ui/dist/index.ts", import.meta.url),
+		),
+	],
 	cwd,
 	process.env.PI_CODING_AGENT_DIR,
 );

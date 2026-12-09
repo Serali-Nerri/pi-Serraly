@@ -28,7 +28,7 @@ Prepare the installation workspace as described in the repository's `docs/develo
 pi install ~/.pi/pi-Serraly/packages/pi-codex-conversion
 ```
 
-Requires Pi 1.8.0 or newer and Node.js 22.19 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
+Requires Pi 1.8.0 or newer and Node.js 24.0 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
 
 Open `/codex` after installation. Scoped models use **VM Code** by default.
 

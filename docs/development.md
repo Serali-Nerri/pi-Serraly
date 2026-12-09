@@ -2,7 +2,7 @@
 
 ## 工具链与命令
 
-Node ≥22.19、Bun 1.4.2、Pi 1.8.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
+Node ≥24.0、Bun 1.4.2、Pi 1.8.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -44,7 +44,7 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 `pre-commit` 禁止直接提交到 `main`，允许 detached HEAD，并用 Oxfmt 检查暂存区中的受管文件。格式有误时，修正后只重新暂存要提交的变更。`pre-push` 运行 `node scripts/check.mjs`；仅删除远端引用时跳过检查。全新检出后，先安装依赖并执行 `npm run build` 生成检查所需的构建产物，再使用 `pre-push` 检查。
 
-[Verify 工作流](../.github/workflows/verify.yml) 在 `ubuntu-latest` 和 `windows-latest` 上执行 `npm run verify`、离线上游审计和离线 release 冒烟测试。推送到 `dev` 或 `main`、以这两个分支为目标的 PR，以及手动触发都会运行；对于推送和 PR，若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md` 则跳过。仅修改来源记录或 changelog 而被 `paths-ignore` 跳过时，手动执行 `bun run sync:audit`。同一 ref 的后续运行会取消正在进行的验证。
+[Verify 工作流](../.github/workflows/verify.yml) 在 `ubuntu-latest` 和 `windows-latest` 上执行 `npm run verify` 和离线上游审计；离线 release 冒烟测试仅在 `ubuntu-latest` 上运行。推送到 `dev` 或 `main`、以这两个分支为目标的 PR，以及手动触发都会运行；对于推送和 PR，若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md` 则跳过。仅修改来源记录或 changelog 而被 `paths-ignore` 跳过时，手动执行 `bun run sync:audit`。同一 ref 的后续运行会取消正在进行的验证。
 
 ## 测试与隔离
 
@@ -54,7 +54,7 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 程序化探针可用已发布 Pi 的公开 API 加载实际候选包，检查资源、依赖、注册和合成 session/shutdown，不读取真实凭据或请求真实模型。真实登录、真实模型与外部服务验收必须先获得明确授权，可在方案阶段约定。真实 sandbox 验收是在 Herdr 中连续交互 Pi TUI 并执行工具、使用 guest；程序化探针不能替代它。源码改变后先刷新 guest 候选，再验收；报告未执行或受阻的部分。
 
-完整集成测试分别加载单包入口和独立整合包，并从本地 Bun 缓存组装真实 workspace release。移动快照后，测试从已打包的 Agent Comms 目录运行 SQLite 查询，并检查原生模块从快照内部加载。运行集成测试前需先构建并准备锁定的缓存依赖；自定义缓存使用 `BUN_INSTALL_CACHE_DIR`。
+完整集成测试分别加载单包入口和独立整合包。macOS/Linux 上还会从本地 Bun 缓存组装真实 workspace release。移动快照后，测试从已打包的 Agent Comms 目录运行 SQLite 查询，并检查原生模块从快照内部加载。运行集成测试前需先构建；release 测试还需准备锁定的缓存依赖，自定义缓存使用 `BUN_INSTALL_CACHE_DIR`。
 
 视觉变化查看隔离 PTY；通过可达性验证回收，不断言固定堆字节数。
 
@@ -133,6 +133,8 @@ Agent Comms 将 Notes、History、共享上下文和 Board 作为一个可选扩
 Agent Comms 的 Notes 模型角色由 `notes-compaction/model-roles.json` 定义，`/roles` 为只读状态视图；代理在 checkpoint 后通过 `new_context({role})` 选择。旧的角色启停和 accept/dismiss 流程已移除，配置格式见 [Notes guide](../packages/pi-agent-comms/docs/NOTES.md)。同步不创建角色、不代替用户选择账号或模型。
 
 ## 可选整仓 Release
+
+`scripts/release.mjs` 仅支持 POSIX（macOS/Linux），因为离线不可变快照需要 POSIX 符号链接。Windows 请使用[本地安装工作区](#本地安装工作区)。
 
 先完成 verify，根版本采用新版本号（预览带 prerelease），发布到新路径：
 

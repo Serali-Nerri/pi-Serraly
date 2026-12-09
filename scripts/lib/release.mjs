@@ -70,10 +70,7 @@ async function readJson(path, label) {
 function killProcessGroup(child) {
 	if (!child.pid) return;
 	try {
-		process.kill(
-			process.platform === "win32" ? child.pid : -child.pid,
-			"SIGKILL",
-		);
+		process.kill(-child.pid, "SIGKILL");
 	} catch (error) {
 		if (error.code !== "ESRCH") throw error;
 	}
@@ -84,7 +81,7 @@ function run(command, args, { cwd, env }) {
 		const child = spawn(command, args, {
 			cwd,
 			env,
-			detached: process.platform !== "win32",
+			detached: true,
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		let stdout = "",
@@ -272,13 +269,7 @@ async function commandEnvironments(env, work) {
 		TEMP: tmp,
 		LANG: "C.UTF-8",
 	};
-	for (const key of [
-		"PATH",
-		"SYSTEMROOT",
-		"COMSPEC",
-		"NODE_OPTIONS",
-		"PI_SERRALY_NETWORK_LOG",
-	]) {
+	for (const key of ["PATH", "NODE_OPTIONS", "PI_SERRALY_NETWORK_LOG"]) {
 		const value = readEnv(env, key);
 		if (value) common[key] = value;
 	}
@@ -744,6 +735,11 @@ export async function createRelease(
 	output,
 	{ root = resolve(import.meta.dirname, "../.."), env = process.env } = {},
 ) {
+	if (process.platform === "win32") {
+		throw new Error(
+			"Offline immutable releases require POSIX symlinks (macOS/Linux). On Windows, use the install-workspace workflow in docs/development.md.",
+		);
+	}
 	const source = resolve(root);
 	const target = await assertExternalDestination(output, source);
 	const rootManifest = await readJson(

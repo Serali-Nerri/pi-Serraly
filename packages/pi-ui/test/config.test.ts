@@ -33,8 +33,10 @@ test("settings load without creating files and save bounded values privately", (
 	assert.equal(store.get().animationIntervalMs, 40);
 	assert.equal(store.get().stickyUserMessage, false);
 	assert.equal(createUiConfig(path).get().stickyUserMessage, false);
-	assert.equal(statSync(path).mode & 0o777, 0o600);
-	assert.equal(statSync(join(path, "..")).mode & 0o777, 0o700);
+	if (process.platform !== "win32") {
+		assert.equal(statSync(path).mode & 0o777, 0o600);
+		assert.equal(statSync(join(path, "..")).mode & 0o777, 0o700);
+	}
 	assert.deepEqual(readdirSync(join(path, "..")), ["pi-ui.json"]);
 });
 

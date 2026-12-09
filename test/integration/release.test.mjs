@@ -25,6 +25,10 @@ const repository = resolve(import.meta.dirname, "../..");
 const cli = join(repository, "scripts/release.mjs");
 const emptyPi = { extensions: [], skills: [], prompts: [], themes: [] };
 const peers = { "@earendil-works/pi-coding-agent": "*", typebox: "*" };
+const windows = process.platform === "win32";
+const stagingOptions = { skip: windows, timeout: 180_000 };
+const posixOnly =
+	/require POSIX symlinks.*install-workspace workflow in docs\/development\.md/;
 
 const exists = async (path) => {
 	try {
@@ -234,8 +238,16 @@ async function installedPackageNames(directory) {
 }
 
 test(
+	"createRelease rejects Windows before validating the destination",
+	{ skip: !windows },
+	async () => {
+		await assert.rejects(createRelease("relative"), posixOnly);
+	},
+);
+
+test(
 	"release validates declared member prompts and themes without allowing resource-only packages",
-	{ timeout: 180_000 },
+	stagingOptions,
 	async () => {
 		const base = await mkdtemp(join(tmpdir(), "serraly-release-resources-"));
 		try {
@@ -347,7 +359,7 @@ test(
 
 test(
 	"publishes, relocates, and loads better-sqlite3 from the real workspace release",
-	{ timeout: 180_000 },
+	stagingOptions,
 	async (t) => {
 		const bunCacheDir =
 			process.env.PI_SERRALY_BUN_CACHE_DIR ??
@@ -524,7 +536,7 @@ test(
 describe("release", { concurrency: true }, () => {
 	test(
 		"createRelease publishes one packed, production-only, relocatable offline release",
-		{ timeout: 180_000 },
+		stagingOptions,
 		async () => {
 			const base = await mkdtemp(join(tmpdir(), "serraly-release-"));
 			try {
@@ -816,7 +828,7 @@ describe("release", { concurrency: true }, () => {
 
 	test(
 		"release validates packed skill payload without relaxing extension requirements",
-		{ timeout: 180_000 },
+		stagingOptions,
 		async () => {
 			const base = await mkdtemp(join(tmpdir(), "serraly-release-skills-"));
 			try {
@@ -876,7 +888,7 @@ describe("release", { concurrency: true }, () => {
 
 	test(
 		"concurrent publications cannot replace a reserved destination",
-		{ timeout: 180_000 },
+		stagingOptions,
 		async () => {
 			const base = await mkdtemp(join(tmpdir(), "serraly-release-race-"));
 			try {
@@ -970,7 +982,10 @@ describe("release", { concurrency: true }, () => {
 				},
 			);
 			assert.notEqual(inside.status, 0);
-			assert.match(inside.stderr, /outside the development tree/);
+			assert.match(
+				inside.stderr,
+				windows ? posixOnly : /outside the development tree/,
+			);
 			assert.equal(
 				await exists(join(repository, "release-should-not-exist")),
 				false,
