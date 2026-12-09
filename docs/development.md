@@ -15,7 +15,6 @@ bun run sync:audit
 bun run build -- --package pi-codex-conversion
 bun run check -- --package pi-codex-conversion
 bun run test -- --package pi-codex-conversion
-bun run release -- --output /absolute/path/to/new-release
 ```
 
 build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 无需构建，锁定的 npm 扩展使用已发布的产物。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
@@ -32,7 +31,7 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 修改 [.oxlintrc.json](../.oxlintrc.json) 的 import 规则时，同步检查基础与局部配置。局部覆盖会替换整条规则，须从受影响的包目录验证。
 
-单包修改先运行对应的 build/check/test；跨包依赖、构建、安装或 release 工具改变时运行 `npm run verify`。
+单包修改先运行对应的 build/check/test；跨包依赖、构建、安装或 npm 发布工具改变时运行 `npm run verify`。
 
 原生源码改变时显式运行 conversion 对应构建脚本，普通 TS 构建不重新编译跨平台原生程序。
 
@@ -44,7 +43,7 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 `pre-commit` 禁止直接提交到 `main`，允许 detached HEAD，并用 Oxfmt 检查暂存区中的受管文件。格式有误时，修正后只重新暂存要提交的变更。`pre-push` 运行 `node scripts/check.mjs`；仅删除远端引用时跳过检查。全新检出后，先安装依赖并执行 `npm run build` 生成检查所需的构建产物，再使用 `pre-push` 检查。
 
-[Verify 工作流](../.github/workflows/verify.yml) 在 `ubuntu-latest` 和 `windows-latest` 上执行 `npm run verify` 和离线上游审计；离线 release 冒烟测试仅在 `ubuntu-latest` 上运行。推送到 `dev` 或 `main`、以这两个分支为目标的 PR，以及手动触发都会运行；对于推送和 PR，若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md` 则跳过。仅修改来源记录或 changelog 而被 `paths-ignore` 跳过时，手动执行 `bun run sync:audit`。同一 ref 的后续运行会取消正在进行的验证。
+[Verify 工作流](../.github/workflows/verify.yml) 在 `ubuntu-latest` 和 `windows-latest` 上执行 `npm run verify` 和离线上游审计。推送到 `dev` 或 `main`、以这两个分支为目标的 PR，以及手动触发都会运行；对于推送和 PR，若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md` 则跳过。仅修改来源记录或 changelog 而被 `paths-ignore` 跳过时，手动执行 `bun run sync:audit`。同一 ref 的后续运行会取消正在进行的验证。
 
 ## 测试与隔离
 
@@ -54,7 +53,7 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 程序化探针可用已发布 Pi 的公开 API 加载实际候选包，检查资源、依赖、注册和合成 session/shutdown，不读取真实凭据或请求真实模型。真实登录、真实模型与外部服务验收必须先获得明确授权，可在方案阶段约定。真实 sandbox 验收是在 Herdr 中连续交互 Pi TUI 并执行工具、使用 guest；程序化探针不能替代它。源码改变后先刷新 guest 候选，再验收；报告未执行或受阻的部分。
 
-完整集成测试分别加载单包入口和独立整合包。macOS/Linux 上还会从本地 Bun 缓存组装真实 workspace release。移动快照后，测试从已打包的 Agent Comms 目录运行 SQLite 查询，并检查原生模块从快照内部加载。运行集成测试前需先构建；release 测试还需准备锁定的缓存依赖，自定义缓存使用 `BUN_INSTALL_CACHE_DIR`。
+完整集成测试用已发布的 Pi 分别加载单包入口和独立整合包。测试还在 Node 中从 `packages/pi-agent-comms` 加载 `better-sqlite3`，打开 `:memory:` 数据库并查询 SQLite 版本，验证原生预构建可用。运行集成测试前需先构建。
 
 视觉变化查看隔离 PTY；通过可达性验证回收，不断言固定堆字节数。
 
@@ -76,15 +75,17 @@ npm run publish:npm -- --dry-run --skip-registry-check
 
 脚本先检查全部清单和 tarball，再按依赖及 peer 依赖顺序处理，整合包最后。正常发布会查询 npm：已有相同版本则跳过，仅在查询返回 `E404` 时尝试发布，其余查询错误中止。离线 dry run 不查询版本，也不上传 tarball。
 
-[Publish npm 工作流](../.github/workflows/release.yml) 在 `main` 的发包相关文件变更后自动运行，也可手动触发并选中 `dry_run`（默认关闭）。工作流安装锁定依赖、运行完整验证及上游审计，再使用 `NPM_TOKEN` secret 发布。启用了 `id-token: write`，迁移到 npm Trusted Publishing 时还需在 npm 为相应包配置该工作流。手动 dry run 不上传，但仍查询 npm 上的版本。
+[Publish npm 工作流](../.github/workflows/release.yml) 在 `main` 的发包相关文件变更后自动运行，也可手动触发并选中 `dry_run`（默认关闭）。工作流安装锁定依赖、运行完整验证及上游审计，再用 Node 24 自带的 npm（须 ≥11.5.1）发布。手动 dry run 不上传，但仍查询 npm 上的版本。
+
+发布仅使用 GitHub Actions OIDC 进行 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers)：工作流授予 `id-token: write`，无需配置 npm 发布 token secret，也不为 `actions/setup-node` 设置 `registry-url`。在 npmjs.com 上为每个包分别配置 GitHub Actions Trusted Publisher，填写本仓库的所有者和仓库名，工作流文件名填 `release.yml`。从公开仓库发布公开 npm 包时，npm 自动生成 provenance，无需传 `--provenance`。
 
 包发布后可用 `pi install npm:@thelya/pi-codex-conversion` 等命令逐包登记，或选择 `pi install npm:@thelya/pi-extensions`，两种方式不要混用同一个扩展。`@thelya/pi-pstack` 仅提供技能，需单独登记。已登记的 npm 包用 `pi update` 更新；从本地路径迁移时先备份设置及资源过滤，移除旧的登记，再安装 npm 包并恢复过滤。未发布的源码可继续用下述本地流程。
 
 ## 本地安装工作区
 
-使用独立于开发目录的完整安装工作区，例如 `~/.pi/pi-Serraly`。保留完整仓库文件，但不交付 `.git`；Git 历史和提交只保存在开发仓库。不必先创建 release，也不将开发目录登记到真实 Pi。所有包使用同一个安装工作区；扩展可逐包登记或使用可选整合包，[pi-pstack](../packages/pi-pstack/README.md) 单独登记。同步时保留目录中与仓库无关的现有数据。
+使用独立于开发目录的完整安装工作区，例如 `~/.pi/pi-Serraly`。保留完整仓库文件，但不交付 `.git`；Git 历史和提交只保存在开发仓库。不将开发目录登记到真实 Pi。所有包使用同一个安装工作区；扩展可逐包登记或使用可选整合包，[pi-pstack](../packages/pi-pstack/README.md) 单独登记。同步时保留目录中与仓库无关的现有数据。
 
-从开发仓库已验证的源码快照导出到新目录，再按普通 workspace 流程准备依赖和构建。以下示例用于已提交的快照；若要交付未提交修改，须一并导出已验证的修改和新增文件，不能仅使用 `git archive HEAD`：
+把开发仓库中已验证的源码导出到新目录，再按普通 workspace 流程准备依赖和构建。以下示例导出已提交的 `HEAD`；若要交付未提交修改，须一并导出已验证的修改和新增文件，不能仅使用 `git archive HEAD`：
 
 ```sh
 # 在开发仓库执行；已有安装更新时使用新的暂存目录，不覆盖运行中的工作区：
@@ -113,7 +114,7 @@ pi list
 
 缓存齐全时两次 install 都可加 `--offline`。缓存不足时先申请依赖安装所需的 registry 访问。不要复制开发 node_modules；宿主包由运行中的 Pi 提供，不能把构建用的物理 Pi 副本留在运行依赖树。需要再次构建或检查时，先恢复完整开发依赖，结束后重新准备生产依赖。
 
-Agent Comms 的 Notes 在 Node 下使用 `better-sqlite3@13.2.0`，在 Bun 下使用内置 `bun:sqlite`；Board 和查看器使用 Node SQLite。better-sqlite3 包含 `prebuilds/**`，无需安装脚本即可在支持的平台加载；不能仅以依赖安装成功代替数据库验证。完成开发或生产依赖准备后，在隔离 HOME/config 中执行内存数据库探针，交付离线快照后也从快照中的 Agent Comms 包目录执行同一探针：
+Agent Comms 的 Notes 在 Node 下使用 `better-sqlite3@13.2.0`，在 Bun 下使用内置 `bun:sqlite`；Board 和查看器使用 Node SQLite。better-sqlite3 包含 `prebuilds/**`，无需安装脚本即可在支持的平台加载；不能仅以依赖安装成功代替数据库验证。完成开发或生产依赖准备后，在隔离 HOME/config 中执行内存数据库探针：
 
 ```sh
 cd packages/pi-agent-comms
@@ -124,7 +125,7 @@ node --input-type=module -e 'import Database from "better-sqlite3"; const db = n
 
 Pi 原地加载已登记的本地包，不替它安装依赖或构建。用 `pi remove <source>` 删除登记。在开发仓库更新源码后重新导出；不在安装目录执行 `git pull` 或用 `pi update` 拉取。
 
-更新前保留完整安装工作区的可恢复副本；若原目录仍带 `.git`，先核对未提交文件和未发布提交已在开发仓库保存，再移除安装目录的 Git 元数据。将已验证源码快照导出到新暂存目录，准备依赖、产物并离线验收，再整体替换安装工作区，保留本地数据。整个工作区作为一个 workspace 更新，可能影响多个已登记包；不按包冻结旧产物。路径不变时无需重写设置，下一次完整启动加载更新。回滚恢复完整安装工作区；如果改过登记路径，还需恢复 settings 备份。
+更新前保留完整安装工作区的可恢复副本；若原目录仍带 `.git`，先核对未提交文件和未发布提交已在开发仓库保存，再移除安装目录的 Git 元数据。将已验证的源码导出到新暂存目录，准备依赖、产物并离线验收，再整体替换安装工作区，保留本地数据。整个工作区作为一个 workspace 更新，可能影响多个已登记包；不按包冻结旧产物。路径不变时无需重写设置，下一次完整启动加载更新。回滚恢复完整安装工作区；如果改过登记路径，还需恢复 settings 备份。
 
 从合并版 PCC 升级到 5.2.0 前，备份全局和受信项目已有的 `pi-codex-conversion.json`、`pi-codex-provider.json` 和 `pi-live-voice.json`。Conversion 保留工具设置，并把旧 Structured 模式迁移到 VM Code。Provider 在各作用域优先读自己的设置，也能读取旧文件中的 Provider 设置；Live Voice 在没有独立配置时读取旧语音配置，首次显式保存才写入自己的文件。要保留原生 Codex 压缩或语音，分别启用 [Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) 或 [Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1)，无需手动复制旧 PCC 配置。回滚时一并恢复对应配置备份。
 
@@ -150,24 +151,6 @@ Agent Comms 将 Notes、History、共享上下文和 Board 作为一个可选扩
 
 Agent Comms 的 Notes 模型角色由 `notes-compaction/model-roles.json` 定义，`/roles` 为只读状态视图；代理在 checkpoint 后通过 `new_context({role})` 选择。旧的角色启停和 accept/dismiss 流程已移除，配置格式见 [Notes guide](../packages/pi-agent-comms/docs/NOTES.md)。同步不创建角色、不代替用户选择账号或模型。
 
-## 可选整仓 Release
-
-`scripts/release.mjs` 不发布 npm，只创建离线不可变快照。快照需要 POSIX 符号链接，支持 macOS/Linux；Windows 请使用[本地安装工作区](#本地安装工作区)或发布后的 npm 包。
-
-先完成 verify，根版本采用新版本号（预览带 prerelease），发布到新路径：
-
-```sh
-bun run release
-# 默认 ~/.local/share/pi-Serraly/releases/<根版本>
-bun run release -- --output /absolute/path/to/new-release
-# 另行授权后，逐包装入真实 Pi：
-# pi install /absolute/path/to/new-release/packages/pi-codex-conversion
-```
-
-release 不构建、不联网、不改真实设置。按各包 files 清单交付源码、产物、许可和资源，检查声明的扩展文件和包含 `SKILL.md` 的技能目录；仅含技能的包不需要扩展入口。清单中的 Pi 资源路径不得包含 NUL 字节。可选的 `pi.prompts` 和 `pi.themes` 必须声明包内的 `./` 路径，不接受 glob、过滤器或 `..`；目标必须是对应的 `.md`、`.json` 文件或含此类文件的目录。每个成员仍需扩展或技能入口。从本地 Bun 缓存安装锁定生产依赖，保留已交付成员之间的 peer 导入链接，排除物理宿主 peer 与开发工具；缺缓存或产物即失败。同级临时目录完成组装再发布，拒绝覆盖、开发树内目标和向外链接。
-
-真实切换遵循上述授权和 settings 备份要求；只改选定包路径，下一次完整启动加载新版本。回滚恢复 settings 备份指回旧 release，不覆写版本、不自动 reload 或终止会话。
-
 ## 手动同步上游
 
 只同步 `pi-codex-conversion`、`pi-shepherdr`、`pi-agent-comms` 和 `pi-pstack`。前三个跟踪 Howaboua Agent Stuff，pstack 跟踪 Cursor Plugins。
@@ -176,6 +159,6 @@ release 不构建、不联网、不改真实设置。按各包 files 清单交�
 2. 核对 peer/运行依赖、Pi/Node 基线、原生程序、WASM、profiles、远端脚本、许可和新增跨包引用。
 3. 手动合入所需变更，上游已覆盖的修复优先采用上游；保留未覆盖的修复、局部点击展开和生命周期约束。渲染主体及 Display 默认值跟随上游，不恢复未迁入包工作流。
 4. 在根 UPSTREAM.md 更新固定来源和版本；在 `CHANGELOG.local.md` 更新仍保留的差异及原因，删除已吸收或不再保留的条目。原始 `CHANGELOG.md` 保留上游发布历史。
-5. 依赖有变更时更新 Bun 锁文件。运行相关检查和 `npm run verify`，再按[安装工作区流程](#本地安装工作区)交付或创建[整仓快照](#可选整仓-release)。
+5. 依赖有变更时更新 Bun 锁文件。运行相关检查和 `npm run verify`，再按[安装工作区流程](#本地安装工作区)交付。
 
 上游个人工作流不是本仓配置。各包已有配置/数据的运行行为沿用上游；工程迁移不读取或重写真实用户状态。

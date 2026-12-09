@@ -69,19 +69,6 @@ Thinking 和 fullscreen 置顶没有公开 renderer 入口。包内适配只装�
 
 所有包共用一个独立安装工作区，Git 历史只在开发仓库。运行依赖树不携带物理 Pi host。准备、更新与回滚见[本地安装工作区](development.md#本地安装工作区)。
 
-## 固定版本运行树
-
-```text
-<release>/
-  package.json
-  bun.lock
-  release.json
-  packages/<包名>/       清单允许的源码、dist、许可与资源
-  node_modules/          锁定的 npm 依赖及树内 workspace 链接
-```
-
-快照从已构建产物和离线缓存组装。`release.json` 记录根版本和成员身份，保留已交付成员之间的 peer 链接，不携带物理 Pi host、开发工具或指回开发树的链接。命令和设置切换见[可选整仓 Release](development.md#可选整仓-release)。
-
 ## 文档边界
 
 [README](../README.md) 是入口索引；本文记录职责、宿主契约与产物；[开发文档](development.md) 记录操作步骤。使用和许可分别由各包 README 与许可文件说明。[根 UPSTREAM.md](../UPSTREAM.md) 记录版本、固定来源和第三方归属；七个上游衍生包的 `CHANGELOG.local.md` 只记录差异背景与当前仍保留的适配。

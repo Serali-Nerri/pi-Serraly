@@ -29,7 +29,7 @@ Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到�
 
 ## 开发与部署
 
-开发命令见[工具链与命令](docs/development.md#工具链与命令)，发包流程见 [npm 发布](docs/development.md#npm-发布)。也可在独立的[本地安装工作区](docs/development.md#本地安装工作区)登记并更新扩展，或使用 macOS/Linux 的[离线整仓 Release](docs/development.md#可选整仓-release)。
+开发命令见[工具链与命令](docs/development.md#工具链与命令)，发包流程见 [npm 发布](docs/development.md#npm-发布)。也可在独立的[本地安装工作区](docs/development.md#本地安装工作区)登记并更新扩展。
 
 ## 维护导航
 

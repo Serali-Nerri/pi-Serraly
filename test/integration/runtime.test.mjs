@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import test from "node:test";
 
 import {
@@ -275,3 +276,17 @@ test(
 		assert.equal(report.workspaceRemoved, true);
 	},
 );
+
+test("Node loads better-sqlite3 from pi-agent-comms", () => {
+	const require = createRequire(
+		new URL("../../packages/pi-agent-comms/package.json", import.meta.url),
+	);
+	const Database = require("better-sqlite3");
+	const db = new Database(":memory:");
+	try {
+		const { sqlite } = db.prepare("SELECT sqlite_version() AS sqlite").get();
+		assert.match(sqlite, /^\d+\.\d+\.\d+/);
+	} finally {
+		db.close();
+	}
+});

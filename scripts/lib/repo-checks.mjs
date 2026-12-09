@@ -5,7 +5,6 @@ import { basename, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as ts from "typescript/unstable/ast";
 import { bundledCodexToolBinaries } from "../../packages/pi-codex-conversion/scripts/bundled-codex-tool-binaries.mjs";
-import { assertEmptyRootResources } from "./release.mjs";
 import { checkNoTestSourceReads } from "./test-source-reads.mjs";
 import { parseSources } from "./typescript-ast.mjs";
 import { resolveNpmCommand, root, runIsolated } from "./workspace.mjs";
@@ -165,6 +164,16 @@ function checkRuntimeAssertions(source, entryPaths, directories) {
 		throw new Error(
 			`${label}: package directories must match manifest directories in code-unit order`,
 		);
+}
+
+function assertEmptyRootResources(manifest) {
+	for (const key of ["extensions", "skills", "prompts", "themes"]) {
+		if (!Array.isArray(manifest.pi?.[key]) || manifest.pi[key].length !== 0) {
+			throw new Error(
+				`Root package.json must declare an empty pi.${key} array`,
+			);
+		}
+	}
 }
 
 export async function checkManifestAlignment({

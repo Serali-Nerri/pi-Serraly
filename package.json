@@ -24,7 +24,6 @@
     "test:packages": "node scripts/test.mjs --packages-only",
     "verify": "npm run build && npm run check && npm test",
     "sync:audit": "node scripts/sync-audit.mjs",
-    "release": "node scripts/release.mjs",
     "publish:npm": "node scripts/publish-npm.mjs"
   },
   "dependencies": {
