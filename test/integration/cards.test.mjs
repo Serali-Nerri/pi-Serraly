@@ -90,8 +90,9 @@ function fixture(tools = [], store = new CodeModeNestedRenderStore()) {
 		result,
 		context,
 		store,
-		call: (ctx = context()) => renderExecCall({ code }, theme, ctx, tracker),
-		output: (ctx = context(), rich = true, minimal = false, update = result) =>
+		call: (ctx = context(), mode) =>
+			renderExecCall({ code }, theme, ctx, tracker, mode),
+		output: (ctx = context(), mode = true, minimal = false, update = result) =>
 			renderTrackedCodeModeResult(
 				update,
 				{ expanded: ctx.expanded, isPartial: ctx.isPartial },
@@ -100,22 +101,22 @@ function fixture(tools = [], store = new CodeModeNestedRenderStore()) {
 				tracker,
 				store,
 				tools,
-				rich,
+				mode,
 				minimal,
 			),
 	};
 }
 
-function hostCard(f) {
+function hostCard(f, mode) {
 	const card = new ToolExecutionComponent(
 		"exec",
 		"fixture-exec",
 		{ code: f.code },
 		{},
 		{
-			renderCall: (_args, _theme, context) => f.call(context),
+			renderCall: (_args, _theme, context) => f.call(context, mode),
 			renderResult: (result, _options, _theme, context) =>
-				f.output(context, true, false, result),
+				f.output(context, mode, false, result),
 		},
 		{ requestRender() {} },
 		process.env.HOME,
@@ -125,6 +126,49 @@ function hostCard(f) {
 	card.updateResult(f.result);
 	return card;
 }
+
+test("compact cells with nested calls keep the source and collapsed output clickable", () => {
+	const f = fixture();
+	const card = hostCard(f, "compact");
+	const collapsed = text(card);
+	const outputSummary = /\.\.\. \(10 lines,/;
+	assert.match(collapsed, /^\s*• Ran code\s*$/m);
+	assert.match(collapsed, /nested_result_0/);
+	assert.match(collapsed, outputSummary);
+	assert.doesNotMatch(collapsed, /source_0|output_\d+/);
+
+	assert.equal(mouseAt(card, /• Ran code/).handled, true);
+	assert.match(text(card), /source_15/);
+	assert.doesNotMatch(text(card), /output_\d+/);
+	assert.equal(mouseAt(card, outputSummary).handled, true);
+	assert.deepEqual(
+		text(card).match(/output_\d+/g),
+		f.result.content[0].text.split("\n"),
+	);
+});
+
+test("standalone compact cells preview the last three output lines", () => {
+	const f = fixture();
+	f.result.details.traces = [];
+	const card = hostCard(f, "compact");
+	const lines = f.result.content[0].text.split("\n");
+	const collapsed = text(card);
+	const outputSummary = /\.\.\. \(7 more lines,/;
+	assert.match(collapsed, outputSummary);
+	assert.deepEqual(collapsed.match(/output_\d+/g), lines.slice(-3));
+
+	assert.equal(mouseAt(card, outputSummary).handled, true);
+	assert.deepEqual(text(card).match(/output_\d+/g), lines);
+});
+
+test("preview mode still shows the last five cell output lines with nested calls", () => {
+	const f = fixture();
+	const card = hostCard(f, "preview");
+	assert.deepEqual(
+		text(card).match(/output_\d+/g),
+		f.result.content[0].text.split("\n").slice(-5),
+	);
+});
 
 test("local clicks expand script and console independently while preserving upstream rendering", () => {
 	const f = fixture();
@@ -239,6 +283,57 @@ test("repeated command calls toggle independently inside the real Pi card", () =
 	f.result.details.traces = traces;
 	card.updateResult(f.result);
 	assert.doesNotMatch(text(card), /alpha_line_0/);
+});
+
+test("exec_command traces preview three output lines plus timing and deduplicate on expansion", () => {
+	const command = createExecCommandTool(
+		createExecCommandTracker(),
+		{},
+		{ showOutputWhenCollapsed: true },
+	);
+	const f = fixture([
+		{
+			kind: "function",
+			name: "exec_command",
+			textOutput: "plain-command",
+			invoke() {
+				throw new Error("Rendering only");
+			},
+			renderCall: command.renderCall,
+			renderResult: command.renderResult,
+		},
+	]);
+	const output = f.result.content[0].text;
+	const lines = output.split("\n");
+	f.result.content[0].text = `{"exit_code":0}\nOutput:\n${output}`;
+	f.result.details.traces = [
+		{
+			id: "command",
+			name: "exec_command",
+			status: "done",
+			input: { cmd: "printf output" },
+			result: {
+				content: [{ type: "text", text: `Exit code: 0\nOutput:\n${output}` }],
+				details: { output, exit_code: 0, wall_time_seconds: 0.1 },
+			},
+		},
+	];
+	const card = hostCard(f, "compact");
+	const previewLines = text(card)
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => /^(output_\d+|Took )/.test(line));
+	assert.deepEqual(previewLines, [...lines.slice(-3), "Took 0.1s"]);
+
+	assert.equal(mouseAt(card, /\.\.\. \(12 lines,/).handled, true);
+	assert.deepEqual(text(card).match(/output_\d+/g), [
+		...lines.slice(-3),
+		...lines,
+	]);
+	assert.equal(mouseAt(card, /printf output/).handled, true);
+	const expanded = text(card);
+	assert.deepEqual(expanded.match(/output_\d+/g), lines);
+	assert.doesNotMatch(expanded, /"exit_code":0/);
 });
 
 test("notification frames preserve nested choices; explicit empty snapshots clear them", () => {

@@ -117,7 +117,7 @@ function isUnifiedExecResult(details: unknown): details is UnifiedExecResult {
 	);
 }
 
-const COLLAPSED_OUTPUT_MAX_VISUAL_LINES = 5;
+const COLLAPSED_OUTPUT_MAX_VISUAL_LINES = 4;
 const COLLAPSED_OUTPUT_MAX_RAW_CHARS = 16_000;
 const COLLAPSED_OUTPUT_MAX_RAW_LINES = 160;
 type CollapsedExecOutput = Pick<UnifiedExecResult, "output"> &

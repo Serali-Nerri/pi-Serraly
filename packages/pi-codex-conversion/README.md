@@ -95,7 +95,9 @@ Pi Codex upgrades older settings files on session start, including project files
 
 ### Tool details
 
-**Minimal** keeps nested tool results and patch summaries visible while hiding ordinary cell output behind an expand hint. **Compact**, the default, adds a short cell output preview. **Preview** also shows cell source and patch diff previews.
+**Minimal** keeps nested tool results and patch summaries visible while hiding ordinary cell output behind an expand hint. **Compact**, the default, keeps cell headers visible and hides ordinary cell output behind an expand hint when nested tools ran. Standalone cells preview up to 3 output lines. **Preview** shows up to 3 lines of cell source, up to 5 lines of cell output, and patch diff previews.
+
+Collapsed `exec_command` previews show up to 4 visual lines, including timing when available. If output is omitted, an expand hint appears above the preview.
 
 Press **Ctrl+O** to expand tool output and see the available source, output and diffs in any mode. This changes the display, not what the model receives.
 

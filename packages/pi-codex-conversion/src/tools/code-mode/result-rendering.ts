@@ -132,12 +132,15 @@ function renderCodeModeResult(
 			typeof item.data === "string" &&
 			typeof item.mimeType === "string",
 	);
+	const hasTraces =
+		Boolean(details.traces?.length) || (details.droppedTraceCount ?? 0) > 0;
 	const hidePreview =
-		mode === "minimal" &&
+		(mode === "minimal" || (mode === "compact" && hasTraces)) &&
 		!expanded &&
 		!context?.isError &&
 		!details.scriptError &&
 		!details.notification;
+	const previewLines = mode === "compact" ? 3 : 5;
 	const renderOutput = (
 		visibleTraceText: ReadonlySet<string>,
 		visibleTraceErrors: ReadonlySet<string>,
@@ -169,7 +172,7 @@ function renderCodeModeResult(
 					.join("\n")
 			: expanded || options.isPartial
 				? renderedText
-				: previewText(renderedText, theme, false, context);
+				: previewText(renderedText, theme, false, context, previewLines);
 		const displayText = [
 			nestedFailure ? theme.fg("error", nestedFailure) : "",
 			body,

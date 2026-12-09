@@ -35,7 +35,7 @@ export function buildDisplaySettings(
 				currentValue: config.ui.toolDetails,
 				values: ["minimal", "compact", "preview"],
 				description:
-					"Collapsed view: Minimal shows tool calls and patch summaries. Compact adds short output previews. Preview also shows code and diffs. Press Ctrl+O to expand any item.",
+					"Collapsed view: Minimal shows nested tool results and patch summaries, with ordinary cell output behind an expand hint. Compact keeps cell headers, hides ordinary output when nested tools ran, and previews up to 3 output lines for standalone cells. Preview shows cell source, up to 5 output lines, and patch diffs. Press Ctrl+O to expand.",
 			},
 			(value, current) => ({
 				...current,

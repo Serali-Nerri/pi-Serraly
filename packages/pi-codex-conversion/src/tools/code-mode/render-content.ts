@@ -37,9 +37,10 @@ export function previewText(
 	theme: CodeModeRenderTheme,
 	hideBody = false,
 	hints?: Partial<KeybindingHints>,
+	maxLines = 5,
 ): string {
 	if (!text) return "";
-	const preview = truncateToVisualLines(text, 5, 100, 0);
+	const preview = truncateToVisualLines(text, maxLines, 100, 0);
 	if (hideBody) {
 		const lines = preview.skippedCount + preview.visualLines.length;
 		return theme.fg(
