@@ -1,8 +1,8 @@
-# pi-extensions
+# @thelya/pi-extensions
 
-Optional local aggregate that exposes fourteen member extensions as independently switchable Pi entries. Installing packages individually remains the default.
+An optional aggregate with fourteen independently switchable Pi extensions. Installing packages individually remains the default. Install the skills-only `@thelya/pi-pstack` separately.
 
-This private package depends on nine workspace extensions and five pinned npm extensions. Its member set differs from the `@howaboua/pi-extensions` npm bundle; see the repository root `UPSTREAM.md`.
+The aggregate depends on nine `@thelya/*` extensions and five pinned `@howaboua/*` extensions. Its member set differs from the upstream `@howaboua/pi-extensions` bundle; see the repository root `UPSTREAM.md`.
 
 ## Requirements
 
@@ -10,26 +10,25 @@ This private package depends on nine workspace extensions and five pinned npm ex
 - Node.js 24.0 or newer.
 - Agent orchestration also needs the runtime prerequisites listed in `packages/pi-shepherdr/README.md` (Install).
 - GitHub watches need an authenticated `gh` CLI; see the Install section of the [GitHub Watch README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11).
-- A separate installation workspace prepared as described in the repository's `docs/development.md` (本地安装工作区). Pi loads local packages in place without installing dependencies or building outputs.
 
 ## Included packages
 
-| Package               | What the aggregate activates                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pi-codex-conversion` | Codex-style tools and prompts, tool execution, Code and Notebook integration, and tool cards.                 |
-| `pi-codex-provider`   | Codex transport, encrypted compaction, OpenAI controls, and quota tracking.                                     |
-| `pi-live-voice`       | Realtime voice, dictation, and optional LAN browser controls.                                                   |
-| `pi-ask`              | Interactive questions, review triage and human handoff.                                                         |
-| `pi-codex-imagegen`   | Image generation and editing tools.                                                                             |
-| `pi-agent-comms`      | Agent Notes, History, Board, context windows and the read-only Board viewer.                                     |
-| `pi-auto-trees`       | The `/marker`, prime and `/end` session workflow.                                                               |
-| `pi-shepherdr`        | Herdr multi-agent orchestration, including its Agent Comms Board integration.                                  |
-| `pi-suggestions`      | Next-prompt drafts in the empty editor and the `/suggestions` settings command.                                 |
-| `pi-github-watch`     | The `github_watch` tool for opt-in issue/PR feedback and Actions run notifications in the current session.       |
-| `pi-reactions`        | Feedback buttons below finished replies. The first load creates `reactions.json`; no shortcuts are bound by default. |
-| `pi-ui`               | Thinking, footer, activity-completion hints, sticky user messages and opt-in session naming.                    |
-| `pi-session-recap`    | Manual and idle session recap cards.                                                                            |
-| `pi-schedule`         | Requested same-session timers, cron notifications, and task management.                                         |
+| Package | What the aggregate activates |
+| --- | --- |
+| `@thelya/pi-codex-conversion` | Codex-style tools and prompts, tool execution, Code and Notebook integration, and tool cards. |
+| `@howaboua/pi-codex-provider` | Codex transport, encrypted compaction, OpenAI controls, and quota tracking. |
+| `@howaboua/pi-live-voice` | Realtime voice, dictation, and optional LAN browser controls. |
+| `@howaboua/pi-ask` | Interactive questions, review triage and human handoff. |
+| `@thelya/pi-codex-imagegen` | Image generation and editing tools. |
+| `@thelya/pi-agent-comms` | Agent Notes, History, Board, context windows and the read-only Board viewer. |
+| `@thelya/pi-auto-trees` | The `/marker`, prime and `/end` session workflow. |
+| `@thelya/pi-shepherdr` | Herdr multi-agent orchestration, including its Agent Comms Board integration. |
+| `@thelya/pi-suggestions` | Next-prompt drafts in the empty editor and the `/suggestions` settings command. |
+| `@howaboua/pi-github-watch` | The `github_watch` tool for opt-in issue/PR feedback and Actions run notifications in the current session. |
+| `@howaboua/pi-reactions` | Feedback buttons below finished replies. The first load creates `reactions.json`; no shortcuts are bound by default. |
+| `@thelya/pi-ui` | Thinking, footer, activity-completion hints, sticky user messages and opt-in session naming. |
+| `@thelya/pi-session-recap` | Manual and idle session recap cards. |
+| `@thelya/pi-schedule` | Requested same-session timers, cron notifications, and task management. |
 
 Enabling Agent Comms and its Notes feature provides Notes/History; session auto-pruning remains off by default. Suggestions' prediction requests remain off by default; see `packages/pi-suggestions/README.md` for setup. Recap's idle automatic mode is on by default and makes model requests; existing member settings are preserved. See each member's README for configuration. `context-view` and other extensions outside this repository remain separate installs.
 
@@ -51,17 +50,19 @@ Extensions
 
 ## Dependency versus activation
 
-Ask, Codex Provider, GitHub Watch, Live Voice and Reactions use exact npm versions. The other nine members use `workspace:*`. Each file listed in `pi.extensions` forwards one public member export; Pi loads only enabled entries. Dependencies alone do not register extensions. Shepherdr discovers active Notes and Board integrations optionally; neither entry is required for agent orchestration.
+Ask, Codex Provider, GitHub Watch, Live Voice and Reactions use exact npm versions. The other nine members use `workspace:*` in source and exact versions in the published package. Each file listed in `pi.extensions` forwards one public member export; Pi loads only enabled entries. Dependencies alone do not register extensions. Shepherdr discovers active Notes and Board integrations optionally; neither entry is required for agent orchestration.
+
+An optional npm alias lets the pinned Ask and GitHub Watch packages resolve Conversion's Code Mode API by its upstream name. The alias does not add another Pi entry.
 
 ## Install
 
-Install individual packages by default, or register this aggregate once and select its entries in `pi config`. Use a completed installation workspace:
+Install individual packages by default, or register this aggregate once and select its entries in `pi config`:
 
 ```sh
-pi install ~/.pi/pi-Serraly/packages/pi-extensions
+pi install npm:@thelya/pi-extensions
 ```
 
-Registration changes apply at the next full Pi startup.
+For a local install, register `packages/pi-extensions` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区). Pi loads local packages in place without installing dependencies or building outputs. Registration changes apply at the next full Pi startup.
 
 For isolated development, a source checkout can run the aggregate for one invocation. Build the workspace first:
 
@@ -74,8 +75,6 @@ pi --no-extensions --no-skills -e ./packages/pi-extensions
 ## Migrate from individual packages
 
 Do not register the aggregate and any of its members at the same time. Pi loads both sources, so tools, commands and listeners would be duplicated.
-
-Prepare the separate installation workspace from Requirements before changing registrations.
 
 1. Record the current sources with `pi list`.
 2. Back up Pi settings and any package resource filters.

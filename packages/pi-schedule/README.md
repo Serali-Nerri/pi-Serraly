@@ -1,16 +1,16 @@
-# pi-schedule
+# @thelya/pi-schedule
 
 Timers and recurring cron notifications in the current Pi conversation. The extension returns immediately, then delivers the instruction back to the agent when it is due. It does not start a process, poll a service, or keep Pi alive after exit.
 
-Requires **Pi 1.8.0+** and **Node 24.0+**. This is an original, private package, not a wrapper around another Pi scheduler. Croner 11.0.1 supplies calendar parsing and next-date calculation only; this package owns the timers, state, jitter, delivery and cleanup.
+Requires **Pi 1.8.0+** and **Node 24.0+**. Croner 11.0.1 supplies calendar parsing and next-date calculation; this extension owns the timers, state, jitter, delivery and cleanup.
 
 ## Load
 
-From a prepared installation workspace, not the development checkout:
-
 ```sh
-pi install ./packages/pi-schedule
+pi install npm:@thelya/pi-schedule
 ```
+
+For a local install, register `packages/pi-schedule` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
 For workspace installation, see the repository's `docs/development.md` (本地安装工作区). Loading the extension starts no timers and needs no account or network access. It registers one tool, `schedule`, and two commands, `/schedule` and `/tasks`. Scheduled instructions use the session's normal agent and permissions.
 

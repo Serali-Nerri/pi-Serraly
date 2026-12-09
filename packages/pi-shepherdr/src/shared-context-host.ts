@@ -5,7 +5,7 @@ import type {
 import type {
 	SharedContextRequest,
 	SharedContextResult,
-} from "@howaboua/pi-agent-comms/context-sharing";
+} from "@thelya/pi-agent-comms/context-sharing";
 import type { AgentBoard } from "./board/host.js";
 import { discoverCodexAgentRelationships } from "@howaboua/pi-codex-wire/agent-relationship";
 import type { AgentFleet } from "./fleet/index.js";

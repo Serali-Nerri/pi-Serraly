@@ -99,48 +99,48 @@
 					},
 					{
 						"group": [
-							"@howaboua/pi-agent-comms/**",
-							"!@howaboua/pi-agent-comms/context-sharing",
-							"!@howaboua/pi-agent-comms/saved-session",
-							"!@howaboua/pi-agent-comms/saved-session-index",
-							"!@howaboua/pi-agent-comms/runtime",
-							"!@howaboua/pi-agent-comms/integration"
+							"@thelya/pi-agent-comms/**",
+							"!@thelya/pi-agent-comms/context-sharing",
+							"!@thelya/pi-agent-comms/saved-session",
+							"!@thelya/pi-agent-comms/saved-session-index",
+							"!@thelya/pi-agent-comms/runtime",
+							"!@thelya/pi-agent-comms/integration"
 						],
 						"caseSensitive": true,
 						"message": "Use the workspace package's public exports."
 					},
 					{
 						"group": [
-							"@howaboua/pi-codex-conversion/**",
-							"!@howaboua/pi-codex-conversion/code-mode-hooks",
-							"!@howaboua/pi-codex-conversion/code-mode-preflight",
-							"!@howaboua/pi-codex-conversion/code-mode",
-							"!@howaboua/pi-codex-conversion/developer-messages",
-							"!@howaboua/pi-codex-conversion/compaction",
-							"!@howaboua/pi-codex-conversion/agent-relationship",
-							"!@howaboua/pi-codex-conversion/apply-patch-display"
+							"@thelya/pi-codex-conversion/**",
+							"!@thelya/pi-codex-conversion/code-mode-hooks",
+							"!@thelya/pi-codex-conversion/code-mode-preflight",
+							"!@thelya/pi-codex-conversion/code-mode",
+							"!@thelya/pi-codex-conversion/developer-messages",
+							"!@thelya/pi-codex-conversion/compaction",
+							"!@thelya/pi-codex-conversion/agent-relationship",
+							"!@thelya/pi-codex-conversion/apply-patch-display"
 						],
 						"caseSensitive": true,
 						"message": "Use the workspace package's public exports."
 					},
 					{
 						"group": [
-							"@howaboua/pi-shepherdr/**",
-							"!@howaboua/pi-shepherdr/worker-api"
+							"@thelya/pi-shepherdr/**",
+							"!@thelya/pi-shepherdr/worker-api"
 						],
 						"caseSensitive": true,
 						"message": "Use the workspace package's public exports."
 					},
 					{
 						"group": [
-							"@howaboua/pi-auto-trees/**",
-							"@howaboua/pi-codex-imagegen/**",
-							"@howaboua/pi-suggestions/**",
-							"pi-extensions/**",
-							"pi-pstack/**",
-							"pi-schedule/**",
-							"pi-session-recap/**",
-							"pi-ui/**"
+							"@thelya/pi-auto-trees/**",
+							"@thelya/pi-codex-imagegen/**",
+							"@thelya/pi-suggestions/**",
+							"@thelya/pi-extensions/**",
+							"@thelya/pi-pstack/**",
+							"@thelya/pi-schedule/**",
+							"@thelya/pi-session-recap/**",
+							"@thelya/pi-ui/**"
 						],
 						"caseSensitive": true,
 						"message": "Use the workspace package's public exports."
@@ -294,48 +294,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -414,48 +414,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -538,48 +538,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -662,48 +662,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -796,48 +796,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -920,48 +920,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1044,12 +1044,12 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1057,30 +1057,30 @@
 							{
 								"group": [
 									"pi-codex-conversion/**",
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode"
 								],
 								"caseSensitive": true,
 								"message": "Only the public Code Mode binding belongs in Notes tool integration."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1175,48 +1175,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1300,48 +1300,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1425,48 +1425,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1552,48 +1552,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1672,48 +1672,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1798,48 +1798,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -1923,48 +1923,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
@@ -2049,48 +2049,48 @@
 							},
 							{
 								"group": [
-									"@howaboua/pi-agent-comms/**",
-									"!@howaboua/pi-agent-comms/context-sharing",
-									"!@howaboua/pi-agent-comms/saved-session",
-									"!@howaboua/pi-agent-comms/saved-session-index",
-									"!@howaboua/pi-agent-comms/runtime",
-									"!@howaboua/pi-agent-comms/integration"
+									"@thelya/pi-agent-comms/**",
+									"!@thelya/pi-agent-comms/context-sharing",
+									"!@thelya/pi-agent-comms/saved-session",
+									"!@thelya/pi-agent-comms/saved-session-index",
+									"!@thelya/pi-agent-comms/runtime",
+									"!@thelya/pi-agent-comms/integration"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-codex-conversion/**",
-									"!@howaboua/pi-codex-conversion/code-mode-hooks",
-									"!@howaboua/pi-codex-conversion/code-mode-preflight",
-									"!@howaboua/pi-codex-conversion/code-mode",
-									"!@howaboua/pi-codex-conversion/developer-messages",
-									"!@howaboua/pi-codex-conversion/compaction",
-									"!@howaboua/pi-codex-conversion/agent-relationship",
-									"!@howaboua/pi-codex-conversion/apply-patch-display"
+									"@thelya/pi-codex-conversion/**",
+									"!@thelya/pi-codex-conversion/code-mode-hooks",
+									"!@thelya/pi-codex-conversion/code-mode-preflight",
+									"!@thelya/pi-codex-conversion/code-mode",
+									"!@thelya/pi-codex-conversion/developer-messages",
+									"!@thelya/pi-codex-conversion/compaction",
+									"!@thelya/pi-codex-conversion/agent-relationship",
+									"!@thelya/pi-codex-conversion/apply-patch-display"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-shepherdr/**",
-									"!@howaboua/pi-shepherdr/worker-api"
+									"@thelya/pi-shepherdr/**",
+									"!@thelya/pi-shepherdr/worker-api"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"@howaboua/pi-auto-trees/**",
-									"@howaboua/pi-codex-imagegen/**",
-									"@howaboua/pi-suggestions/**",
-									"pi-extensions/**",
-									"pi-pstack/**",
-									"pi-schedule/**",
-									"pi-session-recap/**",
-									"pi-ui/**"
+									"@thelya/pi-auto-trees/**",
+									"@thelya/pi-codex-imagegen/**",
+									"@thelya/pi-suggestions/**",
+									"@thelya/pi-extensions/**",
+									"@thelya/pi-pstack/**",
+									"@thelya/pi-schedule/**",
+									"@thelya/pi-session-recap/**",
+									"@thelya/pi-ui/**"
 								],
 								"caseSensitive": true,
 								"message": "Use the workspace package's public exports."

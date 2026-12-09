@@ -1,13 +1,16 @@
 {
-  "name": "@howaboua/pi-agent-comms",
+  "name": "@thelya/pi-agent-comms",
   "version": "0.0.9",
   "description": "Session notes, context continuity and agent message boards for Pi",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
     "directory": "packages/pi-agent-comms"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "files": [
     "index.ts",
@@ -58,7 +61,7 @@
     "unicode-case-folding": "1.1.2"
   },
   "devDependencies": {
-    "@howaboua/pi-codex-conversion": "5.2.0",
+    "@thelya/pi-codex-conversion": "5.2.0",
     "@types/better-sqlite3": "9.6.0"
   },
   "peerDependencies": {
@@ -66,10 +69,10 @@
     "@earendil-works/pi-agent-core": ">=1.8.0",
     "@earendil-works/pi-ai": ">=1.8.0",
     "@earendil-works/pi-tui": ">=1.8.0",
-    "@howaboua/pi-codex-conversion": ">=5.2.0"
+    "@thelya/pi-codex-conversion": ">=5.2.0"
   },
   "peerDependenciesMeta": {
-    "@howaboua/pi-codex-conversion": {
+    "@thelya/pi-codex-conversion": {
       "optional": true
     }
   }

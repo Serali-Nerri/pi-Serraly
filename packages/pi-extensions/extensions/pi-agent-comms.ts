@@ -1,1 +1,1 @@
-export { default } from "@howaboua/pi-agent-comms";
+export { default } from "@thelya/pi-agent-comms";

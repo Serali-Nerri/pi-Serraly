@@ -1,5 +1,5 @@
 {
-  "name": "@howaboua/pi-auto-trees",
+  "name": "@thelya/pi-auto-trees",
   "version": "0.1.19",
   "description": "A Pi package that adds /marker and /end commands for incremental long-running coding sessions.",
   "type": "module",
@@ -7,13 +7,16 @@
   "author": "pi-auto-trees contributors",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/IgorWarzocha/howaboua-pi-stuff.git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
     "directory": "packages/pi-auto-trees"
   },
-  "bugs": {
-    "url": "https://github.com/IgorWarzocha/howaboua-pi-stuff/issues"
+  "publishConfig": {
+    "access": "public"
   },
-  "homepage": "https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/main/packages/pi-auto-trees#readme",
+  "bugs": {
+    "url": "https://github.com/Serali-Nerri/pi-Serraly/issues"
+  },
+  "homepage": "https://github.com/Serali-Nerri/pi-Serraly/tree/main/packages/pi-auto-trees#readme",
   "keywords": [
     "pi-package",
     "pi-extension",
@@ -42,7 +45,7 @@
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.8.0",
     "@earendil-works/pi-tui": ">=1.8.0",
-    "@howaboua/pi-codex-conversion": ">=5.2.0"
+    "@thelya/pi-codex-conversion": ">=5.2.0"
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.8.0"
@@ -50,7 +53,7 @@
   "devDependencies": {
     "typescript": "7.0.2",
     "@earendil-works/pi-coding-agent": "1.8.0",
-    "@howaboua/pi-codex-conversion": "5.2.0",
+    "@thelya/pi-codex-conversion": "5.2.0",
     "oxfmt": "0.79.0"
   },
   "scripts": {
@@ -67,7 +70,7 @@
   "main": "index.ts",
   "exports": "./index.ts",
   "peerDependenciesMeta": {
-    "@howaboua/pi-codex-conversion": {
+    "@thelya/pi-codex-conversion": {
       "optional": true
     }
   }

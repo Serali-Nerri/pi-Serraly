@@ -1,1 +1,1 @@
-export { default } from "@howaboua/pi-shepherdr";
+export { default } from "@thelya/pi-shepherdr";

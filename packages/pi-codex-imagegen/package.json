@@ -1,18 +1,21 @@
 {
-  "name": "@howaboua/pi-codex-imagegen",
+  "name": "@thelya/pi-codex-imagegen",
   "version": "0.0.19",
   "description": "Codex image generation and editing for Pi, Code Mode and Notebook Mode.",
   "type": "module",
   "license": "MIT",
   "author": "Igor Warzocha",
-  "homepage": "https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-codex-imagegen#readme",
+  "homepage": "https://github.com/Serali-Nerri/pi-Serraly/tree/main/packages/pi-codex-imagegen#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
     "directory": "packages/pi-codex-imagegen"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "bugs": {
-    "url": "https://github.com/IgorWarzocha/howaboua-agent-stuff/issues"
+    "url": "https://github.com/Serali-Nerri/pi-Serraly/issues"
   },
   "keywords": [
     "pi-package",
@@ -49,7 +52,7 @@
     "@earendil-works/pi-ai": ">=1.8.0",
     "@earendil-works/pi-coding-agent": ">=1.8.0",
     "@earendil-works/pi-tui": ">=1.8.0",
-    "@howaboua/pi-codex-conversion": ">=5.2.0"
+    "@thelya/pi-codex-conversion": ">=5.2.0"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.8.0",
@@ -57,7 +60,7 @@
     "@earendil-works/pi-tui": "1.8.0",
     "@types/node": "26.6.11",
     "typescript": "7.0.2",
-    "@howaboua/pi-codex-conversion": "5.2.0",
+    "@thelya/pi-codex-conversion": "5.2.0",
     "oxfmt": "0.79.0"
   },
   "pi": {
@@ -71,7 +74,7 @@
   "main": "index.ts",
   "exports": "./index.ts",
   "peerDependenciesMeta": {
-    "@howaboua/pi-codex-conversion": {
+    "@thelya/pi-codex-conversion": {
       "optional": true
     }
   }

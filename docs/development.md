@@ -1,8 +1,8 @@
-# 开发、验证与本地交付
+# 开发、验证与交付
 
 ## 工具链与命令
 
-Node ≥24.0、Bun 1.4.2、Pi 1.8.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。根命令保留隔离的 build/check/test 流程，不采用上游全仓发布框架。依赖只在安装阶段访问 registry：
+Node ≥24.0、Bun 1.4.2、Pi 1.8.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。build/check/test 不访问 registry；安装依赖和 npm 发布是独立步骤：
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -34,7 +34,7 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 单包修改先运行对应的 build/check/test；跨包依赖、构建、安装或 release 工具改变时运行 `npm run verify`。
 
-不使用 Changesets、全仓发布工作流或 npm 发布命令。原生源码改变时显式运行 conversion 对应构建脚本，普通 TS 构建不重新编译跨平台原生程序。
+原生源码改变时显式运行 conversion 对应构建脚本，普通 TS 构建不重新编译跨平台原生程序。
 
 原生与交叉目标构建参数由 [Bundled native builds](../packages/pi-codex-conversion/src/tools/native/README.md) 持有；apply_patch 的响应协议与 provenance 见 [Native patch response](../packages/pi-codex-conversion/src/tools/apply-patch/README.md)。修改后须重建对应随包产物并验证 provenance，不能只更新源码或摘要。
 
@@ -61,6 +61,24 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 pi-ui 的行为测试通过真实 Pi 消息/终端组件、扩展事件和隔离配置文件覆盖展示、历史、交互及清理。编译入口必须经 bundled Pi loader 验证真实宿主组件得到装饰，不能仅在直接导入源码时验收；流式回收测试确认旧帧和启动 context 可回收。动画检查不得依靠每帧读取 session 历史。纯展示验收包含明暗主题、窄屏、拖选和宿主快捷键，不请求真实模型；[自动命名](../packages/pi-ui/README.md#自动会话命名)的真实模型验收遵循上述授权要求，在 sandbox TUI 检查模型选择、生成名称、手动改名和会话切换。
 
 pi-session-recap 不需要构建。运行 `bun run check -- --package pi-session-recap` 和 `bun run test -- --package pi-session-recap`；[controller.test.ts](../packages/pi-session-recap/test/controller.test.ts) 已覆盖触发阈值、并发请求、失败重试与假时钟下的状态变化和清理。包测试也覆盖大文本裁剪的 CPU 用时、UTF-8 头尾和字节预算。真实模型及 Herdr TUI 验收仍需明确授权：在 Herdr sandbox 连续执行工具回合，再检查 `/recap` 和空闲摘要。缩短计时只改 sandbox 配置，不改产品默认的 30 分钟。
+
+## npm 发布
+
+公共 npm 只发布 `packages/*` 下的 11 个 `@thelya/*` 包，根包保持私有。不使用 Changesets 或自动改版本的工具。要发布新版本，在包清单和 [UPSTREAM.md](../UPSTREAM.md#工作区包) 中更新版本，重新同步 `bun.lock`。整合包在发布时将九个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。五个上游扩展和两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
+
+上游 Ask 和 GitHub Watch 的可选 Code Mode 集成仍导入 `@howaboua/pi-codex-conversion`。根工作区和整合包用 npm 别名将该导入指向 `@thelya/pi-codex-conversion`，不额外登记扩展。更新 Conversion 版本时同步两份清单中的别名版本。
+
+先运行 `npm run verify` 和 `bun run sync:audit`。在本地离线试打包（需要 `tar`）：
+
+```sh
+npm run publish:npm -- --dry-run --skip-registry-check
+```
+
+脚本先检查全部清单和 tarball，再按依赖及 peer 依赖顺序处理，整合包最后。正常发布会查询 npm：已有相同版本则跳过，仅在查询返回 `E404` 时尝试发布，其余查询错误中止。离线 dry run 不查询版本，也不上传 tarball。
+
+[Publish npm 工作流](../.github/workflows/release.yml) 在 `main` 的发包相关文件变更后自动运行，也可手动触发并选中 `dry_run`（默认关闭）。工作流安装锁定依赖、运行完整验证及上游审计，再使用 `NPM_TOKEN` secret 发布。启用了 `id-token: write`，迁移到 npm Trusted Publishing 时还需在 npm 为相应包配置该工作流。手动 dry run 不上传，但仍查询 npm 上的版本。
+
+包发布后可用 `pi install npm:@thelya/pi-codex-conversion` 等命令逐包登记，或选择 `pi install npm:@thelya/pi-extensions`，两种方式不要混用同一个扩展。`@thelya/pi-pstack` 仅提供技能，需单独登记。已登记的 npm 包用 `pi update` 更新；从本地路径迁移时先备份设置及资源过滤，移除旧的登记，再安装 npm 包并恢复过滤。未发布的源码可继续用下述本地流程。
 
 ## 本地安装工作区
 
@@ -116,7 +134,7 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 
 ## 可选整合包
 
-[整合包 README](../packages/pi-extensions/README.md) 列出成员、启停方式和更新提示的限制。改用整合包前须获设置变更授权，备份设置并移除成员的单包登记：
+[@thelya/pi-extensions README](../packages/pi-extensions/README.md) 列出成员、启停方式和更新提示的限制。改用整合包前须获设置变更授权，备份设置并移除成员的单包登记。可从 npm 安装，也可从已准备好的工作区登记：
 
 ```sh
 pi install ~/.pi/pi-Serraly/packages/pi-extensions
@@ -126,7 +144,7 @@ pi install ~/.pi/pi-Serraly/packages/pi-extensions
 
 ## Agent Comms 迁移
 
-Agent Comms 将 Notes、History、共享上下文和 Board 作为一个可选扩展提供。包进入工作区并不表示启用；需要这些能力时单独执行 `pi install ~/.pi/pi-Serraly/packages/pi-agent-comms`，或启用整合包中的 Agent Comms 入口。Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与使用共享上下文的 worker 应一起更新并完整重启，不能混用旧协议。详见 [Agent Comms README](../packages/pi-agent-comms/README.md)。
+Agent Comms 将 Notes、History、共享上下文和 Board 作为一个可选扩展提供。使用 `pi install npm:@thelya/pi-agent-comms` 登记发布包，或从本地工作区登记；已用整合包时只启用对应入口。Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与使用共享上下文的 worker 应一起更新并完整重启，不能混用旧协议。详见 [Agent Comms README](../packages/pi-agent-comms/README.md)。
 
 已有 PCC Notes 配置由 Agent Comms 在自己的设置尚不存在时只读迁移；缺少 Agent Comms 时不会静默关闭旧配置。会话裁剪默认关闭，启用会重写会话 JSONL 且不创建备份；已启用保留策略的 Linux 会话还会在 Pi 退出后自动清理退休空记录，没有额外确认。安装和同步不能替用户开启保留策略；已有策略的影响与平台限制见 [Session pruning](../packages/pi-agent-comms/docs/NOTES.md#session-pruning)。
 
@@ -134,7 +152,7 @@ Agent Comms 的 Notes 模型角色由 `notes-compaction/model-roles.json` 定义
 
 ## 可选整仓 Release
 
-`scripts/release.mjs` 仅支持 POSIX（macOS/Linux），因为离线不可变快照需要 POSIX 符号链接。Windows 请使用[本地安装工作区](#本地安装工作区)。
+`scripts/release.mjs` 不发布 npm，只创建离线不可变快照。快照需要 POSIX 符号链接，支持 macOS/Linux；Windows 请使用[本地安装工作区](#本地安装工作区)或发布后的 npm 包。
 
 先完成 verify，根版本采用新版本号（预览带 prerelease），发布到新路径：
 

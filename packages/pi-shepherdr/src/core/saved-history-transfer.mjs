@@ -12,7 +12,7 @@ const MAX_TRANSFERS = 2;
 const TOO_LARGE =
 	"Saved history is too large to transfer; open it on its machine to read it";
 
-/** @typedef {Awaited<ReturnType<typeof import("@howaboua/pi-agent-comms/saved-session").readSavedNotesSession>>} SavedSession */
+/** @typedef {Awaited<ReturnType<typeof import("@thelya/pi-agent-comms/saved-session").readSavedNotesSession>>} SavedSession */
 /** @typedef {{entry: SavedSession["entries"][number], active: boolean}} SavedHistoryRecord */
 
 /** @param {SavedSession} snapshot */

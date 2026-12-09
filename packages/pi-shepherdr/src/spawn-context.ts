@@ -3,7 +3,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { ContextSharingService } from "@howaboua/pi-agent-comms/context-sharing";
+import type { ContextSharingService } from "@thelya/pi-agent-comms/context-sharing";
 import { nativeAgentName } from "./agent-identity.js";
 import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-wire/agent-relationship";
 import { sessionPath } from "./core/agents.js";

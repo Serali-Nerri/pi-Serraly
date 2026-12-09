@@ -1,14 +1,14 @@
-# @howaboua/pi-auto-trees
+# @thelya/pi-auto-trees
 
 Adds three commands for carrying useful context through long Pi sessions without keeping every dead end and debugging turn.
 
 ## Install
 
-Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register its package path:
-
 ```bash
-pi install ~/.pi/pi-Serraly/packages/pi-auto-trees
+pi install npm:@thelya/pi-auto-trees
 ```
+
+For a local install, register `packages/pi-auto-trees` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
 Try it for one session:
 

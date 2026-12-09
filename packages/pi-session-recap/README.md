@@ -1,4 +1,4 @@
-# pi-session-recap
+# @thelya/pi-session-recap
 
 交互式 Pi TUI 的轻量会话摘要，参考 OpenAI Codex 的 recap。使用 `/recap` 手动生成，或在 agent 完全结束并空闲 30 分钟后自动生成。
 
@@ -6,11 +6,11 @@
 
 ## 使用
 
-按仓库 `docs/development.md` 的「本地安装工作区」准备依赖，再注册本包：
-
 ```sh
-pi install /path/to/pi-Serraly/packages/pi-session-recap
+pi install npm:@thelya/pi-session-recap
 ```
+
+本地安装时，按仓库 `docs/development.md` 的「本地安装工作区」准备依赖，再登记工作区的 `packages/pi-session-recap`。
 
 无需构建。也可通过 `pi-extensions` 整合包启用，不要与单包重复登记。仅支持 Pi ≥1.4.0 的 TUI；print、JSON、RPC 模式的 `/recap` 不请求模型。
 

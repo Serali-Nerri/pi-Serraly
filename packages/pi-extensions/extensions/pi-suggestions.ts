@@ -1,1 +1,1 @@
-export { default } from "@howaboua/pi-suggestions";
+export { default } from "@thelya/pi-suggestions";

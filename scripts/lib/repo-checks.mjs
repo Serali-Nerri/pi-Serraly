@@ -38,7 +38,7 @@ function checkProvenance(markdown, versions, label) {
 		const name = nameCell?.trim().replace(/^\x60|\x60$/g, "");
 		if (
 			!line.startsWith("|") ||
-			!/^(?:@howaboua\/)?pi-[a-z0-9-]+$/.test(name ?? "")
+			!/^(?:@(?:howaboua|thelya)\/)?pi-[a-z0-9-]+$/.test(name ?? "")
 		)
 			continue;
 		const version = versionCell?.split(/[;；(（]/, 1)[0].trim();
@@ -220,6 +220,20 @@ export async function checkManifestAlignment({
 		],
 		"packages/pi-extensions/package.json dependencies",
 	);
+	const conversion = standalone.find(
+		({ name }) => name === "pi-codex-conversion",
+	)?.manifest;
+	const legacyConversion = "@howaboua/pi-codex-conversion";
+	const alias = `npm:${conversion?.name}@${conversion?.version}`;
+	for (const [path, manifest] of [
+		["package.json", rootManifest],
+		["packages/pi-extensions/package.json", aggregate],
+	]) {
+		if (manifest.optionalDependencies?.[legacyConversion] !== alias)
+			throw new Error(
+				`${path}: expected optional ${legacyConversion} alias to ${alias}`,
+			);
+	}
 
 	const members = [
 		...standalone.map(({ name, manifest }) => ({
@@ -269,8 +283,8 @@ export async function checkManifestAlignment({
 	checkProvenance(
 		rootProvenance,
 		new Map([
-			...workspacePackages.map(({ name, manifest }) => [
-				name,
+			...workspacePackages.map(({ manifest }) => [
+				manifest.name,
 				manifest.version,
 			]),
 			...pinned,

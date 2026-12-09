@@ -9,17 +9,17 @@ const usage = "Usage: node scripts/sync-audit.mjs [--json | --help]";
 const githubTree =
 	/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/tree\/([0-9a-fA-F]{40})(?:\/[^\s)#?]*)?$/;
 const maintenanceByName = {
-	"pi-codex-conversion": "跟踪上游",
-	"pi-agent-comms": "跟踪上游",
-	"pi-shepherdr": "跟踪上游",
-	"pi-pstack": "跟踪上游",
-	"pi-auto-trees": "自有分叉",
-	"pi-suggestions": "自有分叉",
-	"pi-codex-imagegen": "自有分叉",
-	"pi-ui": "本地原创",
-	"pi-session-recap": "本地原创",
-	"pi-schedule": "本地原创",
-	"pi-extensions": "本地原创",
+	"@thelya/pi-codex-conversion": "跟踪上游",
+	"@thelya/pi-agent-comms": "跟踪上游",
+	"@thelya/pi-shepherdr": "跟踪上游",
+	"@thelya/pi-pstack": "跟踪上游",
+	"@thelya/pi-auto-trees": "自有分叉",
+	"@thelya/pi-suggestions": "自有分叉",
+	"@thelya/pi-codex-imagegen": "自有分叉",
+	"@thelya/pi-ui": "本地原创",
+	"@thelya/pi-session-recap": "本地原创",
+	"@thelya/pi-schedule": "本地原创",
+	"@thelya/pi-extensions": "本地原创",
 };
 
 function inlineText(tokens = []) {
@@ -197,7 +197,7 @@ export async function auditSync({ rootDir = root } = {}) {
 		manifest.workspaces[0] !== "packages/*"
 	)
 		throw new Error('package.json: expected workspaces ["packages/*"]');
-	const byName = new Map(workspaces.map((pkg) => [pkg.name, pkg]));
+	const byName = new Map(workspaces.map((pkg) => [pkg.manifest.name, pkg]));
 	for (const name of Object.keys(maintenanceByName)) {
 		if (!byName.has(name)) throw new Error(`Missing workspace package ${name}`);
 	}
@@ -207,7 +207,9 @@ export async function auditSync({ rootDir = root } = {}) {
 		tokens,
 		2,
 		"工作区包",
-		new Map(workspaces.map(({ name, manifest }) => [name, manifest.version])),
+		new Map(
+			workspaces.map(({ manifest }) => [manifest.name, manifest.version]),
+		),
 		4,
 	);
 	const referencedSources = new Set(
@@ -223,9 +225,9 @@ export async function auditSync({ rootDir = root } = {}) {
 	const workspacePackages = [];
 	for (const { name, version, maintenance, sourceCell } of workspaceRows) {
 		const pkg = byName.get(name);
-		if (pkg.manifest.name?.split("/").at(-1) !== name)
+		if (name !== `@thelya/${pkg.name}`)
 			throw new Error(
-				`packages/${name}/package.json: name does not match ${name}`,
+				`packages/${pkg.name}/package.json: expected name @thelya/${pkg.name}, got ${name}`,
 			);
 		if (
 			!Object.hasOwn(maintenanceByName, name) ||
@@ -235,7 +237,7 @@ export async function auditSync({ rootDir = root } = {}) {
 				`UPSTREAM.md: unexpected maintenance category for ${name}: ${maintenance}`,
 			);
 
-		const path = `packages/${name}/CHANGELOG.local.md`;
+		const path = `packages/${pkg.name}/CHANGELOG.local.md`;
 		const changelogPath = join(pkg.directory, "CHANGELOG.local.md");
 		const entry = lstatSync(changelogPath, { throwIfNoEntry: false });
 		let baselineSource = null;
@@ -265,7 +267,7 @@ export async function auditSync({ rootDir = root } = {}) {
 	}
 
 	const pins = new Map(Object.entries(manifest.dependencies ?? {}));
-	const aggregate = byName.get("pi-extensions").manifest;
+	const aggregate = byName.get("@thelya/pi-extensions").manifest;
 	const aggregatePins = new Map(
 		Object.entries(aggregate.dependencies ?? {}).filter(
 			([, version]) => version !== "workspace:*",

@@ -1,12 +1,14 @@
-# pi-codex-imagegen
+# @thelya/pi-codex-imagegen
 
 Image generation and editing through Codex OAuth or the OpenAI API, for ordinary Pi, Code Mode, and Notebook Mode.
 
 ## Install
 
-Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register its package path:
+```sh
+pi install npm:@thelya/pi-codex-imagegen
+```
 
-    pi install ~/.pi/pi-Serraly/packages/pi-codex-imagegen
+For a local install, register `packages/pi-codex-imagegen` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
 Requires Pi 1.8.0 or newer and Node.js 24.0 or newer.
 

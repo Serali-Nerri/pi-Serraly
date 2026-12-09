@@ -2,7 +2,7 @@ import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	adaptToolForCodeMode,
 	registerCodeModeExtensionTools,
-} from "@howaboua/pi-codex-conversion/code-mode";
+} from "@thelya/pi-codex-conversion/code-mode";
 import { obj, str, type Static } from "@earendil-works/pi-schema";
 
 const PARAMETERS = obj({ text: str() });

@@ -1,4 +1,4 @@
-# pi-codex-conversion
+# @thelya/pi-codex-conversion
 
 If you're expecting details about the code, you've come to the wrong place. Clone it and ask your Clanka.
 
@@ -18,15 +18,15 @@ Pi keeps its sessions, project context, skills and UI. The model gets the dialec
 
 Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
 
-Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) for realtime voice, dictation and remote browser control, or `pi-codex-imagegen` for image generation. Web search is an external extension.
+Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) for realtime voice, dictation and remote browser control, or `@thelya/pi-codex-imagegen` for image generation. Web search is an external extension.
 
 ## Install
 
-Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register the package from that workspace:
-
 ```bash
-pi install ~/.pi/pi-Serraly/packages/pi-codex-conversion
+pi install npm:@thelya/pi-codex-conversion
 ```
+
+For a local install, register `packages/pi-codex-conversion` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
 Requires Pi 1.8.0 or newer and Node.js 24.0 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
 

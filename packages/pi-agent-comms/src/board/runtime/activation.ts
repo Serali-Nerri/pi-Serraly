@@ -8,7 +8,7 @@ export async function activateBoard(pi: ExtensionAPI, runtime: BoardRuntime) {
 	pi.registerTool(tool);
 	try {
 		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
-			await import("@howaboua/pi-codex-conversion/code-mode");
+			await import("@thelya/pi-codex-conversion/code-mode");
 		const registration = registerCodeModeExtensionTools(
 			pi,
 			() => [
@@ -40,7 +40,7 @@ export async function activateBoard(pi: ExtensionAPI, runtime: BoardRuntime) {
 
 function isMissingCodeModeModule(error: unknown) {
 	if (!(error instanceof Error) || !("code" in error)) return false;
-	const name = "@howaboua/pi-codex-conversion";
+	const name = "@thelya/pi-codex-conversion";
 	if (error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED")
 		return (
 			error.message.includes(name) && error.message.includes("./code-mode")

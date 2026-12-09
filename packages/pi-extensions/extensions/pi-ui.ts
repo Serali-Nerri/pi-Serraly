@@ -1,1 +1,1 @@
-export { default } from "pi-ui";
+export { default } from "@thelya/pi-ui";

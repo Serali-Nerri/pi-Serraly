@@ -7,7 +7,7 @@ import type {
 	ContextSharingService,
 	SharedContextRequest,
 	SharedContextResult,
-} from "@howaboua/pi-agent-comms/context-sharing";
+} from "@thelya/pi-agent-comms/context-sharing";
 import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-wire/agent-relationship";
 import { AgentAttachment } from "./attachment.js";
 import {

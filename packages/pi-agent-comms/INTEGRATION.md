@@ -2,9 +2,9 @@
 
 The standalone extension needs no host adapter. An orchestrator supplies an adapter only when it manages board membership or routes calls between Pi sessions.
 
-Import `discoverBoard` from `@howaboua/pi-agent-comms/runtime` and call `discoverBoard(pi, runtime => runtime.attach(adapter))` during extension initialization. The callback runs when Agent Comms exposes its Board runtime, regardless of load order. The facade is available even while Board is disabled; discovery and attachment do not activate the Board engine. Discovery does not create a runtime. Only Agent Comms Board activates the `board` tool, notification lifecycle and `/board` command.
+Import `discoverBoard` from `@thelya/pi-agent-comms/runtime` and call `discoverBoard(pi, runtime => runtime.attach(adapter))` during extension initialization. The callback runs when Agent Comms exposes its Board runtime, regardless of load order. The facade is available even while Board is disabled; discovery and attachment do not activate the Board engine. Discovery does not create a runtime. Only Agent Comms Board activates the `board` tool, notification lifecycle and `/board` command.
 
-Supply one `BoardAdapter`, from `@howaboua/pi-agent-comms/integration`:
+Supply one `BoardAdapter`, from `@thelya/pi-agent-comms/integration`:
 
 | Method                                             | Host responsibility                                                                     |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------- |

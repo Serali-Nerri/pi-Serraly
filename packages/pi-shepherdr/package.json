@@ -1,18 +1,21 @@
 {
-  "name": "@howaboua/pi-shepherdr",
+  "name": "@thelya/pi-shepherdr",
   "version": "1.0.7",
   "description": "Persistent blocking and asynchronous Pi agents through Herdr.",
   "type": "module",
   "license": "MIT",
   "author": "Igor Warzocha",
-  "homepage": "https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-shepherdr#readme",
+  "homepage": "https://github.com/Serali-Nerri/pi-Serraly/tree/main/packages/pi-shepherdr#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
     "directory": "packages/pi-shepherdr"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "bugs": {
-    "url": "https://github.com/IgorWarzocha/howaboua-agent-stuff/issues"
+    "url": "https://github.com/Serali-Nerri/pi-Serraly/issues"
   },
   "keywords": [
     "pi-package",
@@ -44,23 +47,23 @@
     "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'"
   },
   "peerDependencies": {
-    "@howaboua/pi-agent-comms": ">=0.0.9",
-    "@howaboua/pi-codex-conversion": ">=5.2.0",
+    "@thelya/pi-agent-comms": ">=0.0.9",
+    "@thelya/pi-codex-conversion": ">=5.2.0",
     "@earendil-works/pi-ai": ">=1.8.0",
     "@earendil-works/pi-coding-agent": ">=1.8.0",
     "@earendil-works/pi-tui": ">=1.8.0"
   },
   "peerDependenciesMeta": {
-    "@howaboua/pi-agent-comms": {
+    "@thelya/pi-agent-comms": {
       "optional": true
     },
-    "@howaboua/pi-codex-conversion": {
+    "@thelya/pi-codex-conversion": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@howaboua/pi-agent-comms": "0.0.9",
-    "@howaboua/pi-codex-conversion": "5.2.0",
+    "@thelya/pi-agent-comms": "0.0.9",
+    "@thelya/pi-codex-conversion": "5.2.0",
     "@earendil-works/pi-ai": "1.8.0",
     "@earendil-works/pi-coding-agent": "1.8.0",
     "@earendil-works/pi-tui": "1.8.0",

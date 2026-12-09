@@ -6,13 +6,13 @@ This package brings Lauren Tan's pstack engineering workflows to Pi. It contains
 
 ## Install
 
-Requires Pi 1.7.0 or newer. From a prepared independent installation workspace, register the package on its own:
+Requires Pi 1.7.0 or newer. Register the package on its own:
 
 ```sh
-pi install ~/.pi/pi-Serraly/packages/pi-pstack
+pi install npm:@thelya/pi-pstack
 ```
 
-See the repository's `docs/development.md` (本地安装工作区) for workspace preparation and rollback. Pi loads the package from that path; it does not install local package dependencies. This package is not part of `pi-extensions`.
+For a local install, see the repository's `docs/development.md` (本地安装工作区) and register `packages/pi-pstack` from that workspace. Pi loads the package from that path; it does not install local package dependencies. This package is not part of `@thelya/pi-extensions`.
 
 ## Use
 
@@ -34,7 +34,7 @@ The playbooks guide the model; they are not an execution engine. Some call for c
 | Delegation and independent reviews | Shepherdr, Herdr Core, and available agent profiles. pstack prefers configured `poteto-agent` and `comment-sicko` profiles, falling back to write-capable profiles with the bundled role briefs. It does not choose or change model or reasoning settings. Independent subagents do not require cross-vendor models. |
 | Checkpoints and history | Optional Agent Comms `notes` for checklists. History and mining use [native saved Pi sessions](skills/poteto-mode/references/session-history.md) (`$PI_SESSION_FILE` or workspace session directories). Recent-work and preference mining use main sessions only. |
 | Structured questions | [Ask](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.24) when available. |
-| Scheduling & PRs | Git and authenticated `gh`. The bundled `watch-pr` helper needs Node ≥24.0 and the workspace's pinned Commander dependency; the worktree audit uses Bash and `jq`. Optional `pi-schedule` provides timed and cron wakes; optional [GitHub Watch](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11) wakes a running Pi session on GitHub events, but does not restart an offline session or compute stack gates. |
+| Scheduling & PRs | Git and authenticated `gh`. The bundled `watch-pr` helper needs Node ≥24.0 and the package's pinned Commander dependency; the worktree audit uses Bash and `jq`. Optional `@thelya/pi-schedule` provides timed and cron wakes; optional [GitHub Watch](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11) wakes a running Pi session on GitHub events, but does not restart an offline session or compute stack gates. |
 | Real app verification | The project's browser, desktop, CLI or API driver. The control skills are instructions, not installed drivers. |
 | Formal verification | [Statechart](skills/statechart/SKILL.md) uses Java/TLC or Lean 4.34.1 and optionally [Pele](skills/statechart/references/render.md) for SVG. Prepare missing tools only when needed and with authorization. |
 | Video catch-up | An available local renderer and MP4 encoder. The skill checks the rendered file and returns its path. No renderer or video model ships with the package. |

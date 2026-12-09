@@ -8,7 +8,7 @@ import type {
 	CodexDeveloperCustomMessage,
 	CodexDeveloperMessageOptions,
 	CodexDeveloperMessageRequest,
-} from "@howaboua/pi-codex-conversion/developer-messages";
+} from "@thelya/pi-codex-conversion/developer-messages";
 
 const contexts = new WeakMap<ExtensionAPI, ExtensionContext>();
 const PENDING_MESSAGE = "herdr-pending-message";

@@ -2,7 +2,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { ContextSharingService } from "@howaboua/pi-agent-comms/context-sharing";
+import type { ContextSharingService } from "@thelya/pi-agent-comms/context-sharing";
 
 export const NOTES_UNAVAILABLE =
 	"Enable Notes in Agent Comms in both sessions, then reload Pi.";

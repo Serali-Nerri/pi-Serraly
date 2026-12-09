@@ -2,7 +2,7 @@
 
 ## 源码与职责
 
-`packages/*` 包含九个独立扩展、原生技能包 pi-pstack 和可选整合包 pi-extensions。Ask、Codex Provider、GitHub Watch、Live Voice 和 Reactions 使用锁定的 npm 包。根包协调构建和验证，不注册 Pi 资源。版本和固定提交见[来源索引](../UPSTREAM.md)。
+`packages/*` 包含九个独立扩展、原生技能包 `@thelya/pi-pstack` 和可选整合包 `@thelya/pi-extensions`，均使用 `@thelya/*` 作用域发布。Ask、Codex Provider、GitHub Watch、Live Voice 和 Reactions 使用锁定的 `@howaboua/*` npm 包。根包协调构建和验证，不注册 Pi 资源。版本和固定提交见[来源索引](../UPSTREAM.md)。
 
 | 包 | 拥有 | 依赖边界 |
 | --- | --- | --- |

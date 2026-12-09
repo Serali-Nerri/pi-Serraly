@@ -1,1 +1,1 @@
-export { default } from "pi-session-recap";
+export { default } from "@thelya/pi-session-recap";

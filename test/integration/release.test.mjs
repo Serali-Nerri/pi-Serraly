@@ -418,7 +418,7 @@ test(
 				(await readJson(join(output, "packages/pi-pstack/package.json"))).pi,
 				{ skills: ["./skills"] },
 			);
-			assert.ok(Object.hasOwn(expectedMembers, "pi-extensions"));
+			assert.ok(Object.hasOwn(expectedMembers, "@thelya/pi-extensions"));
 			for (const asset of [
 				"packages/pi-pstack/skills/poteto-mode/SKILL.md",
 				"packages/pi-agent-comms/dist/viewer/server.js",
@@ -465,6 +465,12 @@ test(
 			const relocated = join(base, "renamed-release");
 			await rename(output, relocated);
 			assert.equal(await exists(output), false);
+			assert.equal(
+				await realpath(
+					join(relocated, "node_modules/@howaboua/pi-codex-conversion"),
+				),
+				await realpath(join(relocated, "packages/pi-codex-conversion")),
+			);
 			const relocatedReal = await realpath(relocated);
 			const links = await collectLinks(relocated);
 			assert.ok(links.length > 0, "expected installed workspace links");

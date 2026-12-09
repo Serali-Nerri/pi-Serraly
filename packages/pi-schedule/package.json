@@ -1,10 +1,17 @@
 {
-  "name": "pi-schedule",
+  "name": "@thelya/pi-schedule",
   "version": "0.1.0",
-  "private": true,
   "description": "Session-scoped timers and cron notifications for Pi",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "packages/pi-schedule"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "pi-package",
     "pi-extension",

@@ -4,7 +4,7 @@ import type {
 	ContextSharingService,
 	SharedContextRequest,
 	SharedContextResult,
-} from "@howaboua/pi-agent-comms/context-sharing";
+} from "@thelya/pi-agent-comms/context-sharing";
 import { NOTES_UNAVAILABLE } from "./notes-discovery.js";
 
 /** Read-only continuity when a live owner disappears. Notes owns parsing. */

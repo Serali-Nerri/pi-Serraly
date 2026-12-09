@@ -1,4 +1,4 @@
-# pi-ui
+# @thelya/pi-ui
 
 独立 Pi 展示与会话命名扩展；拥有 Thinking、Footer、活动完成提示、置顶用户消息、可选的自动会话命名和 `/rename`。不注册工具、模型或 Markdown 变换，不改写主会话消息。工具调用继续由 conversion 或工具自身渲染。
 
@@ -63,6 +63,6 @@ Thinking 和置顶提示使用包内隔离的 Pi 兼容适配；宿主能力不�
 
 ## 本地使用
 
-按仓库 `docs/development.md` 的「本地安装工作区」准备独立安装工作区，再运行 `pi install ~/.pi/pi-Serraly/packages/pi-ui`；也可通过 `pi-extensions` 整合包启用，不要重复登记。
+运行 `pi install npm:@thelya/pi-ui`，或按仓库 `docs/development.md` 的「本地安装工作区」准备独立工作区并登记其 `packages/pi-ui`。也可通过 `@thelya/pi-extensions` 整合包启用，不要重复登记。
 
 构建将包内模块合为已去除类型的单个 `dist/index.ts` ESM 入口，Pi host imports 保持 external。公开类型入口为 `types/index.d.ts`，其工厂签名与源码保持一致。`.ts` 运行入口让 bundled Pi 的 loader 保留实际宿主组件绑定；原生 `.js` 入口或内部 `.js` import 会绕过该绑定，不能用于此私有适配。编译产物通过真实 bundled Pi loader 验证展示与回收，不能把宿主类打进产物。运行依赖只有 Pi host peers。来源见仓库根 `UPSTREAM.md`，许可见 [LICENSE](LICENSE) 和 `licenses/`。

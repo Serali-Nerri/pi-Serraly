@@ -1,13 +1,16 @@
 {
-  "name": "@howaboua/pi-suggestions",
+  "name": "@thelya/pi-suggestions",
   "version": "0.0.5",
   "description": "Editable next-prompt suggestions for Pi",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
     "directory": "packages/pi-suggestions"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "keywords": [
     "pi-package",

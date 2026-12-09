@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -123,7 +123,7 @@ async function runAcceptance(directory, aggregate) {
 		for (const entry of await packages(directory)) {
 			if ((entry.name === "pi-extensions") !== aggregate) continue;
 			packageEntries.push({
-				name: entry.name,
+				name: entry.manifest.name,
 				directory: entry.directory,
 				realDirectory: await realpath(entry.directory),
 			});
@@ -143,14 +143,16 @@ async function runAcceptance(directory, aggregate) {
 				);
 				if (manifest.pi?.extensions?.length || manifest.pi?.skills?.length) {
 					packageEntries.push({
-						name: pkgName.split("/").at(-1),
+						name: manifest.name,
 						directory: logicalDir,
 						realDirectory: await realpath(logicalDir),
 					});
 				}
 			}
 		}
-		packageEntries.sort((left, right) => left.name.localeCompare(right.name));
+		packageEntries.sort((left, right) =>
+			basename(left.directory).localeCompare(basename(right.directory)),
+		);
 
 		const authPath = join(agentDir, "auth.json");
 		const modelRuntime = await ModelRuntime.create({
@@ -409,7 +411,7 @@ async function probeIndividualRuntime(
 		.catch(() => []);
 
 	const boardDir = packageEntries.find(
-		(entry) => entry.name === "pi-agent-comms",
+		(entry) => entry.name === "@thelya/pi-agent-comms",
 	)?.directory;
 	const viewerDir = join(boardDir, "dist", "viewer");
 	const viewerModule = await import(
@@ -420,13 +422,13 @@ async function probeIndividualRuntime(
 		viewerAssets[asset] = (await readFile(join(viewerDir, asset))).byteLength;
 	}
 	const conversionDir = packageEntries.find(
-		(entry) => entry.name === "pi-codex-conversion",
+		(entry) => entry.name === "@thelya/pi-codex-conversion",
 	)?.directory;
 	const bashWasm = await readFile(
 		join(conversionDir, "vendor", "tree-sitter-bash", "tree-sitter-bash.wasm"),
 	);
 	const providerDir = packageEntries.find(
-		(entry) => entry.name === "pi-codex-provider",
+		(entry) => entry.name === "@howaboua/pi-codex-provider",
 	)?.directory;
 	const tokenizerDir = join(providerDir, "vendor", "js-tiktoken");
 	const [{ Tiktoken }, { default: ranks }] = await Promise.all([
@@ -437,7 +439,7 @@ async function probeIndividualRuntime(
 	const tokens = tokenizer.encode("runtime-probe-ok");
 
 	const voiceDir = packageEntries.find(
-		(entry) => entry.name === "pi-live-voice",
+		(entry) => entry.name === "@howaboua/pi-live-voice",
 	)?.directory;
 	const hostSettingsEntry = createRequire(
 		join(voiceDir, "package.json"),

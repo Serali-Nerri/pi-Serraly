@@ -17,7 +17,7 @@ import { registerVoiceFocusReceiver } from "./src/voice-handoff.js";
 import { registerWorkerRole } from "./src/worker-role.js";
 import { registerWorkerService } from "./src/worker-service.js";
 
-const CODE_MODE_PACKAGE = "@howaboua/pi-codex-conversion";
+const CODE_MODE_PACKAGE = "@thelya/pi-codex-conversion";
 const CODE_MODE_MODULE = `${CODE_MODE_PACKAGE}/code-mode`;
 
 export default async function shepherdrExtension(
@@ -63,7 +63,7 @@ async function registerAgentsInCodeMode(
 ) {
 	try {
 		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
-			await import("@howaboua/pi-codex-conversion/code-mode");
+			await import("@thelya/pi-codex-conversion/code-mode");
 		const registration = registerCodeModeExtensionTools(pi, () => [
 			adaptToolForCodeMode(tool, {
 				prepareInput: (input) => (input === undefined ? {} : input),

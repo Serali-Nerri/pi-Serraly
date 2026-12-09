@@ -1,1 +1,1 @@
-export { default } from "@howaboua/pi-auto-trees";
+export { default } from "@thelya/pi-auto-trees";

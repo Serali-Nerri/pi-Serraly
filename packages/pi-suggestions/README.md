@@ -4,11 +4,13 @@ Suggested next steps in Pi's terminal editor, phrased as requests you can send. 
 
 ## Install
 
-Requires Pi 1.8.0 or later. Prepare the separate installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register this package:
+Requires Pi 1.8.0 or later.
 
 ```sh
-pi install ~/.pi/pi-Serraly/packages/pi-suggestions
+pi install npm:@thelya/pi-suggestions
 ```
+
+For a local install, register `packages/pi-suggestions` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
 This package uses a TypeScript entry and needs no package build. It is also included in the optional local `pi-extensions` aggregate.
 

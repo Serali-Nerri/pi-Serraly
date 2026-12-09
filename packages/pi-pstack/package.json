@@ -1,10 +1,17 @@
 {
-  "name": "pi-pstack",
+  "name": "@thelya/pi-pstack",
   "version": "0.15.50",
-  "private": true,
   "description": "pstack engineering workflows, playbooks, and principles as native Pi skills.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "packages/pi-pstack"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "author": "Lauren Tan",
   "keywords": ["pi-package", "pstack", "poteto-mode", "workflow"],
   "engines": { "node": ">=24.0.0" },

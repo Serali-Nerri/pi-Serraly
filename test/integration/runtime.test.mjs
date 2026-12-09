@@ -59,10 +59,22 @@ test(
 			[
 				...new Set(report.extensions.map((extension) => extension.package)),
 			].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
-			report.packageDirectories
-				.filter((directory) => directory !== "packages/pi-pstack")
-				.map((directory) => directory.split("/").at(-1))
-				.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+			[
+				"@howaboua/pi-ask",
+				"@howaboua/pi-codex-provider",
+				"@howaboua/pi-github-watch",
+				"@howaboua/pi-live-voice",
+				"@howaboua/pi-reactions",
+				"@thelya/pi-agent-comms",
+				"@thelya/pi-auto-trees",
+				"@thelya/pi-codex-conversion",
+				"@thelya/pi-codex-imagegen",
+				"@thelya/pi-schedule",
+				"@thelya/pi-session-recap",
+				"@thelya/pi-shepherdr",
+				"@thelya/pi-suggestions",
+				"@thelya/pi-ui",
+			],
 		);
 		const pstackSkills = report.skills.filter((skill) =>
 			skill.path.startsWith("packages/pi-pstack/"),
@@ -195,7 +207,7 @@ test(
 );
 
 test(
-	"released Pi loads the pi-extensions aggregate standalone without duplicate registrations",
+	"released Pi loads the @thelya/pi-extensions aggregate without duplicate registrations",
 	{ timeout: 120_000 },
 	async () => {
 		const aggregateEntries = [
@@ -223,7 +235,9 @@ test(
 			aggregateEntries,
 		);
 		assert.ok(
-			report.extensions.every((entry) => entry.package === "pi-extensions"),
+			report.extensions.every(
+				(entry) => entry.package === "@thelya/pi-extensions",
+			),
 		);
 		assert.equal(new Set(report.rawCommands).size, report.rawCommands.length);
 		for (const tool of [
@@ -251,6 +265,11 @@ test(
 			);
 		}
 		assert.ok(report.optionalIntegrations.codeMode.providers > 0);
+		for (const name of ["ask", "github_watch"]) {
+			assert.ok(
+				report.optionalIntegrations.codeMode.activeToolNames.includes(name),
+			);
+		}
 		assert.equal(report.shutdownCleanup.codeModeProviders, 0);
 		assert.equal(report.runtimeDisposed, true);
 		assert.equal(report.workspaceRemoved, true);

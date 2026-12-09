@@ -1,4 +1,4 @@
-# pi-shepherdr
+# @thelya/pi-shepherdr
 
 One persistent agent system for ordinary Pi, Code Mode and Notebook Mode.
 
@@ -10,11 +10,11 @@ With Pi Codex's compatible custom developer-message API active, asynchronous wor
 
 ## Install
 
-Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register its package path:
-
 ```bash
-pi install ~/.pi/pi-Serraly/packages/pi-shepherdr
+pi install npm:@thelya/pi-shepherdr
 ```
+
+For a local install, register `packages/pi-shepherdr` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
 Requires Pi 1.8.0 or newer, Node.js 24.0 or newer and Herdr Core 0.1.21 or newer on the controller and every target. Run Pi in a Core terminal, through `hc` or a Herdr app connected to that Core. Shepherdr reports Pi status to Core and discovers other Pi sessions with Shepherdr installed. No separate Pi integration is needed. If you use Pi Codex Conversion, install 5.2.0 or newer.
 
@@ -201,7 +201,7 @@ If an attached owner closes, local note reads use its latest saved checkpoints w
 Install Agent Comms in every participating Pi session, then reload and enable Board:
 
 ```sh
-pi install ~/.pi/pi-Serraly/packages/pi-agent-comms
+pi install npm:@thelya/pi-agent-comms
 ```
 
 Agent Comms owns the `board` tool, settings and read-only browser viewer. Shepherdr has no fallback board or board controls under `/herdr`. If a saved session board setting is on but its provider is missing, Shepherdr displays a warning once per session. Saved settings and archives remain untouched. Pi Codex Conversion is optional.
@@ -290,10 +290,10 @@ No reply means Shepherdr is unavailable. The query adds no model instructions or
 
 ## Worker API
 
-Extensions can discover the worker service through Pi events. The public types are exported from `@howaboua/pi-shepherdr/worker-api`. A type-only import keeps Shepherdr optional:
+Extensions can discover the worker service through Pi events. The public types are exported from `@thelya/pi-shepherdr/worker-api`. A type-only import keeps Shepherdr optional:
 
 ```ts
-import type { WorkerService } from "@howaboua/pi-shepherdr/worker-api";
+import type { WorkerService } from "@thelya/pi-shepherdr/worker-api";
 
 const protocol: WorkerService["protocol"] = "@howaboua/pi-shepherdr/workers/v1";
 let workers: WorkerService | undefined;

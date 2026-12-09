@@ -26,7 +26,7 @@ export async function registerNotesToolIntegrations(
 	let refreshNested = () => {};
 	try {
 		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
-			await import("@howaboua/pi-codex-conversion/code-mode");
+			await import("@thelya/pi-codex-conversion/code-mode");
 		const rollover: ReturnType<typeof adaptToolForCodeMode> = {
 			name: "new_context",
 			topLevelName: "new_context",
@@ -145,6 +145,6 @@ function optionalPccMissing(error: unknown): boolean {
 			"MODULE_NOT_FOUND",
 			"ERR_PACKAGE_PATH_NOT_EXPORTED",
 		].includes(String(error.code)) &&
-		error.message.includes("@howaboua/pi-codex-conversion")
+		error.message.includes("@thelya/pi-codex-conversion")
 	);
 }

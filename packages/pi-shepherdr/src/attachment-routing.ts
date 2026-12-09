@@ -4,7 +4,7 @@ import type {
 	ContextSharingService,
 	SharedContextRequest,
 	SharedContextResult,
-} from "@howaboua/pi-agent-comms/context-sharing";
+} from "@thelya/pi-agent-comms/context-sharing";
 import type { AttachmentNotes } from "./attachment-notes.js";
 import {
 	ATTACHMENT_CONTEXT_CHANGED,

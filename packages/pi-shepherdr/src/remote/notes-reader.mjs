@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
-const packages = ["@howaboua/pi-agent-comms"];
+const packages = ["@thelya/pi-agent-comms"];
 export const NOTES_READER_UNAVAILABLE =
 	"Saved Notes unavailable. Install Agent Comms alongside Shepherdr, then reload Pi.";
 const INVALID_READER =
@@ -43,7 +43,7 @@ async function loadReader(url) {
 }
 
 /** @param {string} path @param {AbortSignal} [signal] @param {boolean} [history]
- * @returns {ReturnType<typeof import("@howaboua/pi-agent-comms/saved-session").readSavedNotesSession>}
+ * @returns {ReturnType<typeof import("@thelya/pi-agent-comms/saved-session").readSavedNotesSession>}
  */
 export async function readSavedNotesSession(path, signal, history = false) {
 	signal?.throwIfAborted();

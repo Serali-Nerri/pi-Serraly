@@ -1,1 +1,1 @@
-export { default } from "@howaboua/pi-codex-conversion";
+export { default } from "@thelya/pi-codex-conversion";

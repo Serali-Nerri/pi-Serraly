@@ -7,7 +7,7 @@ import { readImagegenSettings } from "./src/settings.js";
 import { registerImagegenSettings } from "./src/settings-ui.js";
 import { createImageGenerationTool } from "./src/tool.js";
 
-const CODE_MODE_PACKAGE = "@howaboua/pi-codex-conversion";
+const CODE_MODE_PACKAGE = "@thelya/pi-codex-conversion";
 const CODE_MODE_MODULE = CODE_MODE_PACKAGE + "/code-mode";
 
 export { imagegenCodeModeResult } from "./src/code-mode.js";
@@ -45,7 +45,7 @@ async function registerImagegenInCodeMode(
 ) {
 	try {
 		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
-			await import("@howaboua/pi-codex-conversion/code-mode");
+			await import("@thelya/pi-codex-conversion/code-mode");
 		return registerCodeModeExtensionTools(pi, () => {
 			const adapted = adaptToolForCodeMode(tool, {
 				discovery: "help",

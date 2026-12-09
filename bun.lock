@@ -25,9 +25,12 @@
         "tsx": "^4.23.15",
         "typescript": "^7.0.2",
       },
+      "optionalDependencies": {
+        "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.0",
+      },
     },
     "packages/pi-agent-comms": {
-      "name": "@howaboua/pi-agent-comms",
+      "name": "@thelya/pi-agent-comms",
       "version": "0.0.9",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
@@ -38,7 +41,7 @@
         "unicode-case-folding": "1.1.2",
       },
       "devDependencies": {
-        "@howaboua/pi-codex-conversion": "5.2.0",
+        "@thelya/pi-codex-conversion": "5.2.0",
         "@types/better-sqlite3": "9.6.0",
       },
       "peerDependencies": {
@@ -46,35 +49,35 @@
         "@earendil-works/pi-ai": ">=1.8.0",
         "@earendil-works/pi-coding-agent": ">=1.8.0",
         "@earendil-works/pi-tui": ">=1.8.0",
-        "@howaboua/pi-codex-conversion": ">=5.2.0",
+        "@thelya/pi-codex-conversion": ">=5.2.0",
       },
       "optionalPeers": [
-        "@howaboua/pi-codex-conversion",
+        "@thelya/pi-codex-conversion",
       ],
     },
     "packages/pi-auto-trees": {
-      "name": "@howaboua/pi-auto-trees",
+      "name": "@thelya/pi-auto-trees",
       "version": "0.1.19",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
       },
       "devDependencies": {
         "@earendil-works/pi-coding-agent": "1.8.0",
-        "@howaboua/pi-codex-conversion": "5.2.0",
+        "@thelya/pi-codex-conversion": "5.2.0",
         "oxfmt": "0.79.0",
         "typescript": "7.0.2",
       },
       "peerDependencies": {
         "@earendil-works/pi-coding-agent": ">=1.8.0",
         "@earendil-works/pi-tui": ">=1.8.0",
-        "@howaboua/pi-codex-conversion": ">=5.2.0",
+        "@thelya/pi-codex-conversion": ">=5.2.0",
       },
       "optionalPeers": [
-        "@howaboua/pi-codex-conversion",
+        "@thelya/pi-codex-conversion",
       ],
     },
     "packages/pi-codex-conversion": {
-      "name": "@howaboua/pi-codex-conversion",
+      "name": "@thelya/pi-codex-conversion",
       "version": "5.2.0",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
@@ -102,7 +105,7 @@
       },
     },
     "packages/pi-codex-imagegen": {
-      "name": "@howaboua/pi-codex-imagegen",
+      "name": "@thelya/pi-codex-imagegen",
       "version": "0.0.19",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
@@ -113,7 +116,7 @@
         "@earendil-works/pi-ai": "1.8.0",
         "@earendil-works/pi-coding-agent": "1.8.0",
         "@earendil-works/pi-tui": "1.8.0",
-        "@howaboua/pi-codex-conversion": "5.2.0",
+        "@thelya/pi-codex-conversion": "5.2.0",
         "@types/node": "26.6.11",
         "oxfmt": "0.79.0",
         "typescript": "7.0.2",
@@ -122,34 +125,37 @@
         "@earendil-works/pi-ai": ">=1.8.0",
         "@earendil-works/pi-coding-agent": ">=1.8.0",
         "@earendil-works/pi-tui": ">=1.8.0",
-        "@howaboua/pi-codex-conversion": ">=5.2.0",
+        "@thelya/pi-codex-conversion": ">=5.2.0",
       },
       "optionalPeers": [
-        "@howaboua/pi-codex-conversion",
+        "@thelya/pi-codex-conversion",
       ],
     },
     "packages/pi-extensions": {
-      "name": "pi-extensions",
+      "name": "@thelya/pi-extensions",
       "version": "0.4.0",
       "dependencies": {
-        "@howaboua/pi-agent-comms": "workspace:*",
         "@howaboua/pi-ask": "0.0.24",
-        "@howaboua/pi-auto-trees": "workspace:*",
-        "@howaboua/pi-codex-conversion": "workspace:*",
-        "@howaboua/pi-codex-imagegen": "workspace:*",
         "@howaboua/pi-codex-provider": "0.0.1",
         "@howaboua/pi-github-watch": "0.0.11",
         "@howaboua/pi-live-voice": "0.1.1",
         "@howaboua/pi-reactions": "0.0.3",
-        "@howaboua/pi-shepherdr": "workspace:*",
-        "@howaboua/pi-suggestions": "workspace:*",
-        "pi-schedule": "workspace:*",
-        "pi-session-recap": "workspace:*",
-        "pi-ui": "workspace:*",
+        "@thelya/pi-agent-comms": "workspace:*",
+        "@thelya/pi-auto-trees": "workspace:*",
+        "@thelya/pi-codex-conversion": "workspace:*",
+        "@thelya/pi-codex-imagegen": "workspace:*",
+        "@thelya/pi-schedule": "workspace:*",
+        "@thelya/pi-session-recap": "workspace:*",
+        "@thelya/pi-shepherdr": "workspace:*",
+        "@thelya/pi-suggestions": "workspace:*",
+        "@thelya/pi-ui": "workspace:*",
       },
       "devDependencies": {
         "@earendil-works/pi-coding-agent": "1.8.0",
         "@types/ws": "8.18.2",
+      },
+      "optionalDependencies": {
+        "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.0",
       },
       "peerDependencies": {
         "@earendil-works/pi-ai": ">=1.8.0",
@@ -158,14 +164,14 @@
       },
     },
     "packages/pi-pstack": {
-      "name": "pi-pstack",
+      "name": "@thelya/pi-pstack",
       "version": "0.15.50",
       "dependencies": {
         "commander": "14.0.0",
       },
     },
     "packages/pi-schedule": {
-      "name": "pi-schedule",
+      "name": "@thelya/pi-schedule",
       "version": "0.1.0",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
@@ -184,7 +190,7 @@
       },
     },
     "packages/pi-session-recap": {
-      "name": "pi-session-recap",
+      "name": "@thelya/pi-session-recap",
       "version": "0.1.0",
       "peerDependencies": {
         "@earendil-works/pi-ai": ">=1.8.0",
@@ -193,7 +199,7 @@
       },
     },
     "packages/pi-shepherdr": {
-      "name": "@howaboua/pi-shepherdr",
+      "name": "@thelya/pi-shepherdr",
       "version": "1.0.7",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
@@ -203,8 +209,8 @@
         "@earendil-works/pi-ai": "1.8.0",
         "@earendil-works/pi-coding-agent": "1.8.0",
         "@earendil-works/pi-tui": "1.8.0",
-        "@howaboua/pi-agent-comms": "0.0.9",
-        "@howaboua/pi-codex-conversion": "5.2.0",
+        "@thelya/pi-agent-comms": "0.0.9",
+        "@thelya/pi-codex-conversion": "5.2.0",
         "@types/node": "26.6.11",
         "oxfmt": "0.79.0",
         "typescript": "7.0.2",
@@ -213,16 +219,16 @@
         "@earendil-works/pi-ai": ">=1.8.0",
         "@earendil-works/pi-coding-agent": ">=1.8.0",
         "@earendil-works/pi-tui": ">=1.8.0",
-        "@howaboua/pi-agent-comms": ">=0.0.9",
-        "@howaboua/pi-codex-conversion": ">=5.2.0",
+        "@thelya/pi-agent-comms": ">=0.0.9",
+        "@thelya/pi-codex-conversion": ">=5.2.0",
       },
       "optionalPeers": [
-        "@howaboua/pi-agent-comms",
-        "@howaboua/pi-codex-conversion",
+        "@thelya/pi-agent-comms",
+        "@thelya/pi-codex-conversion",
       ],
     },
     "packages/pi-suggestions": {
-      "name": "@howaboua/pi-suggestions",
+      "name": "@thelya/pi-suggestions",
       "version": "0.0.5",
       "devDependencies": {
         "@earendil-works/pi-ai": "1.8.0",
@@ -236,7 +242,7 @@
       },
     },
     "packages/pi-ui": {
-      "name": "pi-ui",
+      "name": "@thelya/pi-ui",
       "version": "0.3.0",
       "peerDependencies": {
         "@earendil-works/pi-ai": ">=1.8.0",
@@ -360,17 +366,11 @@
 
     "@howaboua/agent-comms-core": ["@howaboua/agent-comms-core@0.0.2", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0", "unicode-case-folding": "1.1.2" } }, "sha512-8XMTQjVauFIb5h7Een69KixbH3IbKqLtnzPiAHI5U41gl2heRMMkqnRSQT2VIAA5yO4R/VxIEs0hxt3y8c9cTA=="],
 
-    "@howaboua/pi-agent-comms": ["@howaboua/pi-agent-comms@workspace:packages/pi-agent-comms"],
-
     "@howaboua/pi-ask": ["@howaboua/pi-ask@0.0.24", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0", "@earendil-works/pi-tui": ">=1.8.0", "@howaboua/pi-codex-conversion": ">=5.2.0" }, "optionalPeers": ["@howaboua/pi-codex-conversion"] }, "sha512-cPy14UrMPdOWbUEyQil8anbdxefGNVoms9cnhIYdZL5dyHHAqfOb9muAd1xMRSeeviy+Twq7seit1vPosPDjFA=="],
-
-    "@howaboua/pi-auto-trees": ["@howaboua/pi-auto-trees@workspace:packages/pi-auto-trees"],
 
     "@howaboua/pi-browser": ["@howaboua/pi-browser@0.0.18", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0", "@earendil-works/pi-tui": ">=1.8.0", "@howaboua/pi-codex-conversion": ">=5.2.0" }, "optionalPeers": ["@howaboua/pi-codex-conversion"], "bin": { "pi-browser-worker": "dist/remote-worker.js" } }, "sha512-xjJKZKOh1e0QNP9DtPgSCYNHfHOaBJKa3u8iWAm7cUWShMbL6m1qrMr3EPIDIXJekqctKoZ3NyC3BGiwjviUww=="],
 
-    "@howaboua/pi-codex-conversion": ["@howaboua/pi-codex-conversion@workspace:packages/pi-codex-conversion"],
-
-    "@howaboua/pi-codex-imagegen": ["@howaboua/pi-codex-imagegen@workspace:packages/pi-codex-imagegen"],
+    "@howaboua/pi-codex-conversion": ["@thelya/pi-codex-conversion@workspace:packages/pi-codex-conversion"],
 
     "@howaboua/pi-codex-provider": ["@howaboua/pi-codex-provider@0.0.1", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0", "@howaboua/pi-codex-wire": "0.0.1", "https-proxy-agent": "9.1.0", "openai": "7.66.0", "proxy-from-env": "2.1.0", "ws": "8.23.1" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0", "@earendil-works/pi-tui": ">=1.8.0" } }, "sha512-YYMmYUM6a7fqSvh85j8DvLeEODOEBNnshyb2JeMiKTBsYVPQ15GLR4TV1qmeozjNgPsrvMXsaREXmVbucD2FnQ=="],
 
@@ -381,10 +381,6 @@
     "@howaboua/pi-live-voice": ["@howaboua/pi-live-voice@0.1.1", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0", "@howaboua/pi-browser": "0.0.18", "proxy-from-env": "2.1.0", "selfsigned": "5.5.0", "undici": "8.13.1", "ws": "8.23.0" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.8.0", "@earendil-works/pi-coding-agent": ">=1.8.0", "@earendil-works/pi-tui": ">=1.8.0" } }, "sha512-3HRQ84iyPkwQ9aNkVbc7v0a9mXBrrc5P/014aZIgm6I1lJJid1srisobPsUpF6a9N1k/pp4+r/1rzVzH9Q7JAw=="],
 
     "@howaboua/pi-reactions": ["@howaboua/pi-reactions@0.0.3", "", { "dependencies": { "@earendil-works/pi-schema": "1.7.0" }, "peerDependencies": { "@earendil-works/pi-coding-agent": ">=1.7.0", "@earendil-works/pi-tui": ">=1.7.0", "@howaboua/pi-codex-conversion": ">=5.1.3" }, "optionalPeers": ["@howaboua/pi-codex-conversion"] }, "sha512-qWKmU8qOTg66d2H+r6t46RmMsd42ierMdb4fh66U+8lo/XsHtX9/4I5KpUuQhYZt7Wjm6kYZNX8DNi2XKsxtDg=="],
-
-    "@howaboua/pi-shepherdr": ["@howaboua/pi-shepherdr@workspace:packages/pi-shepherdr"],
-
-    "@howaboua/pi-suggestions": ["@howaboua/pi-suggestions@workspace:packages/pi-suggestions"],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 
@@ -523,6 +519,28 @@
     "@smithy/types": ["@smithy/types@4.20.0", "", { "dependencies": { "tslib": "^2.6.2" } }, "sha512-lCA6QG22dPk9ecHbv91jDQZsmtPUjdS1aE2Il6NNPqe7DrYc0dZQi6DhcESk2KYXH2sp5xbAcGdYMZDFnuzA2A=="],
 
     "@stablelib/base64": ["@stablelib/base64@1.0.1", "", {}, "sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ=="],
+
+    "@thelya/pi-agent-comms": ["@thelya/pi-agent-comms@workspace:packages/pi-agent-comms"],
+
+    "@thelya/pi-auto-trees": ["@thelya/pi-auto-trees@workspace:packages/pi-auto-trees"],
+
+    "@thelya/pi-codex-conversion": ["@thelya/pi-codex-conversion@workspace:packages/pi-codex-conversion"],
+
+    "@thelya/pi-codex-imagegen": ["@thelya/pi-codex-imagegen@workspace:packages/pi-codex-imagegen"],
+
+    "@thelya/pi-extensions": ["@thelya/pi-extensions@workspace:packages/pi-extensions"],
+
+    "@thelya/pi-pstack": ["@thelya/pi-pstack@workspace:packages/pi-pstack"],
+
+    "@thelya/pi-schedule": ["@thelya/pi-schedule@workspace:packages/pi-schedule"],
+
+    "@thelya/pi-session-recap": ["@thelya/pi-session-recap@workspace:packages/pi-session-recap"],
+
+    "@thelya/pi-shepherdr": ["@thelya/pi-shepherdr@workspace:packages/pi-shepherdr"],
+
+    "@thelya/pi-suggestions": ["@thelya/pi-suggestions@workspace:packages/pi-suggestions"],
+
+    "@thelya/pi-ui": ["@thelya/pi-ui@workspace:packages/pi-ui"],
 
     "@tsrs/darwin-arm64": ["@tsrs/darwin-arm64@7.1.0-beta.tsrs7", "", { "os": "darwin", "cpu": "arm64" }, "sha512-ReFWTefHpdpfeTr788cd8eQNZiwOingJhhFWRzdy2564NUz100F0hGUUFrJZr0dpGJ6ASML+YbGE6pU0KxyDrw=="],
 
@@ -707,16 +725,6 @@
     "partial-json": ["partial-json@0.1.7", "", {}, "sha512-Njv/59hHaokb/hRUjce3Hdv12wd60MtM9Z5Olmn+nehe0QDAsRtRbJPvJ0Z91TusF0SuZRIvnM+S4l6EIP8leA=="],
 
     "path-key": ["path-key@3.1.1", "", {}, "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q=="],
-
-    "pi-extensions": ["pi-extensions@workspace:packages/pi-extensions"],
-
-    "pi-pstack": ["pi-pstack@workspace:packages/pi-pstack"],
-
-    "pi-schedule": ["pi-schedule@workspace:packages/pi-schedule"],
-
-    "pi-session-recap": ["pi-session-recap@workspace:packages/pi-session-recap"],
-
-    "pi-ui": ["pi-ui@workspace:packages/pi-ui"],
 
     "pkijs": ["pkijs@3.4.3", "", { "dependencies": { "@noble/hashes": "1.8.0", "asn1js": "^3.0.6", "bytestreamjs": "^2.0.1", "pvtsutils": "^1.3.6", "pvutils": "^1.1.3", "tslib": "^2.8.1" } }, "sha512-V9kOzaItwDgqlryhXysQsAXUEKi5O7kqWUaP3dXI7MLvkPqWWMb4wVb1QAtmEDCKI+XIAINsZoNKMFF7sZb1eg=="],
 

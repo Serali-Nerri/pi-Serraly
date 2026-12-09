@@ -9,7 +9,7 @@ import type {
 	CODEX_CONTEXT_BRIEFING_TYPE,
 	CodexContextBriefing,
 	CodexContextBriefingHandler,
-} from "@howaboua/pi-codex-conversion/developer-messages";
+} from "@thelya/pi-codex-conversion/developer-messages";
 import { registerInferenceBriefing } from "./delivery.js";
 
 // Conversion projects this durable protocol in inference, compaction and native replay.

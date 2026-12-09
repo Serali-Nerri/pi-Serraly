@@ -1,1 +1,1 @@
-export { default } from "@howaboua/pi-codex-imagegen";
+export { default } from "@thelya/pi-codex-imagegen";

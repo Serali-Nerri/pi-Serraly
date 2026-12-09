@@ -4,13 +4,13 @@ Keep checkpoints and searchable session history across fresh context windows, an
 
 ## Install
 
-Requires Pi 1.8.0 or newer and Node.js 24.0 or newer. The prepared workspace installs the pinned `@howaboua/agent-comms-core` dependency; no separate Core source build is needed.
-
-Prepare the installation workspace as described in the repository's `docs/development.md` (本地安装工作区), then register its package path:
+Requires Pi 1.8.0 or newer and Node.js 24.0 or newer. The package depends on the pinned `@howaboua/agent-comms-core`; no separate Core source build is needed.
 
 ```sh
-pi install ~/.pi/pi-Serraly/packages/pi-agent-comms
+pi install npm:@thelya/pi-agent-comms
 ```
+
+For a local install, register `packages/pi-agent-comms` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
 Enable Notes or Board in its settings tab. Neither starts by default on a fresh install.
 
@@ -21,10 +21,10 @@ Agent Comms replaces both standalone packages. Do not load them alongside it. If
 ```sh
 pi remove npm:@howaboua/pi-notes-compaction
 pi remove npm:@howaboua/pi-agent-board
-pi install ~/.pi/pi-Serraly/packages/pi-agent-comms
+pi install npm:@thelya/pi-agent-comms
 ```
 
-Build the package in the prepared workspace when its viewer output is missing:
+If installing locally, build the package in the prepared workspace when its viewer output is missing:
 
 ```sh
 bun run --cwd packages/pi-agent-comms build

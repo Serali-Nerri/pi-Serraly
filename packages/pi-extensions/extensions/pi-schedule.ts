@@ -1,1 +1,1 @@
-export { default } from "pi-schedule";
+export { default } from "@thelya/pi-schedule";

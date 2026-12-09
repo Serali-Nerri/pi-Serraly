@@ -1,0 +1,50 @@
+name: Publish npm
+
+"on":
+  push:
+    branches: [main]
+    paths: ["packages/**", "package.json", "bun.lock", "scripts/publish-npm.mjs", ".github/workflows/release.yml"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run npm publish in dry-run mode
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: Set Bun cache directory
+        run: printf 'BUN_INSTALL_CACHE_DIR=%s\n' "$RUNNER_TEMP/bun-install-cache" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.BUN_INSTALL_CACHE_DIR }}
+          key: ${{ runner.os }}-bun-1.4.2-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-1.4.2-
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: npm run verify
+      - run: node scripts/sync-audit.mjs
+      - name: Publish workspace packages
+        run: node scripts/publish-npm.mjs ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

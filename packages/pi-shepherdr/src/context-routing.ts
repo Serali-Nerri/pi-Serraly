@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { ContextAgentIdentity } from "@howaboua/pi-agent-comms/context-sharing";
+import type { ContextAgentIdentity } from "@thelya/pi-agent-comms/context-sharing";
 import {
 	ATTACHMENT_CONTEXT_CHANGED,
 	attachmentOwner,

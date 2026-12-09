@@ -1,10 +1,17 @@
 {
-  "name": "pi-session-recap",
+  "name": "@thelya/pi-session-recap",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Ephemeral session recaps for Pi's interactive TUI",
   "license": "MIT AND Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "packages/pi-session-recap"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=24.0.0"
   },
