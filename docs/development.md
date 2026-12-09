@@ -63,9 +63,11 @@ pi-session-recap 不需要构建。运行 `bun run check -- --package pi-session
 
 ## npm 发布
 
-公共 npm 只发布 `packages/*` 下的 11 个 `@thelya/*` 包，根包保持私有。不使用 Changesets 或自动改版本的工具。要发布新版本，在包清单和 [UPSTREAM.md](../UPSTREAM.md#工作区包) 中更新版本，重新同步 `bun.lock`。整合包在发布时将九个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。五个上游扩展和两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
+公共 npm 只发布 `packages/*` 下的 11 个 `@thelya/*` 包，根包保持私有。不使用 Changesets 或自动改版本的工具。发布仅含本仓改动的新版本时，按 SemVer 递增补丁号。更新包清单和 [UPSTREAM.md](../UPSTREAM.md#工作区包) 中的版本，并重新同步 `bun.lock`；跟踪上游的包若版本高于上游基线，在版本栏追加 `；上游 x.y.z`。
 
-上游 Ask 和 GitHub Watch 的可选 Code Mode 集成仍导入 `@howaboua/pi-codex-conversion`。根工作区和整合包用 npm 别名将该导入指向 `@thelya/pi-codex-conversion`，不额外登记扩展。更新 Conversion 版本时同步两份清单中的别名版本。
+整合包在发布时将九个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。五个上游扩展和两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
+
+上游 Ask 和 GitHub Watch 的可选 Code Mode 集成仍导入 `@howaboua/pi-codex-conversion`。根工作区和整合包用 npm 别名将该导入指向 `@thelya/pi-codex-conversion`，不额外登记扩展。更新工作区包版本时，同步内部 `devDependencies` 中的精确版本；更新 Conversion 时也同步两份清单的 `optionalDependencies` 别名。
 
 先运行 `npm run verify` 和 `bun run sync:audit`。在本地离线试打包（需要 `tar`）：
 

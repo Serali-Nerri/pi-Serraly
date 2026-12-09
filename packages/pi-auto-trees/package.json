@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-auto-trees",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "A Pi package that adds /marker and /end commands for incremental long-running coding sessions.",
   "type": "module",
   "license": "MIT",
@@ -53,7 +53,7 @@
   "devDependencies": {
     "typescript": "7.0.2",
     "@earendil-works/pi-coding-agent": "1.8.0",
-    "@thelya/pi-codex-conversion": "5.2.0",
+    "@thelya/pi-codex-conversion": "5.2.1",
     "oxfmt": "0.79.0"
   },
   "scripts": {

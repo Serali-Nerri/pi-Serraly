@@ -26,12 +26,12 @@
         "typescript": "^7.0.2",
       },
       "optionalDependencies": {
-        "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.0",
+        "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.1",
       },
     },
     "packages/pi-agent-comms": {
       "name": "@thelya/pi-agent-comms",
-      "version": "0.0.9",
+      "version": "0.0.10",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
         "@howaboua/agent-comms-core": "0.0.2",
@@ -41,7 +41,7 @@
         "unicode-case-folding": "1.1.2",
       },
       "devDependencies": {
-        "@thelya/pi-codex-conversion": "5.2.0",
+        "@thelya/pi-codex-conversion": "5.2.1",
         "@types/better-sqlite3": "9.6.0",
       },
       "peerDependencies": {
@@ -57,13 +57,13 @@
     },
     "packages/pi-auto-trees": {
       "name": "@thelya/pi-auto-trees",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
       },
       "devDependencies": {
         "@earendil-works/pi-coding-agent": "1.8.0",
-        "@thelya/pi-codex-conversion": "5.2.0",
+        "@thelya/pi-codex-conversion": "5.2.1",
         "oxfmt": "0.79.0",
         "typescript": "7.0.2",
       },
@@ -78,7 +78,7 @@
     },
     "packages/pi-codex-conversion": {
       "name": "@thelya/pi-codex-conversion",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
         "@howaboua/pi-codex-wire": "0.0.1",
@@ -106,7 +106,7 @@
     },
     "packages/pi-codex-imagegen": {
       "name": "@thelya/pi-codex-imagegen",
-      "version": "0.0.19",
+      "version": "0.0.20",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
         "proxy-from-env": "2.1.0",
@@ -116,7 +116,7 @@
         "@earendil-works/pi-ai": "1.8.0",
         "@earendil-works/pi-coding-agent": "1.8.0",
         "@earendil-works/pi-tui": "1.8.0",
-        "@thelya/pi-codex-conversion": "5.2.0",
+        "@thelya/pi-codex-conversion": "5.2.1",
         "@types/node": "26.6.11",
         "oxfmt": "0.79.0",
         "typescript": "7.0.2",
@@ -133,7 +133,7 @@
     },
     "packages/pi-extensions": {
       "name": "@thelya/pi-extensions",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@howaboua/pi-ask": "0.0.24",
         "@howaboua/pi-codex-provider": "0.0.1",
@@ -155,7 +155,7 @@
         "@types/ws": "8.18.2",
       },
       "optionalDependencies": {
-        "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.0",
+        "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.1",
       },
       "peerDependencies": {
         "@earendil-works/pi-ai": ">=1.8.0",
@@ -165,14 +165,14 @@
     },
     "packages/pi-pstack": {
       "name": "@thelya/pi-pstack",
-      "version": "0.15.50",
+      "version": "0.15.51",
       "dependencies": {
         "commander": "14.0.0",
       },
     },
     "packages/pi-schedule": {
       "name": "@thelya/pi-schedule",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
         "croner": "11.0.1",
@@ -191,7 +191,7 @@
     },
     "packages/pi-session-recap": {
       "name": "@thelya/pi-session-recap",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "peerDependencies": {
         "@earendil-works/pi-ai": ">=1.8.0",
         "@earendil-works/pi-coding-agent": ">=1.8.0",
@@ -200,7 +200,7 @@
     },
     "packages/pi-shepherdr": {
       "name": "@thelya/pi-shepherdr",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
         "@howaboua/pi-codex-wire": "0.0.1",
@@ -209,8 +209,8 @@
         "@earendil-works/pi-ai": "1.8.0",
         "@earendil-works/pi-coding-agent": "1.8.0",
         "@earendil-works/pi-tui": "1.8.0",
-        "@thelya/pi-agent-comms": "0.0.9",
-        "@thelya/pi-codex-conversion": "5.2.0",
+        "@thelya/pi-agent-comms": "0.0.10",
+        "@thelya/pi-codex-conversion": "5.2.1",
         "@types/node": "26.6.11",
         "oxfmt": "0.79.0",
         "typescript": "7.0.2",
@@ -229,7 +229,7 @@
     },
     "packages/pi-suggestions": {
       "name": "@thelya/pi-suggestions",
-      "version": "0.0.5",
+      "version": "0.0.6",
       "devDependencies": {
         "@earendil-works/pi-ai": "1.8.0",
         "@earendil-works/pi-coding-agent": "1.8.0",
@@ -243,7 +243,7 @@
     },
     "packages/pi-ui": {
       "name": "@thelya/pi-ui",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "peerDependencies": {
         "@earendil-works/pi-ai": ">=1.8.0",
         "@earendil-works/pi-coding-agent": ">=1.8.0",

@@ -6,17 +6,17 @@
 
 | 包 | 版本 | 维护方式 | 来源与差异 |
 | --- | --- | --- | --- |
-| `@thelya/pi-codex-conversion` | 5.2.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-conversion/CHANGELOG.local.md) |
-| `@thelya/pi-agent-comms` | 0.0.9 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-agent-comms/CHANGELOG.local.md) |
-| `@thelya/pi-shepherdr` | 1.0.7 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-shepherdr/CHANGELOG.local.md) |
-| `@thelya/pi-pstack` | 0.15.50；配套技能 1.2.0 | 跟踪上游 | Cursor Plugins；[Pi 移植差异](packages/pi-pstack/CHANGELOG.local.md) |
-| `@thelya/pi-auto-trees` | 0.1.19 | 自有分叉 | Howaboua Pi Stuff；[本地差异](packages/pi-auto-trees/CHANGELOG.local.md) |
-| `@thelya/pi-suggestions` | 0.0.5 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-suggestions/CHANGELOG.local.md) |
-| `@thelya/pi-codex-imagegen` | 0.0.19 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
-| `@thelya/pi-ui` | 0.3.0 | 本地原创 | 本仓 UI 抽取；[第三方归属](#第三方归属) |
-| `@thelya/pi-session-recap` | 0.1.0 | 本地原创 | 独立 Pi 扩展；[Codex 参考与归属](#第三方归属) |
-| `@thelya/pi-schedule` | 0.1.0 | 本地原创 | 独立 TypeScript 实现；日历解析使用 [Croner](https://github.com/Hexagon/croner) 11.0.1 (MIT)，参数校验使用 `@earendil-works/pi-schema` 1.8.0 (MIT) |
-| `@thelya/pi-extensions` | 0.4.0 | 本地原创 | [整合包模式参考](#第三方归属)，成员和转发入口由本仓维护 |
+| `@thelya/pi-codex-conversion` | 5.2.1；上游 5.2.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-conversion/CHANGELOG.local.md) |
+| `@thelya/pi-agent-comms` | 0.0.10；上游 0.0.9 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-agent-comms/CHANGELOG.local.md) |
+| `@thelya/pi-shepherdr` | 1.0.8；上游 1.0.7 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-shepherdr/CHANGELOG.local.md) |
+| `@thelya/pi-pstack` | 0.15.51；上游 0.15.50；配套技能 1.2.0 | 跟踪上游 | Cursor Plugins；[Pi 移植差异](packages/pi-pstack/CHANGELOG.local.md) |
+| `@thelya/pi-auto-trees` | 0.1.20 | 自有分叉 | Howaboua Pi Stuff；[本地差异](packages/pi-auto-trees/CHANGELOG.local.md) |
+| `@thelya/pi-suggestions` | 0.0.6 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-suggestions/CHANGELOG.local.md) |
+| `@thelya/pi-codex-imagegen` | 0.0.20 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
+| `@thelya/pi-ui` | 0.3.1 | 本地原创 | 本仓 UI 抽取；[第三方归属](#第三方归属) |
+| `@thelya/pi-session-recap` | 0.1.1 | 本地原创 | 独立 Pi 扩展；[Codex 参考与归属](#第三方归属) |
+| `@thelya/pi-schedule` | 0.1.1 | 本地原创 | 独立 TypeScript 实现；日历解析使用 [Croner](https://github.com/Hexagon/croner) 11.0.1 (MIT)，参数校验使用 `@earendil-works/pi-schema` 1.8.0 (MIT) |
+| `@thelya/pi-extensions` | 0.4.1 | 本地原创 | [整合包模式参考](#第三方归属)，成员和转发入口由本仓维护 |
 
 ### 源码基线
 

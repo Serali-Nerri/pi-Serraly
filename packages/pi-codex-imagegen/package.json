@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-codex-imagegen",
-  "version": "0.0.19",
+  "version": "0.0.20",
   "description": "Codex image generation and editing for Pi, Code Mode and Notebook Mode.",
   "type": "module",
   "license": "MIT",
@@ -60,7 +60,7 @@
     "@earendil-works/pi-tui": "1.8.0",
     "@types/node": "26.6.11",
     "typescript": "7.0.2",
-    "@thelya/pi-codex-conversion": "5.2.0",
+    "@thelya/pi-codex-conversion": "5.2.1",
     "oxfmt": "0.79.0"
   },
   "pi": {

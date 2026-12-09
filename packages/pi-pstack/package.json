@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-pstack",
-  "version": "0.15.50",
+  "version": "0.15.51",
   "description": "pstack engineering workflows, playbooks, and principles as native Pi skills.",
   "type": "module",
   "license": "MIT",

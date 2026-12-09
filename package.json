@@ -1,6 +1,6 @@
 {
   "name": "pi-serraly",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Independent Pi extensions with an optional aggregate.",
@@ -34,7 +34,7 @@
     "@howaboua/pi-reactions": "0.0.3"
   },
   "optionalDependencies": {
-    "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.0"
+    "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.1"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.8.0",

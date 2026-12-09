@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-agent-comms",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "description": "Session notes, context continuity and agent message boards for Pi",
   "type": "module",
   "license": "MIT",
@@ -61,7 +61,7 @@
     "unicode-case-folding": "1.1.2"
   },
   "devDependencies": {
-    "@thelya/pi-codex-conversion": "5.2.0",
+    "@thelya/pi-codex-conversion": "5.2.1",
     "@types/better-sqlite3": "9.6.0"
   },
   "peerDependencies": {

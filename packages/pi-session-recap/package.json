@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-session-recap",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Ephemeral session recaps for Pi's interactive TUI",
   "license": "MIT AND Apache-2.0",
