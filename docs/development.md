@@ -19,13 +19,7 @@ bun run test -- --package pi-codex-conversion
 
 build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `pi-ui`；`--package` 只构建选定包及其 workspace 构建依赖。pi-pstack 无需构建，锁定的 npm 扩展使用已发布的产物。test:packages 只运行包测试；test 运行包和集成测试，`--package` 运行选定包测试及对应集成测试（conversion 的工具卡/工具接入、pi-ui 的宿主展示）。verify 按 build → check → test 执行一次。检查和测试不修复产物。
 
-完整 `check` 执行各包静态检查及根 `scripts/`、`test/` 下 `.mjs` 文件的语法、格式和类型感知 lint。仓库检查验证根 Pi 资源为空，核对成员清单、转发入口和集成测试的注册清单，并只用[根 UPSTREAM.md](../UPSTREAM.md)核对包版本。
-
-`bun run sync:audit`（`node scripts/sync-audit.mjs`）离线核对根 UPSTREAM.md 和清单中的工作区版本与 npm 固定版本，并检查 `bun.lock` 是否存在。源码基线的 GitHub 链接必须与显示的仓库和完整提交哈希一致，不同来源不能重复使用同一仓库和提交。本地差异至少要有一个非空列表项，代码围栏和 HTML 注释中的示例不计入。使用 `node scripts/sync-audit.mjs --json` 输出结构化结果；审计不检查远端更新。
-
-离线 npm packlist 检查要求各包包含 `LICENSE`，扫描打包文件中可识别的绝对主目录路径，允许白名单中的示例用户名和六个 SHA-256 固定的原生二进制例外。检查还验证 PCC 原生工具及 `apply_patch` 来源记录齐全、二进制文件头与目标平台匹配。测试源码读取检查覆盖根测试、包测试和 skill 的 `scripts/test/`；Git 工作区扫描已跟踪文件，无 Git 的工作区按相同范围扫描磁盘。
-
-`--package` 运行指定包检查和根语法；完整 check 和指定 `pi-codex-conversion` 时均运行 PCC 离线校验。Code Mode host 离线校验仅检查本地固定表的结构、URL 和 SHA-256 格式；下载产物的完整性由 PCC 的 `verify:code-mode-host-assets` 在线检查。
+规则检查与离线审计机制见 [AGENTS.md](../AGENTS.md#rule-enforcement)。`bun run sync:audit` 支持 `--json` 输出结构化结果，不检查远端更新。`--package` 运行指定包检查和根语法；完整 check 和指定 `pi-codex-conversion` 时运行 PCC 离线校验，Code Mode host 下载产物完整性由 PCC 的 `verify:code-mode-host-assets` 在线检查。
 
 多个包的测试并行运行，日志按包顺序输出；单包测试实时输出。集成测试文件由 Node 并行运行。Statechart 的快速和完整测试命令见 [pi-pstack 开发文档](../packages/pi-pstack/README.md#development)。
 
@@ -39,27 +33,21 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 ## Git hooks 与 CI
 
-本地 hooks 默认不启用。在开发仓库执行 `git config core.hooksPath .githooks` 启用，执行 `git config --unset core.hooksPath` 关闭。已有自定义 hooks 路径时，先记录原值，回滚时恢复该值。配置只指定路径，不安装 hooks；含有 `.githooks/` 的 `dev`、功能分支以及合入该目录后的 `main` 才会运行这些 hooks。切换到不含该目录的旧提交时不会运行。
+本地 hooks 默认不启用，规则明细见 [AGENTS.md](../AGENTS.md#rule-enforcement)。执行 `git config core.hooksPath .githooks` 启用，执行 `git config --unset core.hooksPath` 关闭；已有自定义 hooks 路径时先记录原值，回滚时恢复。`pre-commit` 允许 detached HEAD，格式报错修正后只重新暂存要提交的变更。
 
-`pre-commit` 禁止直接提交到 `main`，允许 detached HEAD，并用 Oxfmt 检查暂存区中的受管文件。格式有误时，修正后只重新暂存要提交的变更。`pre-push` 运行 `node scripts/check.mjs`；仅删除远端引用时跳过检查。全新检出后，先安装依赖并执行 `npm run build` 生成检查所需的构建产物，再使用 `pre-push` 检查。
-
-[Verify 工作流](../.github/workflows/verify.yml) 在 `ubuntu-latest` 和 `windows-latest` 上执行 `npm run verify` 和离线上游审计。推送到 `dev` 或 `main`、以这两个分支为目标的 PR，以及手动触发都会运行；对于推送和 PR，若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md` 则跳过。仅修改来源记录或 changelog 而被 `paths-ignore` 跳过时，手动执行 `bun run sync:audit`。同一 ref 的后续运行会取消正在进行的验证。
+[Verify 工作流](../.github/workflows/verify.yml) 推送到 `dev` 或 `main`、以这两个分支为目标的 PR 以及手动触发都会运行，同一 ref 的后续运行会取消正在进行的验证。若改动全部匹配 `README.md`、`docs/**`、`**/CHANGELOG*.md` 或 `**/UPSTREAM*.md`，推送和 PR 触发会跳过，此时手动执行 `bun run sync:audit`。
 
 ## 测试与隔离
 
-不默认删除现有测试。优先用静态检查和一次性探针，保留静态检查无法捕获的重要行为回归测试。用户或仓库要求时，或已有覆盖会漏掉具体回归时，再增设永久测试。通过公开入口或已有测试接口验证行为，不复制依赖算法，也不固定私有调用顺序。
+测试保留原则、离线隔离、真实模型授权与 Herdr 沙箱验收要求见 [AGENTS.md](../AGENTS.md#validation)。
 
-自动命令使用临时 HOME、XDG 和 PI_CODING_AGENT_DIR；宿主会话及工具执行夹具另用临时工作目录，构建和静态检查在源码包目录运行。环境 allowlist 不携带 provider keys、代理或真实会话路径；Node 网络拒绝覆盖子进程，允许明确本地回环夹具。结束清理自己的文件、计时器、进程和 worker。依赖安装的 registry 访问需要明确授权，其余检查和探针默认离线。
-
-程序化探针可用已发布 Pi 的公开 API 加载实际候选包，检查资源、依赖、注册和合成 session/shutdown，不读取真实凭据或请求真实模型。真实登录、真实模型与外部服务验收必须先获得明确授权，可在方案阶段约定。真实 sandbox 验收是在 Herdr 中连续交互 Pi TUI 并执行工具、使用 guest；程序化探针不能替代它。源码改变后先刷新 guest 候选，再验收；报告未执行或受阻的部分。
-
-完整集成测试用已发布的 Pi 分别加载单包入口和独立整合包。测试还在 Node 中从 `packages/pi-agent-comms` 加载 `better-sqlite3`，打开 `:memory:` 数据库并查询 SQLite 版本，验证原生预构建可用。运行集成测试前需先构建。
+完整集成测试用已发布的 Pi 分别加载单包入口和独立整合包，并在 Node 中从 `packages/pi-agent-comms` 加载 `better-sqlite3` 打开 `:memory:` 数据库查询 SQLite 版本。运行集成测试前需先构建。
 
 视觉变化查看隔离 PTY；通过可达性验证回收，不断言固定堆字节数。
 
-pi-ui 的行为测试通过真实 Pi 消息/终端组件、扩展事件和隔离配置文件覆盖展示、历史、交互及清理。编译入口必须经 bundled Pi loader 验证真实宿主组件得到装饰，不能仅在直接导入源码时验收；流式回收测试确认旧帧和启动 context 可回收。动画检查不得依靠每帧读取 session 历史。纯展示验收包含明暗主题、窄屏、拖选和宿主快捷键，不请求真实模型；[自动命名](../packages/pi-ui/README.md#自动会话命名)的真实模型验收遵循上述授权要求，在 sandbox TUI 检查模型选择、生成名称、手动改名和会话切换。
+pi-ui 的编译入口必须经 bundled Pi loader 验证真实宿主组件得到装饰，不能仅在直接导入源码时验收；纯展示验收包含明暗主题、窄屏、拖选和宿主快捷键，不请求真实模型。[自动命名](../packages/pi-ui/README.md#自动会话命名)的真实模型验收在 sandbox TUI 检查模型选择、生成名称、手动改名和会话切换。
 
-pi-session-recap 不需要构建。运行 `bun run check -- --package pi-session-recap` 和 `bun run test -- --package pi-session-recap`；[controller.test.ts](../packages/pi-session-recap/test/controller.test.ts) 已覆盖触发阈值、并发请求、失败重试与假时钟下的状态变化和清理。包测试也覆盖大文本裁剪的 CPU 用时、UTF-8 头尾和字节预算。真实模型及 Herdr TUI 验收仍需明确授权：在 Herdr sandbox 连续执行工具回合，再检查 `/recap` 和空闲摘要。缩短计时只改 sandbox 配置，不改产品默认的 30 分钟。
+pi-session-recap 无需构建，运行 `bun run check -- --package pi-session-recap` 和 `bun run test -- --package pi-session-recap`。真实模型及 Herdr TUI 验收在 sandbox 连续执行工具回合后检查 `/recap` 和空闲摘要；缩短计时只改 sandbox 配置，不改产品默认的 30 分钟。
 
 ## npm 发布
 
@@ -86,6 +74,15 @@ npm run publish:npm -- --dry-run --skip-registry-check
 ## 本地安装工作区
 
 使用独立于开发目录的完整安装工作区，例如 `~/.pi/pi-Serraly`。保留完整仓库文件，但不交付 `.git`；Git 历史和提交只保存在开发仓库。不将开发目录登记到真实 Pi。所有包使用同一个安装工作区；扩展可逐包登记或使用可选整合包，[pi-pstack](../packages/pi-pstack/README.md) 单独登记。同步时保留目录中与仓库无关的现有数据。
+
+```text
+~/.pi/pi-Serraly/
+  package.json
+  bun.lock
+  scripts/、docs/、test/  完整仓库源码
+  packages/             11 个 workspace 包
+  node_modules/         锁定的 npm 扩展及其他 Bun 依赖
+```
 
 把开发仓库中已验证的源码导出到新目录，再按普通 workspace 流程准备依赖和构建。以下示例导出已提交的 `HEAD`；若要交付未提交修改，须一并导出已验证的修改和新增文件，不能仅使用 `git archive HEAD`：
 
@@ -133,25 +130,13 @@ Pi 原地加载已登记的本地包，不替它安装依赖或构建。用 `pi 
 
 Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。目录改名后，在最终安装目录重新执行上述生产依赖安装命令，让 Bun 重建链接；不要手工改包导入或保留指回暂存目录的链接。所有平台都必须在最终路径按实际登记的入口及资源过滤做离线加载验证；逐包直接加载通过，不能代替整合包入口的验证。
 
-真实设置切换必须验证备份可原样恢复。若五个 npm 扩展仍登记在旧 workspace 路径，改为上述 `node_modules/@howaboua/` 下的对应路径，保留资源启停过滤及无关配置。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
-
-## 可选整合包
-
-[@thelya/pi-extensions README](../packages/pi-extensions/README.md) 列出成员、启停方式和更新提示的限制。改用整合包前须获设置变更授权，备份设置并移除成员的单包登记。可从 npm 安装，也可从已准备好的工作区登记：
-
-```sh
-pi install ~/.pi/pi-Serraly/packages/pi-extensions
-```
-
-在 `pi config` 中恢复所需的资源过滤，完整重启后检查所选入口。
+真实设置切换必须验证备份可原样恢复。若五个 npm 扩展仍登记在旧 workspace 路径，改为上述 `node_modules/@howaboua/` 下的对应路径，保留资源启停过滤及无关配置。若改用可选整合包（成员与限制见 [@thelya/pi-extensions README](../packages/pi-extensions/README.md)），先备份设置并移除成员单包登记，再执行 `pi install ~/.pi/pi-Serraly/packages/pi-extensions`，在 `pi config` 恢复所需资源过滤并完整重启。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
 
 ## Agent Comms 迁移
 
-Agent Comms 将 Notes、History、共享上下文和 Board 作为一个可选扩展提供。使用 `pi install npm:@thelya/pi-agent-comms` 登记发布包，或从本地工作区登记；已用整合包时只启用对应入口。Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与使用共享上下文的 worker 应一起更新并完整重启，不能混用旧协议。详见 [Agent Comms README](../packages/pi-agent-comms/README.md)。
+Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与使用共享上下文的 worker 应一起更新并完整重启，不能混用旧协议。使用方式、配置迁移与功能说明见 [Agent Comms README](../packages/pi-agent-comms/README.md) 和 [Notes guide](../packages/pi-agent-comms/docs/NOTES.md)。
 
-已有 PCC Notes 配置由 Agent Comms 在自己的设置尚不存在时只读迁移；缺少 Agent Comms 时不会静默关闭旧配置。会话裁剪默认关闭，启用会重写会话 JSONL 且不创建备份；已启用保留策略的 Linux 会话还会在 Pi 退出后自动清理退休空记录，没有额外确认。安装和同步不能替用户开启保留策略；已有策略的影响与平台限制见 [Session pruning](../packages/pi-agent-comms/docs/NOTES.md#session-pruning)。
-
-Agent Comms 的 Notes 模型角色由 `notes-compaction/model-roles.json` 定义，`/roles` 为只读状态视图；代理在 checkpoint 后通过 `new_context({role})` 选择。旧的角色启停和 accept/dismiss 流程已移除，配置格式见 [Notes guide](../packages/pi-agent-comms/docs/NOTES.md)。同步不创建角色、不代替用户选择账号或模型。
+安装和同步不得替用户开启会话裁剪保留策略（详见 [Session pruning](../packages/pi-agent-comms/docs/NOTES.md#session-pruning)），也不得替用户创建 `notes-compaction/model-roles.json` 角色或选择账号和模型。
 
 ## 手动同步上游
 

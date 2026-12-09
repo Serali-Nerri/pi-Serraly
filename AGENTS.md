@@ -5,7 +5,7 @@
 - Edit owning source, never installed tooling. Source edits do not update running packages. Validate and report changes.
 - Trace failures through supported workflows before fixing them. Synthetic repros or possible interleavings alone don't prove exposure. Respect product tradeoffs; optional capabilities are not defects.
 - Document behavior and usage changes. Run focused package checks while editing and `npm run verify` for changes to cross-package dependencies, build, installation or release tooling.
-- Link to the documents that own definitions and rules. Usage and contract docs describe current behavior; changelogs, ADRs and issues keep history. Issues: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
+- Link to the documents that own definitions and rules. Usage and contract docs describe current behavior; changelogs, ADRs and issues keep history.
 
 ## Branch workflow
 

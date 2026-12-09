@@ -23,6 +23,8 @@ Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到�
 
 默认逐包登记，例如 `pi install npm:@thelya/pi-codex-conversion`。可选的 [@thelya/pi-extensions](packages/pi-extensions/README.md) 集中提供表中十四个扩展；用 `pi install npm:@thelya/pi-extensions` 登记后可分别启停，不要与成员重复登记。
 
+各扩展均可独立启用，跨包协作仅通过公开导出与可选协议衔接。Codex Provider 和 Live Voice 不依赖 Conversion，Codex Provider 可直接与 Agent Comms 协调压缩和开发者消息，Shepherdr 可选接入 Agent Comms。共享运行库 `@howaboua/pi-codex-wire` 和 `@howaboua/agent-comms-core` 不作为独立入口登记。
+
 ## 原生技能
 
 [@thelya/pi-pstack](packages/pi-pstack/README.md) 提供 60 项技能与 22 个工程 playbook。用 `pi install npm:@thelya/pi-pstack` 单独登记后，以 `/skill:poteto-mode <任务>` 调用；不启动持久模式，也不包含在整合包中。
@@ -33,6 +35,5 @@ Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到�
 
 ## 维护导航
 
-- [架构与依赖](docs/architecture.md)
 - [开发、隔离验收与上游同步](docs/development.md)
 - [包版本、源码基线与第三方归属](UPSTREAM.md)

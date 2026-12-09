@@ -8,6 +8,7 @@
 - Native builds: `github_watch` with Actions run URL. If unavailable or unsupported → `gh run watch <id> --exit-status` near 10–15 min. No polling loops, background shells or temp logs.
 - Instructions → `src/developer-messages.ts`. `trySendCodexDeveloperCustomMessage` preserves rendering; false = unsent → `pi.sendMessage`. Delivery errors throw.
 - Preserve chronological developer carriers and UI/history identity. Provider owns Responses projection when present. Toolkit-only Responses use the shared text carrier. No system-prompt updates.
+- Tool cards retain only expansion state and the current `invalidate` callback; never retain full host context or chain `lastComponent`, and drop calls missing from full trace snapshots.
 
 ## Upstream routes
 
