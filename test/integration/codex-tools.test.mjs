@@ -103,4 +103,47 @@ describe("codex-tools", { concurrency: true }, () => {
 			);
 		},
 	);
+
+	test(
+		"built-in codemode stays out of system prompt and MCP servers remain PCC-projected under codemode mode on",
+		{
+			timeout: 120_000,
+		},
+		async () => {
+			await runIsolated(
+				process.execPath,
+				[
+					"test/integration/fixtures/codex-tools-codemode.mjs",
+					JSON.stringify({
+						codemodeSetting: { mode: "on", inlineBudget: 0 },
+						withMcpServer: true,
+						expectedTools: ["exec", "notebook", "wait"],
+					}),
+				],
+				{ timeoutMs: 90_000 },
+			);
+		},
+	);
+
+	test(
+		"built-in codemode stays out of system prompt under codemode mode only",
+		{
+			timeout: 120_000,
+		},
+		async () => {
+			await runIsolated(
+				process.execPath,
+				[
+					"test/integration/fixtures/codex-tools-codemode.mjs",
+					JSON.stringify({
+						defaultTools: ["read", "bash", "edit", "write", "codemode"],
+						codemodeSetting: { mode: "only", inlineBudget: 0 },
+						withMcpServer: false,
+						expectedTools: ["exec", "notebook", "wait"],
+					}),
+				],
+				{ timeoutMs: 90_000 },
+			);
+		},
+	);
 });
