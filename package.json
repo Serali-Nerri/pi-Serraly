@@ -1,6 +1,6 @@
 {
   "name": "pi-serraly",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "description": "Independent Pi extensions with an optional aggregate.",
@@ -34,13 +34,13 @@
     "@howaboua/pi-reactions": "0.0.3"
   },
   "optionalDependencies": {
-    "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.1"
+    "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.2.2"
   },
   "devDependencies": {
-    "@earendil-works/pi-ai": "1.8.0",
-    "@earendil-works/pi-agent-core": "1.8.0",
-    "@earendil-works/pi-coding-agent": "1.8.0",
-    "@earendil-works/pi-tui": "1.8.0",
+    "@earendil-works/pi-ai": "1.9.0",
+    "@earendil-works/pi-agent-core": "1.9.0",
+    "@earendil-works/pi-coding-agent": "1.9.0",
+    "@earendil-works/pi-tui": "1.9.0",
     "@types/node": "^26.6.11",
     "marked": "18.2.1",
     "oxfmt": "0.79.0",
@@ -48,6 +48,6 @@
     "tsrs": "7.1.0-beta.tsrs7",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "@earendil-works/pi-schema": "1.8.0"
+    "@earendil-works/pi-schema": "1.9.0"
   }
 }

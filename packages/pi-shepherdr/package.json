@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-shepherdr",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Persistent blocking and asynchronous Pi agents through Herdr.",
   "type": "module",
   "license": "MIT",
@@ -49,9 +49,9 @@
   "peerDependencies": {
     "@thelya/pi-agent-comms": ">=0.0.9",
     "@thelya/pi-codex-conversion": ">=5.2.0",
-    "@earendil-works/pi-ai": ">=1.8.0",
-    "@earendil-works/pi-coding-agent": ">=1.8.0",
-    "@earendil-works/pi-tui": ">=1.8.0"
+    "@earendil-works/pi-ai": ">=1.9.0",
+    "@earendil-works/pi-coding-agent": ">=1.9.0",
+    "@earendil-works/pi-tui": ">=1.9.0"
   },
   "peerDependenciesMeta": {
     "@thelya/pi-agent-comms": {
@@ -62,11 +62,11 @@
     }
   },
   "devDependencies": {
-    "@thelya/pi-agent-comms": "0.0.10",
-    "@thelya/pi-codex-conversion": "5.2.1",
-    "@earendil-works/pi-ai": "1.8.0",
-    "@earendil-works/pi-coding-agent": "1.8.0",
-    "@earendil-works/pi-tui": "1.8.0",
+    "@thelya/pi-agent-comms": "0.0.11",
+    "@thelya/pi-codex-conversion": "5.2.2",
+    "@earendil-works/pi-ai": "1.9.0",
+    "@earendil-works/pi-coding-agent": "1.9.0",
+    "@earendil-works/pi-tui": "1.9.0",
     "@types/node": "26.6.11",
     "typescript": "7.0.2",
     "oxfmt": "0.79.0"
@@ -85,7 +85,7 @@
     "./worker-api": "./worker-api.ts"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.8.0",
+    "@earendil-works/pi-schema": "1.9.0",
     "@howaboua/pi-codex-wire": "0.0.1"
   }
 }
