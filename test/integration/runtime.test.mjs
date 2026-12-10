@@ -84,11 +84,16 @@ test(
 			skill.path.startsWith("packages/pi-pstack/"),
 		);
 		assert.deepEqual(report.skillDiagnostics, []);
-		assert.equal(pstackSkills.length, 60);
+		assert.equal(pstackSkills.length, 61);
 		assert.ok(
 			pstackSkills.some(
 				(skill) => skill.name === "poteto-mode" && skill.explicitOnly,
 			),
+		);
+		assert.equal(
+			pstackSkills.find((skill) => skill.name === "no-prose")?.explicitOnly,
+			true,
+			"no-prose must load as an explicit-only skill",
 		);
 		assert.deepEqual(
 			pstackSkills

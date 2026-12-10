@@ -186,7 +186,7 @@
     },
     "packages/pi-pstack": {
       "name": "@thelya/pi-pstack",
-      "version": "0.15.51",
+      "version": "0.15.52",
       "dependencies": {
         "commander": "14.0.0",
       },

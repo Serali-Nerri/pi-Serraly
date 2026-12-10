@@ -1,6 +1,6 @@
 ---
 name: poteto-mode
-description: poteto's agent style for concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for poteto, /skill:poteto-mode, or requests to work in this style.
+description: poteto's agent style for concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for poteto, /poteto-mode, or requests to work in this style.
 disable-model-invocation: true
 icon: crown
 color: yellow
@@ -83,7 +83,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**Use the [poteto-agent role](../../agents/poteto-agent.md) for any subagent you spawn directly inside a playbook step.** The chat that receives `/skill:poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) give their own worker instructions. Respect them.
+**Use the [poteto-agent role](../../agents/poteto-agent.md) for any subagent you spawn directly inside a playbook step.** The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) give their own worker instructions. Respect them.
 
 **Defaults for delegation.** Call `agents` with `{}` for the live contract and available profiles, then use `spawn` with a suitable existing `agent_type`, a `label`, and the kickoff as `message`. Use background delegation where the profile permits it, and use file pointers, not inlined context. Use a profile with the access the brief needs, such as `general` for writing, `explorer` for read-only exploration, or `reviewer` for read-only judging. For a `poteto-agent` delegate, prefer the `poteto-agent` profile when listed by `agents({})`. Otherwise choose a write-capable profile such as `general` and have it read the [role file](../../agents/poteto-agent.md) by absolute path after `worker.md`. Give either delegate this skill's absolute path. The selected profile supplies the model and thinking level; do not override them per call.
 

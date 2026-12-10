@@ -28,7 +28,7 @@ Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到�
 
 ## 原生技能
 
-[@thelya/pi-pstack](packages/pi-pstack/README.md) 提供 60 项技能与 22 个工程 playbook。用 `pi install npm:@thelya/pi-pstack` 单独登记后，以 `/skill:poteto-mode <任务>` 调用；启用 Better Skills 时改用 `$poteto-mode <任务>`。技能不启动持久模式，也不包含在整合包中。
+[@thelya/pi-pstack](packages/pi-pstack/README.md) 提供 61 项技能与 22 个工程 playbook。这个包不包含在整合包中，用 `pi install npm:@thelya/pi-pstack` 单独登记。搭配 [Better Skills](packages/pi-better-skills-tool/README.md) 时，用 `$poteto-mode <任务>` 调用，用 `/skill-mode` 按会话分支固定技能。
 
 ## 开发与部署
 

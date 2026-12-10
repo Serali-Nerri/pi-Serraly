@@ -10,7 +10,7 @@
 | `@thelya/pi-agent-comms` | 0.0.10；上游 0.0.9 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-agent-comms/CHANGELOG.local.md) |
 | `@thelya/pi-shepherdr` | 1.0.8；上游 1.0.7 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-shepherdr/CHANGELOG.local.md) |
 | `@thelya/pi-better-skills-tool` | 0.0.18；上游 0.0.17 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-better-skills-tool/CHANGELOG.local.md) |
-| `@thelya/pi-pstack` | 0.15.51；上游 0.15.50；配套技能 1.2.0 | 跟踪上游 | Cursor Plugins；[Pi 移植差异](packages/pi-pstack/CHANGELOG.local.md) |
+| `@thelya/pi-pstack` | 0.15.52；上游 0.15.51；配套技能 1.2.0 | 跟踪上游 | Cursor Plugins；[Pi 移植差异](packages/pi-pstack/CHANGELOG.local.md) |
 | `@thelya/pi-auto-trees` | 0.1.20 | 自有分叉 | Howaboua Pi Stuff；[本地差异](packages/pi-auto-trees/CHANGELOG.local.md) |
 | `@thelya/pi-suggestions` | 0.0.6 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-suggestions/CHANGELOG.local.md) |
 | `@thelya/pi-codex-imagegen` | 0.0.20 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
@@ -23,7 +23,7 @@
 
 - **Howaboua Agent Stuff**：[IgorWarzocha/howaboua-agent-stuff @ `596ca1aa8a11252a0d8ac1025f31362e8a55757f`](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/596ca1aa8a11252a0d8ac1025f31362e8a55757f)。根目录的 `.oxfmtrc.json` 和 `.oxlintrc.json` 也改编自该基线，MIT 许可见 [Conversion LICENSE](packages/pi-codex-conversion/LICENSE)。
 - **Howaboua Pi Stuff**：[IgorWarzocha/howaboua-pi-stuff @ `4006488d10e01b7da55c3ebac5b0a7913005ba00`](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/4006488d10e01b7da55c3ebac5b0a7913005ba00/packages/pi-auto-trees)。当前 Agent Stuff 不再提供 Auto Trees，本仓保留为独立扩展。
-- **Cursor Plugins**：[cursor/plugins @ `ee0b0d82edfc0b352f78943a4703b7866d0f98e6`](https://github.com/cursor/plugins/tree/ee0b0d82edfc0b352f78943a4703b7866d0f98e6)。Lauren Tan 的 `pstack` 和 Cursor 的 `cursor-team-kit`（`control-ui`、`control-cli`、`deslop`）分别保留 [MIT](packages/pi-pstack/LICENSE) 和[配套技能 MIT](packages/pi-pstack/LICENSE.cursor-team-kit)。
+- **Cursor Plugins**：[cursor/plugins @ `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb)。Lauren Tan 的 `pstack` 和 Cursor 的 `cursor-team-kit`（`control-ui`、`control-cli`、`deslop`）分别保留 [MIT](packages/pi-pstack/LICENSE) 和[配套技能 MIT](packages/pi-pstack/LICENSE.cursor-team-kit)。
 - **配套依赖**：Conversion 和 Shepherdr 的共享 Codex 协议使用 `@howaboua/pi-codex-wire@0.0.1`；Agent Comms 的 Board 归档使用 `@howaboua/agent-comms-core@0.0.2`。Conversion 的 Code Mode、原生工具和 vendor 保留各自的来源记录与许可证；工具卡片归属见 [CARD-LICENSE.md](packages/pi-codex-conversion/src/tools/code-mode/CARD-LICENSE.md)。
 
 自有分叉保留上游 MIT 归属，不再同步上游。各包保留原有许可证和第三方声明；包的 MIT 许可不替代所含 Apache-2.0 等第三方条款。
