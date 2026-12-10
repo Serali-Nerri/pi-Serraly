@@ -60,7 +60,7 @@
     "@earendil-works/pi-tui": "1.9.0",
     "@types/node": "26.6.11",
     "typescript": "7.0.2",
-    "@thelya/pi-codex-conversion": "5.2.2",
+    "@thelya/pi-codex-conversion": "5.2.3",
     "oxfmt": "0.79.0"
   },
   "pi": {

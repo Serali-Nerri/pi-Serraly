@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-codex-conversion",
-  "version": "5.2.2",
+  "version": "5.2.3",
   "description": "Codex-oriented tools and prompts for Pi",
   "type": "module",
   "repository": {

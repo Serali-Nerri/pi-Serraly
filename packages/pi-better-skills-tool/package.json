@@ -64,6 +64,6 @@
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.9.0",
     "@earendil-works/pi-tui": "1.9.0",
-    "@thelya/pi-codex-conversion": "5.2.2"
+    "@thelya/pi-codex-conversion": "5.2.3"
   }
 }
