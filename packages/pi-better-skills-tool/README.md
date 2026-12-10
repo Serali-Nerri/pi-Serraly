@@ -24,6 +24,14 @@ The slash menu no longer lists skill commands. If you type `/skill:name` yoursel
 
 While Pi is responding, Better Skills appends the skill context to your steering or follow-up message. Pi queues the text and skill context together, even in one-at-a-time mode.
 
+## Skill mode
+
+Run `/skill-mode` to open a searchable picker, `/skill-mode <name>` to pin a loaded skill directly, or `/skill-mode off` to turn it off. Skill mode uses the same lookup as `$skill` mentions, including manual-only skills and the [`--no-skills` fallback](#discover-and-read-with-the-tool).
+
+The pinned instructions apply on every turn of the current session branch and survive compaction. Branches inherit the mode at their fork point, and changing it on one branch leaves other branches unchanged. The footer shows `mode: <name>` for the active mode and flags it if the skill is missing.
+
+You don't need to mention the pinned skill with `$name`: Better Skills skips that duplicate and still loads any other skills you mention.
+
 ## Discover and read with the tool
 
 Call `skills` with `{}` for the catalog and syntax. Pass a `command` string for subsequent calls. In Code Mode or Notebook Mode, pass the command directly:

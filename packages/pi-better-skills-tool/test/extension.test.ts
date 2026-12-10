@@ -15,6 +15,7 @@ import {
 	CONFIG_DIR_NAME,
 	createAgentSession,
 	DefaultResourceLoader,
+	initTheme,
 	ModelRuntime,
 	SessionManager,
 	SettingsManager,
@@ -22,6 +23,7 @@ import {
 import {
 	type AutocompleteProvider,
 	CombinedAutocompleteProvider,
+	stripTerminalSequences,
 } from "@earendil-works/pi-tui";
 import { SkillIndex } from "../src/mentions/index-store.js";
 
@@ -86,139 +88,212 @@ test("the empty-host fallback uses the latest project and trust without losing m
 	assert.equal(index.resolveByName("current"), undefined);
 });
 
-test(
-	"released Pi completes discovered skills and delivers idle and queued mentions",
-	{ timeout: 20_000 },
-	async (t) => {
-		const root = isolatedDirectory(t);
-		const cwd = join(root, "workspace");
-		const agentDir = join(root, "agent");
-		const skillRoot = join(cwd, CONFIG_DIR_NAME, "skills");
-		const alpha = writeSkill(skillRoot, "alpha");
-		writeSkill(skillRoot, "manual", true);
-		const discovered = writeSkill(join(root, "contributed"), "discovered");
-		const references = join(skillRoot, "alpha", "references");
-		mkdirSync(references);
-		writeFileSync(join(references, "guide.md"), "Example guide.");
-		mkdirSync(agentDir);
-		const settingsManager = SettingsManager.inMemory(
-			{ steeringMode: "one-at-a-time", followUpMode: "one-at-a-time" },
-			{ projectTrusted: true },
-		);
-		const resourceLoader = new DefaultResourceLoader({
-			cwd,
-			agentDir,
-			settingsManager,
-			noExtensions: true,
-			additionalExtensionPaths: [
-				fileURLToPath(new URL("../index.ts", import.meta.url)),
-			],
-			extensionFactories: [
-				(pi) => {
-					pi.on("resources_discover", () => ({ skillPaths: [discovered] }));
-				},
-			],
-		});
-		await resourceLoader.reload();
-		assert.deepEqual(resourceLoader.getExtensions().errors, []);
-		const modelRuntime = await ModelRuntime.create({
-			authPath: join(agentDir, "auth.json"),
-			modelsPath: null,
-			allowModelNetwork: false,
-			refreshOnCreate: false,
-		});
-		const model: Model<"openai-completions"> = {
-			id: "offline-skills",
-			name: "Offline test model",
-			api: "openai-completions",
-			provider: "skills-test",
-			baseUrl: "https://synthetic.invalid",
-			reasoning: false,
-			input: ["text"],
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-			contextWindow: 8192,
-			maxTokens: 256,
-		};
-		const heldPrompt = "Hold the response to test steering";
-		const pausedResponse = Promise.withResolvers<() => void>();
-		const requests: { systemPrompt: string; users: string[] }[] = [];
-		modelRuntime.registerProvider(model.provider, {
-			api: model.api,
-			baseUrl: model.baseUrl,
-			apiKey: "synthetic-test-key",
-			models: [model],
-			streamSimple(_model, context) {
-				const users = userTexts(context.messages);
-				requests.push({
-					systemPrompt: getCurrentSystemPrompt(context.messages),
-					users,
-				});
-				const response: AssistantMessage = {
-					role: "assistant",
-					api: model.api,
-					model: model.id,
-					provider: model.provider,
-					content: [{ type: "text", text: "Offline response" }],
-					stopReason: "stop",
-					timestamp: Date.now(),
-					usage: {
+async function offlineSkillSession(
+	t: TestContext,
+	{
+		initialMode,
+		precedingExtension,
+		retryOnce = false,
+	}: {
+		initialMode?: string;
+		precedingExtension?: string;
+		retryOnce?: boolean;
+	} = {},
+) {
+	const root = isolatedDirectory(t);
+	const cwd = join(root, "workspace");
+	const agentDir = join(root, "agent");
+	const skillRoot = join(cwd, CONFIG_DIR_NAME, "skills");
+	const alpha = writeSkill(skillRoot, "alpha");
+	writeSkill(skillRoot, "manual", true);
+	writeSkill(skillRoot, "poteto-mode", true);
+	writeSkill(skillRoot, "other");
+	const discovered = writeSkill(join(root, "contributed"), "discovered");
+	const references = join(skillRoot, "alpha", "references");
+	mkdirSync(references);
+	writeFileSync(join(references, "guide.md"), "Example guide.");
+	mkdirSync(agentDir);
+	const settingsManager = SettingsManager.inMemory(
+		{
+			steeringMode: "one-at-a-time",
+			followUpMode: "one-at-a-time",
+			retry: { enabled: true, maxRetries: 1, baseDelayMs: 50 },
+		},
+		{ projectTrusted: true },
+	);
+	const resourceLoader = new DefaultResourceLoader({
+		cwd,
+		agentDir,
+		settingsManager,
+		noExtensions: true,
+		additionalExtensionPaths: [
+			...(precedingExtension ? [precedingExtension] : []),
+			fileURLToPath(new URL("../index.ts", import.meta.url)),
+		],
+		extensionFactories: [
+			(pi) => {
+				pi.on("resources_discover", () => ({ skillPaths: [discovered] }));
+			},
+		],
+	});
+	await resourceLoader.reload();
+	assert.deepEqual(resourceLoader.getExtensions().errors, []);
+	const modelRuntime = await ModelRuntime.create({
+		authPath: join(agentDir, "auth.json"),
+		modelsPath: null,
+		allowModelNetwork: false,
+		refreshOnCreate: false,
+	});
+	const model: Model<"openai-completions"> = {
+		id: "offline-skills",
+		name: "Offline test model",
+		api: "openai-completions",
+		provider: "skills-test",
+		baseUrl: "https://synthetic.invalid",
+		reasoning: false,
+		input: ["text"],
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		contextWindow: 8192,
+		maxTokens: 256,
+	};
+	const heldPrompt = "Hold the response to test steering";
+	const pausedResponse = Promise.withResolvers<() => void>();
+	const requests: { systemPrompt: string; users: string[] }[] = [];
+	modelRuntime.registerProvider(model.provider, {
+		api: model.api,
+		baseUrl: model.baseUrl,
+		apiKey: "synthetic-test-key",
+		models: [model],
+		streamSimple(_model, context) {
+			const users = userTexts(context.messages);
+			requests.push({
+				systemPrompt: getCurrentSystemPrompt(context.messages),
+				users,
+			});
+			const response: AssistantMessage = {
+				role: "assistant",
+				api: model.api,
+				model: model.id,
+				provider: model.provider,
+				content: [{ type: "text", text: "Offline response" }],
+				stopReason: "stop",
+				timestamp: Date.now(),
+				usage: {
+					input: 0,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 0,
+					cost: {
 						input: 0,
 						output: 0,
 						cacheRead: 0,
 						cacheWrite: 0,
-						totalTokens: 0,
-						cost: {
-							input: 0,
-							output: 0,
-							cacheRead: 0,
-							cacheWrite: 0,
-							total: 0,
-						},
+						total: 0,
 					},
-				};
-				const stream = createAssistantMessageEventStream();
-				stream.push({ type: "start", partial: response });
-				const finish = () => {
-					stream.push({ type: "done", reason: "stop", message: response });
-					stream.end();
-				};
-				if (users.at(-1) === heldPrompt) pausedResponse.resolve(finish);
-				else finish();
-				return stream;
-			},
-		});
-		const { session } = await createAgentSession({
-			cwd,
-			agentDir,
-			model,
-			modelRuntime,
-			settingsManager,
-			resourceLoader,
-			sessionManager: SessionManager.inMemory(cwd),
-		});
-		t.after(() => session.dispose());
-
-		const commands = resourceLoader
-			.getSkills()
-			.skills.map(({ name }) => ({ name: "skill:" + name }));
-		assert.ok(!commands.some(({ name }) => name === "skill:discovered"));
-		let autocomplete: AutocompleteProvider = new CombinedAutocompleteProvider(
-			[{ name: "review" }, ...commands],
-			cwd,
-		);
-		const errors: unknown[] = [];
-		await session.bindExtensions({
-			mode: "tui",
-			uiContext: {
-				...session.extensionRunner.createContext().ui,
-				addAutocompleteProvider(wrap) {
-					autocomplete = wrap(autocomplete);
 				},
+			};
+			const stream = createAssistantMessageEventStream();
+			if (retryOnce && requests.length === 1) {
+				stream.push({
+					type: "error",
+					reason: "error",
+					error: {
+						...response,
+						content: [],
+						stopReason: "error",
+						errorMessage: "429 Too Many Requests",
+					},
+				});
+				stream.end();
+				return stream;
+			}
+			stream.push({ type: "start", partial: response });
+			const finish = () => {
+				stream.push({ type: "done", reason: "stop", message: response });
+				stream.end();
+			};
+			if (users.at(-1) === heldPrompt) pausedResponse.resolve(finish);
+			else finish();
+			return stream;
+		},
+	});
+	const sessionManager = SessionManager.inMemory(cwd);
+	if (initialMode)
+		sessionManager.appendCustomEntry("better-skills:mode", initialMode);
+	const { session } = await createAgentSession({
+		cwd,
+		agentDir,
+		model,
+		modelRuntime,
+		settingsManager,
+		resourceLoader,
+		sessionManager,
+	});
+	t.after(() => session.dispose());
+
+	const commands = resourceLoader
+		.getSkills()
+		.skills.map(({ name }) => ({ name: "skill:" + name }));
+	let autocomplete: AutocompleteProvider = new CombinedAutocompleteProvider(
+		[{ name: "review" }, ...commands],
+		cwd,
+	);
+	const errors: unknown[] = [];
+	const statuses: (string | undefined)[] = [];
+	const notices: string[] = [];
+	initTheme("dark");
+	await session.bindExtensions({
+		mode: "tui",
+		uiContext: {
+			...session.extensionRunner.createContext().ui,
+			addAutocompleteProvider(wrap) {
+				autocomplete = wrap(autocomplete);
 			},
-			onError(error) {
-				errors.push(error);
+			setStatus(key, text) {
+				if (key === "skill-mode")
+					statuses.push(
+						text === undefined ? undefined : stripTerminalSequences(text),
+					);
 			},
-		});
+			notify(message) {
+				notices.push(message);
+			},
+		},
+		onError(error) {
+			errors.push(error);
+		},
+	});
+	return {
+		session,
+		sessionManager,
+		requests,
+		statuses,
+		notices,
+		errors,
+		heldPrompt,
+		pausedResponse,
+		commands,
+		autocomplete,
+		alpha,
+	};
+}
+
+test(
+	"released Pi completes discovered skills and delivers idle and queued mentions",
+	{ timeout: 20_000 },
+	async (t) => {
+		const {
+			session,
+			requests,
+			errors,
+			heldPrompt,
+			pausedResponse,
+			commands,
+			autocomplete,
+			alpha,
+		} = await offlineSkillSession(t);
+		assert.ok(!commands.some(({ name }) => name === "skill:discovered"));
 		const options = { signal: new AbortController().signal };
 		const mentions = await autocomplete.getSuggestions(["$man"], 0, 4, options);
 		assert.deepEqual(
@@ -314,6 +389,280 @@ test(
 		assert.equal(catalog?.type, "text");
 		assert.match(catalog.text, /alpha: Fixture alpha/);
 		assert.doesNotMatch(catalog.text, /manual: Fixture manual/);
+		assert.deepEqual(errors, []);
+	},
+);
+
+test(
+	"released Pi pins manual skills, deduplicates mentions, and patches mode changes",
+	{ timeout: 20_000 },
+	async (t) => {
+		const {
+			session,
+			requests,
+			statuses,
+			notices,
+			errors,
+			heldPrompt,
+			pausedResponse,
+		} = await offlineSkillSession(t);
+		const latestPrompt = () => requests.at(-1)?.systemPrompt ?? "";
+		const modePatches = () =>
+			session.messages.flatMap((message) => {
+				const section =
+					message.role === "system"
+						? message.sections?.["skill_mode"]
+						: undefined;
+				return section === undefined ? [] : [section];
+			});
+
+		assert.deepEqual(statuses, [undefined]);
+		await session.prompt("/skill-mode poteto-mode");
+		assert.equal(statuses.at(-1), "mode: poteto-mode");
+		await session.prompt("Use $poteto-mode and $other");
+		const mentions = session.messages.flatMap((message) =>
+			message.role === "custom" &&
+			message.customType === "better-skills:mention"
+				? [message.content]
+				: [],
+		);
+		assert.equal(mentions.length, 1);
+		assert.ok(typeof mentions[0] === "string");
+		assert.match(mentions[0], /<skill name="other"/);
+		assert.doesNotMatch(mentions[0], /<skill name="poteto-mode"/);
+		assert.match(
+			latestPrompt(),
+			/<skill_mode>[\s\S]*Instructions for poteto-mode\./,
+		);
+		assert.match(
+			modePatches()[0] ?? "",
+			/^<skill_mode>\nActive skill mode: poteto-mode\./,
+		);
+
+		await session.prompt("Continue in this mode");
+		assert.match(
+			latestPrompt(),
+			/<skill_mode>[\s\S]*Instructions for poteto-mode\./,
+		);
+		assert.equal(modePatches().length, 1);
+
+		const running = session.prompt(heldPrompt);
+		const finish = await Promise.race([
+			pausedResponse.promise,
+			running.then(() => assert.fail("the response did not pause")),
+		]);
+		try {
+			await session.prompt("/skill-mode other");
+			assert.equal(statuses.at(-1), "mode: other");
+			assert.equal(
+				notices.at(-1),
+				"Skill mode: other (takes effect on next turn)",
+			);
+			assert.equal(
+				await session.steer("Steer with $poteto-mode and $other"),
+				"queued",
+			);
+		} finally {
+			finish();
+			await running;
+		}
+		assert.match(latestPrompt(), /Active skill mode: poteto-mode\./);
+		const steered = requests.at(-1)?.users.at(-1) ?? "";
+		assert.match(steered, /<skill name="other"/);
+		assert.doesNotMatch(steered, /<skill name="poteto-mode"/);
+
+		await session.prompt("Use the switched mode");
+		assert.match(
+			modePatches().at(-1) ?? "",
+			/^<skill_mode>\nActive skill mode: other\./,
+		);
+		assert.match(latestPrompt(), /<skill_mode>[\s\S]*Instructions for other\./);
+		assert.doesNotMatch(latestPrompt(), /Instructions for poteto-mode\./);
+
+		await session.prompt("/skill-mode off");
+		assert.equal(statuses.at(-1), undefined);
+		await session.prompt("Continue without a mode");
+		assert.equal(modePatches().at(-1), null);
+		assert.doesNotMatch(latestPrompt(), /<skill_mode>/);
+		assert.deepEqual(errors, []);
+	},
+);
+
+test(
+	"released Pi restores skill mode by branch and after compaction",
+	{ timeout: 20_000 },
+	async (t) => {
+		const { session, requests, sessionManager, statuses, errors } =
+			await offlineSkillSession(t, { initialMode: "not-loaded" });
+		const latestPrompt = () => requests.at(-1)?.systemPrompt ?? "";
+		assert.deepEqual(statuses, ["mode: not-loaded (missing)"]);
+		await session.prompt("/skill-mode off");
+		await session.prompt("Before the mode was pinned");
+		const beforeEnable = sessionManager.getLeafId();
+		assert.ok(beforeEnable);
+		await session.prompt("/skill-mode poteto-mode");
+		await session.prompt("Shared checkpoint with the mode");
+		const afterEnable = sessionManager.getLeafId();
+		assert.ok(afterEnable);
+		await session.prompt("Branch A");
+		const branchA = sessionManager.getLeafId();
+		assert.ok(branchA);
+
+		assert.equal((await session.navigateTree(beforeEnable)).cancelled, false);
+		assert.equal(statuses.at(-1), undefined);
+		await session.prompt("Branch before the mode was pinned");
+		assert.doesNotMatch(latestPrompt(), /<skill_mode>/);
+
+		assert.equal((await session.navigateTree(afterEnable)).cancelled, false);
+		assert.equal(statuses.at(-1), "mode: poteto-mode");
+		await session.prompt("Branch B inherits the mode");
+		assert.match(latestPrompt(), /Active skill mode: poteto-mode\./);
+		await session.prompt("/skill-mode off");
+		await session.prompt("Branch B no longer has a mode");
+		assert.doesNotMatch(latestPrompt(), /<skill_mode>/);
+
+		assert.equal((await session.navigateTree(branchA)).cancelled, false);
+		assert.equal(statuses.at(-1), "mode: poteto-mode");
+		const firstKept = sessionManager
+			.getBranch()
+			.findLast(
+				(entry) => entry.type === "message" && entry.message.role === "user",
+			);
+		assert.ok(firstKept);
+		sessionManager.appendCompaction(
+			"Earlier turns summarized.",
+			firstKept.id,
+			100,
+		);
+		await session.prompt("Continue after compaction");
+		assert.ok(
+			!requests.at(-1)?.users.includes("Shared checkpoint with the mode"),
+		);
+		assert.match(
+			latestPrompt(),
+			/<skill_mode>[\s\S]*Instructions for poteto-mode\./,
+		);
+		assert.deepEqual(errors, []);
+	},
+);
+
+test(
+	"released Pi receives the pinned skill with an earlier forced system prompt",
+	{ timeout: 20_000 },
+	async (t) => {
+		const precedingExtension = join(isolatedDirectory(t), "force-prompt.mjs");
+		const forcedPrompt = [
+			"Forced prompt prefix.",
+			"<skills>Stale skills.</skills>",
+			"<skill_catalog>Stale catalog.</skill_catalog>",
+			"<skill_mode>Stale mode.</skill_mode>",
+			"Forced prompt suffix.",
+		].join("\n");
+		writeFileSync(
+			precedingExtension,
+			`export default (pi) => pi.on("before_agent_start", () => ({ systemPrompt: ${JSON.stringify(forcedPrompt)} }));`,
+		);
+		const { session, requests, errors } = await offlineSkillSession(t, {
+			precedingExtension,
+		});
+		await session.prompt("/skill-mode poteto-mode");
+		await session.prompt("Use $poteto-mode and $other");
+		const request = requests.at(-1);
+		assert.ok(request);
+		assert.match(request.systemPrompt, /^Forced prompt prefix\./);
+		assert.match(
+			request.systemPrompt,
+			/Forced prompt suffix\.\n\n<skill_mode>\nActive skill mode: poteto-mode\./,
+		);
+		assert.match(request.systemPrompt, /Instructions for poteto-mode\./);
+		assert.doesNotMatch(request.systemPrompt, /Stale/);
+		assert.match(request.users.join("\n"), /<skill name="other"/);
+		assert.doesNotMatch(request.users.join("\n"), /<skill name="poteto-mode"/);
+
+		await session.prompt("/skill-mode off");
+		await session.prompt("Continue without a mode");
+		assert.doesNotMatch(requests.at(-1)?.systemPrompt ?? "", /<skill_mode>/);
+		assert.deepEqual(errors, []);
+	},
+);
+
+test(
+	"released Pi deduplicates a follow-up queued during retry backoff",
+	{ timeout: 20_000 },
+	async (t) => {
+		const { session, requests, errors } = await offlineSkillSession(t, {
+			retryOnce: true,
+		});
+		await session.prompt("/skill-mode poteto-mode");
+		const backoff = Promise.withResolvers<void>();
+		let willRetry = false;
+		const unsubscribe = session.subscribe((event) => {
+			if (event.type === "agent_end" && event.willRetry) willRetry = true;
+			if (event.type === "auto_retry_start") backoff.resolve();
+		});
+		const running = session.prompt("Start a rate-limited turn");
+		const followUp = "Follow up with $poteto-mode and $other";
+		try {
+			await Promise.race([
+				backoff.promise,
+				running.then(() =>
+					assert.fail("the provider error did not trigger retry backoff"),
+				),
+			]);
+			assert.ok(willRetry);
+			assert.equal(session.isRetrying, true);
+			assert.equal(await session.followUp(followUp), "queued");
+		} finally {
+			unsubscribe();
+			await running;
+		}
+		const request = requests.at(-1);
+		assert.ok(request);
+		assert.match(request.systemPrompt, /Active skill mode: poteto-mode\./);
+		const delivered = request.users.at(-1) ?? "";
+		assert.ok(delivered.startsWith(followUp));
+		assert.match(delivered, /<skill name="other"/);
+		assert.doesNotMatch(delivered, /<skill name="poteto-mode"/);
+		assert.deepEqual(errors, []);
+	},
+);
+
+test(
+	"released Pi marks the active mode missing when the skill file disappears",
+	{ timeout: 20_000 },
+	async (t) => {
+		const { session, statuses, requests, alpha, errors } =
+			await offlineSkillSession(t, { initialMode: "alpha" });
+		assert.deepEqual(statuses, ["mode: alpha"]);
+		await session.prompt("Use the current mode");
+		assert.match(
+			requests.at(-1)?.systemPrompt ?? "",
+			/Active skill mode: alpha\./,
+		);
+
+		rmSync(alpha);
+		await session.prompt("Continue after the skill was deleted");
+		assert.equal(statuses.at(-1), "mode: alpha (missing)");
+		assert.doesNotMatch(requests.at(-1)?.systemPrompt ?? "", /<skill_mode>/);
+		assert.deepEqual(errors, []);
+	},
+);
+
+test(
+	"released Pi refreshes the footer when a late-discovered skill becomes available",
+	{ timeout: 20_000 },
+	async (t) => {
+		const { session, statuses, requests, errors } = await offlineSkillSession(
+			t,
+			{ initialMode: "discovered" },
+		);
+		assert.deepEqual(statuses, ["mode: discovered (missing)"]);
+		await session.prompt("Use the discovered mode");
+		assert.equal(statuses.at(-1), "mode: discovered");
+		assert.match(
+			requests.at(-1)?.systemPrompt ?? "",
+			/Active skill mode: discovered\./,
+		);
 		assert.deepEqual(errors, []);
 	},
 );

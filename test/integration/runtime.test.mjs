@@ -135,6 +135,7 @@ test(
 			"rename",
 			"roles",
 			"schedule",
+			"skill-mode",
 			"suggestions",
 			"tasks",
 			"ui",
@@ -265,6 +266,7 @@ test(
 			"live-voice",
 			"marker",
 			"recap",
+			"skill-mode",
 			"suggestions",
 			"ui",
 		]) {

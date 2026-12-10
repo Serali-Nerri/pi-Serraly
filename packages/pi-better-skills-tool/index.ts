@@ -7,6 +7,15 @@ import {
 import { SkillIndex } from "./src/mentions/index-store.js";
 import { registerMentionRenderer } from "./src/mentions/renderer.js";
 import { createSkillCommandGuard } from "./src/mentions/slash-guard.js";
+import {
+	registerSkillModeCommand,
+	syncSkillModeStatus,
+} from "./src/mode/command.js";
+import {
+	formatSkillModeSection,
+	readActiveSkillMode,
+	SKILL_MODE_SECTION_NAME,
+} from "./src/mode/state.js";
 import { createSkillsTool, prepareSkillsCodeModeInput } from "./src/tool.js";
 
 export { createSkillsTool, prepareSkillsCodeModeInput } from "./src/tool.js";
@@ -28,29 +37,58 @@ export default async function skillsExtension(pi: ExtensionAPI): Promise<void> {
 	const index = new SkillIndex();
 	const wrapAutocomplete = createMentionAutocomplete(index);
 	const skillCommandGuard = createSkillCommandGuard();
+	let activeRunSkillMode: string | null = null;
+	registerSkillModeCommand(pi, index);
 	pi.on("session_start", (_event, ctx) => {
+		activeRunSkillMode = null;
 		skillCommandGuard.reset();
 		index.refreshFromHost(pi, ctx);
 		if (ctx.hasUI) ctx.ui.addAutocompleteProvider(wrapAutocomplete);
+		syncSkillModeStatus(ctx, index);
+	});
+	pi.on("session_tree", (_event, ctx) => {
+		syncSkillModeStatus(ctx, index);
+	});
+	pi.on("agent_settled", () => {
+		activeRunSkillMode = null;
 	});
 	pi.on("input", skillCommandGuard.guardInput);
-	pi.on("input", (event) => deliverStreamingMentions(index, event));
+	pi.on("input", (event) =>
+		deliverStreamingMentions(index, event, activeRunSkillMode),
+	);
 	pi.on("message_end", skillCommandGuard.restoreUserMessage);
 	pi.on("before_agent_start", (event, ctx) => {
 		const options = event.systemPromptOptions;
 		index.updateFromSystemPrompt(options.skills, ctx.cwd);
+		const activeMode = readActiveSkillMode(ctx.sessionManager.getBranch());
+		const section = activeMode
+			? formatSkillModeSection(index, activeMode)
+			: undefined;
+		syncSkillModeStatus(ctx, index, Boolean(section));
+		if (section) {
+			options.sections[SKILL_MODE_SECTION_NAME] = section;
+			activeRunSkillMode = activeMode;
+		} else {
+			delete options.sections[SKILL_MODE_SECTION_NAME];
+			activeRunSkillMode = null;
+		}
 		options.skills = [];
 		delete options.sections["skills"];
 		delete options.sections["skill_catalog"];
 		if (options.forceSystemPrompt !== undefined) {
-			// Full-prompt overrides bypass sections. Preserve text outside catalog containers.
 			options.forceSystemPrompt = options.forceSystemPrompt.replace(
-				/<(skills|skill_catalog)>[\s\S]*?<\/\1>/g,
+				/<(skills|skill_catalog|skill_mode)>[\s\S]*?<\/\1>/g,
 				"",
 			);
+			if (section)
+				options.forceSystemPrompt += `\n\n<${SKILL_MODE_SECTION_NAME}>\n${section}\n</${SKILL_MODE_SECTION_NAME}>`;
 		}
 		if (event.messageType !== "user") return;
-		const message = createMentionMessage(index, event.prompt);
+		const message = createMentionMessage(
+			index,
+			event.prompt,
+			activeRunSkillMode,
+		);
 		if (message) return { message };
 	});
 	const tool = createSkillsTool({
@@ -61,6 +99,7 @@ export default async function skillsExtension(pi: ExtensionAPI): Promise<void> {
 
 	const registration = await registerSkillsInCodeMode(pi, tool);
 	pi.on("session_shutdown", () => {
+		activeRunSkillMode = null;
 		skillCommandGuard.reset();
 		registration?.unregister();
 		if (sharedState[REGISTRATION_KEY] === owner)
