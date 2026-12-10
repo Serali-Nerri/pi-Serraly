@@ -57,7 +57,7 @@ function adaptSection(
 		if (header && (header[2] || intro === INTRO))
 			return `- tools.${binding(header[1]!)}()${header[3]}`;
 		const omitted =
-			/^(- … [1-9]\d* more servers?)(?:; find their tools with searchTools\(\))?$/.exec(
+			/^(- … [1-9]\d* more servers?)(?:; find their tools with (?:api|searchTools)\(\))?$/.exec(
 				line,
 			);
 		if (omitted && index === lines.length - 1)

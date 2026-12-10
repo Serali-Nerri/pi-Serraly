@@ -22,6 +22,7 @@ import { projectCodeModeMcpSections } from "../prompt/mcp-server-section.ts";
 import { orderProjectContextLast } from "../prompt/project-context-order.ts";
 import {
 	EXEC_TOOL_NAMES,
+	hasActiveExecTools,
 	TS_NOTEBOOK_TOOL_NAMES,
 } from "../adapter/activation/tool-set.ts";
 import { getPiCodexRuntimeShell } from "../adapter/prompt/runtime-shell.ts";
@@ -103,6 +104,7 @@ export function createCodexTurnLifecycle(
 				executionMode: plan.kind,
 				heavySystemPromptOverwrite:
 					state.config.prompt.heavySystemPromptOverwrite,
+				isExecActive: () => hasActiveExecTools(plan.kind, pi.getActiveTools()),
 			});
 			return undefined;
 		},

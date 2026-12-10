@@ -3,6 +3,7 @@ import {
 	DEFAULT_EXECUTION_MODE,
 	type ExecutionMode,
 } from "../adapter/activation/execution-mode.ts";
+import { hasActiveExecTools } from "../adapter/activation/tool-set.ts";
 import { formatRuntimeGuidelines } from "./runtime-guidelines.ts";
 import {
 	getPackageDir,
@@ -47,12 +48,31 @@ export interface PrepareCodexSystemPromptOptions {
 	shell?: string | undefined;
 	executionMode?: ExecutionMode | undefined;
 	heavySystemPromptOverwrite?: boolean | undefined;
+	isExecActive?: (() => boolean) | undefined;
+}
+
+function createExecToolsActiveCheck(
+	options: PiSystemPromptOptions,
+	executionMode: ExecutionMode,
+	isExecActive?: () => boolean,
+): () => boolean {
+	const initialSelectedTools = [...options.selectedTools];
+	return () => {
+		const selectedToolsEdited =
+			options.selectedTools.length !== initialSelectedTools.length ||
+			options.selectedTools.some(
+				(name, index) => name !== initialSelectedTools[index],
+			);
+		return selectedToolsEdited || !isExecActive
+			? hasActiveExecTools(executionMode, options.selectedTools)
+			: isExecActive();
+	};
 }
 
 function prepareStructuredSkills(
 	options: PiSystemPromptOptions,
 	skills: PiSystemPromptOptions["skills"],
-	executionMode: ExecutionMode,
+	execToolsActive: () => boolean,
 	heavySystemPromptOverwrite: boolean,
 ): void {
 	const sections = (options.sections ??= {});
@@ -71,21 +91,17 @@ function prepareStructuredSkills(
 				options.selectedTools.includes(name) &&
 				!options.hiddenTools.includes(name),
 		);
-	const codexCanReadSkills = () =>
-		options.selectedTools.includes("exec") &&
-		options.selectedTools.includes("wait") &&
-		(executionMode !== "ts" || options.selectedTools.includes("notebook"));
 	if (sections["skills"] === undefined) {
 		defineOwnedSection(sections, "skills", () =>
 			piWillRenderSkills() &&
 			(heavySystemPromptOverwrite ||
-				(!hasVisiblePiReader() && codexCanReadSkills()))
+				(!hasVisiblePiReader() && execToolsActive()))
 				? content
 				: "",
 		);
 	}
 	defineOwnedSection(sections, "skill_catalog", () =>
-		!piWillRenderSkills() && codexCanReadSkills() ? content : "",
+		!piWillRenderSkills() && execToolsActive() ? content : "",
 	);
 }
 
@@ -96,6 +112,11 @@ export function prepareCodexSystemPrompt(
 ): void {
 	const executionMode = config.executionMode ?? DEFAULT_EXECUTION_MODE;
 	const heavySystemPromptOverwrite = config.heavySystemPromptOverwrite ?? false;
+	const execToolsActive = createExecToolsActiveCheck(
+		options,
+		executionMode,
+		config.isExecActive,
+	);
 	const skills = options.skills.filter(
 		(skill) => !skill.disableModelInvocation,
 	);
@@ -130,6 +151,7 @@ export function prepareCodexSystemPrompt(
 			buildSkillsContent(skills, heavySystemPromptOverwrite),
 		);
 		forced = upsertOpaqueSection(forced, "codex_runtime", "");
+		forced = upsertOpaqueSection(forced, "codemode", "");
 		options.forceSystemPrompt = appendGuidance(forced, followThrough);
 		return;
 	}
@@ -151,11 +173,22 @@ export function prepareCodexSystemPrompt(
 	defineOwnedSection(sections, "runtime_guidelines", () =>
 		renderRuntime(replacePiScaffold),
 	);
+	// Pi's built-in codemode runs after package extensions; return undefined while exec is active
+	// so built-in MCP keeps connected servers in `mcp_servers` for PCC to project.
+	let codemodeFallback: string | undefined = sections["codemode"];
+	Object.defineProperty(sections, "codemode", {
+		configurable: true,
+		enumerable: true,
+		get: () => (execToolsActive() ? undefined : codemodeFallback),
+		set: (value: string | undefined) => {
+			codemodeFallback = value;
+		},
+	});
 
 	prepareStructuredSkills(
 		options,
 		skills,
-		executionMode,
+		execToolsActive,
 		heavySystemPromptOverwrite,
 	);
 }
