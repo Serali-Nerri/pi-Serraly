@@ -266,6 +266,7 @@ export function recordCodeModeToolkit(
 					...toolLines(deferredEmpty),
 				]
 			: []),
+		...(deferredEmpty.length && deferredWithContracts.length ? [""] : []),
 		...(deferredWithContracts.length
 			? [
 					"Deferred tools (contracts and arguments in ALL_TOOLS):",
