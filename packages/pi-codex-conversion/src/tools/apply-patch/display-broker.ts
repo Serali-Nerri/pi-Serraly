@@ -84,6 +84,30 @@ export function registerApplyPatchDisplayBroker(pi: ExtensionAPI): void {
 	const activeCalls = new Set<string>();
 	const displayedCalls = new Set<string>();
 	let active = true;
+	let currentEntries:
+		| (() => ReadonlyArray<{
+				type: string;
+				customType?: string;
+				data?: unknown;
+		  }>)
+		| undefined;
+
+	const scanDisplayedCalls = () => {
+		if (!currentEntries || registrations.size === 0) return;
+		for (const entry of currentEntries()) {
+			if (
+				entry.type !== "custom" ||
+				typeof entry.customType !== "string" ||
+				!registrations.has(entry.customType) ||
+				!entry.data ||
+				typeof entry.data !== "object" ||
+				typeof (entry.data as { toolCallId?: unknown }).toolCallId !== "string"
+			)
+				continue;
+			displayedCalls.add((entry.data as { toolCallId: string }).toolCallId);
+			boundSet(displayedCalls);
+		}
+	};
 
 	const broker: ApplyPatchDisplayBroker = {
 		protocol: APPLY_PATCH_DISPLAY_PROTOCOL,
@@ -91,6 +115,7 @@ export function registerApplyPatchDisplayBroker(pi: ExtensionAPI): void {
 		register(customType) {
 			if (!active) return () => {};
 			registrations.set(customType, (registrations.get(customType) ?? 0) + 1);
+			scanDisplayedCalls();
 			return () => {
 				const count = registrations.get(customType) ?? 0;
 				if (count <= 1) registrations.delete(customType);
@@ -125,9 +150,12 @@ export function registerApplyPatchDisplayBroker(pi: ExtensionAPI): void {
 	const announce = () => {
 		if (active) pi.events.emit(APPLY_PATCH_DISPLAY_AVAILABLE_CHANNEL, broker);
 	};
-	pi.events.on(APPLY_PATCH_DISPLAY_REQUEST_CHANNEL, (value) => {
-		if (isApplyPatchDisplayRequest(value)) announce();
-	});
+	const unsubscribeDisplayRequest = pi.events.on(
+		APPLY_PATCH_DISPLAY_REQUEST_CHANNEL,
+		(value) => {
+			if (isApplyPatchDisplayRequest(value)) announce();
+		},
+	);
 	pi.on("tool_execution_start", (event) => {
 		if (event.toolName === "apply_patch" && active && registrations.size > 0)
 			activeCalls.add(event.toolCallId);
@@ -157,19 +185,17 @@ export function registerApplyPatchDisplayBroker(pi: ExtensionAPI): void {
 		activeCalls.clear();
 	});
 	pi.on("session_start", (_event, ctx) => {
-		for (const entry of ctx.sessionManager.getEntries()) {
-			if (
-				entry.type !== "custom" ||
-				!registrations.has(entry.customType) ||
-				!entry.data ||
-				typeof entry.data !== "object" ||
-				typeof (entry.data as { toolCallId?: unknown }).toolCallId !== "string"
-			)
-				continue;
-			displayedCalls.add((entry.data as { toolCallId: string }).toolCallId);
-		}
+		currentEntries = () => ctx.sessionManager.getBranch();
+		displayedCalls.clear();
+		scanDisplayedCalls();
+	});
+	pi.on("session_tree", (_event, ctx) => {
+		currentEntries = () => ctx.sessionManager.getBranch();
+		displayedCalls.clear();
+		scanDisplayedCalls();
 	});
 	pi.on("session_before_switch", () => {
+		currentEntries = undefined;
 		captured.clear();
 		pending.clear();
 		emitted.clear();
@@ -178,6 +204,8 @@ export function registerApplyPatchDisplayBroker(pi: ExtensionAPI): void {
 	});
 	pi.on("session_shutdown", () => {
 		active = false;
+		unsubscribeDisplayRequest();
+		currentEntries = undefined;
 		registrations.clear();
 		captured.clear();
 		pending.clear();

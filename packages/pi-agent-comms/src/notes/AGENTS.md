@@ -20,8 +20,6 @@ Kickoff: custom skips input hooks. Custom-turn-admission rolls idle before busy;
 
 Cuts survive deactivation/untrimmed init; real compaction can supersede. Keep context/compaction projection both load orders. Atomic native window cut for usage estimate, exclude owned empty summary, retain raw/foreign drafts. Restore idle context before kickoff, no compaction in busy tree prep. Restore missing identity only in complete context before summary, no replay slice/metadata edits or queued guidance.
 
-Tree archive/checkpoint/handoff keep source IDs/protected outputs. Protect effective archived checkpoints + kept entries in prune plan/commit, not just physical context. No retired Tree writer/missing-fork-as-empty. Handoff transient at persisted summary; rechain projection only, no append or contribution first-kept IDs. Compare projected IDs, not length.
-
 Prune: preserve JSONL order/count/IDs. Sparse cleanup after owner exit only, never shutdown/reload/fork. Keep roots/leaves/branchpoints/physical last/structured targets. Skip live registered owners; FD check insufficient. Observatory rebase via header `notesPruning`, not tail receipts. No await validation→rename, live mutation or foreign writer coordination. No redelivery from removing delivered carriers. Coalesce only proven complete leaf snapshots; unknown protocols may be deltas. Keep Notes revisions/monitor snapshots/Board routes/notebook epochs, not old model text.
 
 Role: explicit Notes window selection only. Read unpersisted kickoff, carry ID forward. Prep outgoing provider before execution settings, recheck session/window after async→normal kickoff. In-run compaction restores guidance before summary.

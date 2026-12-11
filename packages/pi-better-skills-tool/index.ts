@@ -117,9 +117,8 @@ async function registerSkillsInCodeMode(
 		return registerCodeModeExtensionTools(pi, () => [
 			adaptToolForCodeMode(tool, {
 				kind: "freeform",
-				discovery: "help",
+				discovery: "empty",
 				prepareInput: prepareSkillsCodeModeInput,
-				usage: "tools.skills() // discover skills and calling syntax",
 			}),
 		]);
 	} catch (error) {
@@ -128,7 +127,7 @@ async function registerSkillsInCodeMode(
 			throw new Error(
 				"Update " +
 					CODE_MODE_PACKAGE +
-					" to 5.2.0 or newer to use Better Skills with it",
+					" to 5.3.0 or newer to use Better Skills with it",
 				{ cause: error },
 			);
 		}

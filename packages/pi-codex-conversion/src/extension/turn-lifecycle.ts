@@ -170,7 +170,6 @@ export function createCodexTurnLifecycle(
 						? mcpServerBindingLookup(catalog)
 						: undefined,
 				);
-				messages = runtime.projectContextMessages(ctx, messages);
 				const head = messages[0];
 				if (head?.role === "system" && isAdapterRuntime(plan))
 					messages[0] = orderProjectContextLast(head);

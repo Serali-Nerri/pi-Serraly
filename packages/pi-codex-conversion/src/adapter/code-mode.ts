@@ -17,7 +17,7 @@ import { createExecCommandTool } from "../tools/exec/command-tool.ts";
 import { createWriteStdinTool } from "../tools/exec/write-stdin-tool.ts";
 import { createViewImageTool } from "../tools/view-image/tool.ts";
 import { createImageDescription } from "../tools/view-image/description.ts";
-import { supportsViewImageInputs } from "./tool-support.ts";
+import { supportsViewImageInputs } from "./prompt/model-support.ts";
 import { resolveAdapterRuntimePlanForState } from "./activation/runtime-plan.ts";
 import {
 	EDIT_REPLACED_PI_TOOL_NAMES,
@@ -86,12 +86,26 @@ export async function registerCodexCodeMode(
 			runtime.state.hiddenCodeModeToolNames = changes.hiddenDeclarations;
 			return changes;
 		},
+		refreshBeforePrompt: (ctx) => {
+			getCodeModeExtensionToolSnapshot(
+				pi,
+				ctx as ExtensionContext | undefined,
+				{
+					refreshGates: true,
+					eligibleTopLevelNames:
+						runtime.state.previousToolNames ?? pi.getActiveTools(),
+				},
+			);
+		},
 		getTools: (ctx) => {
 			const context = ctx as ExtensionContext | undefined;
 			const extensions = getCodeModeExtensionToolSnapshot(pi, context, {
 				eligibleTopLevelNames:
 					runtime.state.previousToolNames ?? pi.getActiveTools(),
 			});
+			const hasViewMedia =
+				extensions.tools.some((tool) => tool.name === "view_media") ||
+				pi.getActiveTools().includes("view_media");
 			return [
 				...createNestedTools(
 					pi,
@@ -100,6 +114,7 @@ export async function registerCodexCodeMode(
 						? callableNames
 						: new Set(pi.getAllTools().map(({ name }) => name)),
 					context,
+					hasViewMedia,
 				),
 				...extensions.tools,
 				...piTools.getTools(extensions.allToolNames),
@@ -166,6 +181,7 @@ function createNestedTools(
 	runtime: CodexExtensionRuntime,
 	toolNames: ReadonlySet<string>,
 	ctx?: ExtensionContext,
+	hasViewMedia = false,
 ): ProgrammaticCodeModeToolDefinition[] {
 	const describeImagesForTextModels = createImageDescription(
 		pi,
@@ -187,7 +203,7 @@ function createNestedTools(
 				discoverWhenDeferred: true,
 				resultValue: (result) => result.structuredContent,
 			}),
-			discovery: "help",
+			discovery: "empty",
 		},
 		toNestedTool(
 			createApplyPatchTool({
@@ -201,7 +217,7 @@ function createNestedTools(
 				pccHooks: true,
 				kind: "freeform",
 				promptGuidelines: [
-					"Wrap in *** Begin Patch / *** End Patch. Actions: *** Add File: path | *** Update File: path | *** Delete File: path",
+					"Wrap in *** Begin Patch / *** End Patch. Actions: *** Add File: path (+ on every line) | *** Update File: path | *** Delete File: path",
 					"*** Move to: path follows its Update File header immediately; include a nonempty @@ hunk (one unchanged context line for a pure move)",
 					"Update hunks MUST follow file order and MUST NOT overlap, including context; merge overlapping hunks. Copy exact context; @@ text is context, not a line range. Reread changed files before patching",
 					"One patch per file; split oversized patches serially. Batch independent files with Promise.allSettled",
@@ -240,7 +256,7 @@ function createNestedTools(
 									.join("\n") || undefined;
 						return codeModeImageResult(result, outputHint);
 					}
-					if (isExecResult(details)) return details;
+					if (isExecResult(details)) return projectExecResult(details);
 					return (
 						result.content
 							.filter(
@@ -263,13 +279,17 @@ function createNestedTools(
 					"To stop your process, pass only session_id and terminate: true",
 				],
 				...textOutput,
+				resultValue(result) {
+					return isExecResult(result.details)
+						? projectExecResult(result.details)
+						: undefined;
+				},
 			},
 		),
 	];
 	if (
-		!ctx ||
-		supportsViewImageInputs(ctx.model) ||
-		describeImagesForTextModels
+		!hasViewMedia &&
+		(!ctx || supportsViewImageInputs(ctx.model) || describeImagesForTextModels)
 	) {
 		const imageCapable = !ctx || supportsViewImageInputs(ctx.model);
 		tools.push(
@@ -326,4 +346,26 @@ function isExecResult(
 		"output" in details &&
 		typeof details.output === "string",
 	);
+}
+
+function projectExecResult(
+	details: Record<string, unknown> & { output: string },
+): Record<string, unknown> {
+	return {
+		output: details.output,
+		...(details["exit_code"] !== undefined
+			? { exit_code: details["exit_code"] }
+			: {}),
+		...(details["session_id"] !== undefined
+			? { session_id: details["session_id"] }
+			: {}),
+		...(details["truncated"]
+			? {
+					truncated: true,
+					...(details["original_token_count"] !== undefined
+						? { original_token_count: details["original_token_count"] }
+						: {}),
+				}
+			: {}),
+	};
 }

@@ -83,6 +83,7 @@ export interface CodeModeExecutionClient {
 
 export interface CodeModeToolProvider {
 	getTools(ctx?: unknown): CodeModeToolDefinition[];
+	refreshBeforePrompt?(ctx?: unknown): void;
 	prepareLoadout?(loadout: ToolLoadout): ToolLoadoutChanges | undefined;
 	documentationPath?: string | undefined;
 	isActive?(ctx: unknown): boolean;
@@ -107,7 +108,7 @@ export class SharedCodeModeRuntime {
 	private clientPromise: Promise<CodeModeHostClient> | undefined;
 	private runtimeClientPromise: Promise<CodeModeExecutionClient> | undefined;
 	private runtimeClientOptionsKey: string | undefined;
-	private runtimeClientTransition: Promise<void> = Promise.resolve();
+	private clientTransition: Promise<void> = Promise.resolve();
 	private clientStartupAbort: AbortController | undefined;
 	private customPromptToolsSnapshot: CodeModeToolDefinition[] | undefined;
 	private readonly opaqueResults = new OpaqueResultState(
@@ -212,6 +213,12 @@ export class SharedCodeModeRuntime {
 		this.customPromptToolsSnapshot = undefined;
 	}
 
+	refreshBeforePrompt(ctx?: unknown): void {
+		for (const provider of this.activeProviders(ctx)) {
+			provider.refreshBeforePrompt?.(ctx);
+		}
+	}
+
 	collectPromptTools(ctx?: unknown): CodeModeToolDefinition[] {
 		if (!this.customPromptToolsSnapshot) return this.refreshPromptTools(ctx);
 		const liveProgrammaticTools = this.collectProviderTools(ctx).filter(
@@ -255,34 +262,81 @@ export class SharedCodeModeRuntime {
 		}
 	}
 
+	private runClientTransition<T>(task: () => Promise<T>): Promise<T> {
+		const transition = this.clientTransition.then(task, task);
+		this.clientTransition = transition.then(
+			() => undefined,
+			() => undefined,
+		);
+		return transition;
+	}
+
+	private async shutdownCodeClient(): Promise<void> {
+		while (this.clientPromise) {
+			const pending = this.clientPromise;
+			this.clientPromise = undefined;
+			this.clientStartupAbort?.abort();
+			this.clientStartupAbort = undefined;
+			try {
+				await (await pending).shutdown();
+			} catch {
+				// Startup failure already reached the caller.
+			}
+		}
+	}
+
+	private async shutdownRuntimeClient(): Promise<void> {
+		while (this.runtimeClientPromise) {
+			const pending = this.runtimeClientPromise;
+			this.runtimeClientPromise = undefined;
+			this.runtimeClientOptionsKey = undefined;
+			try {
+				await (await pending).shutdown();
+			} catch {
+				// Startup failure already reached the caller.
+			}
+		}
+	}
+
 	async getClient(ctx?: unknown): Promise<CodeModeExecutionClient> {
 		const kind = this.executionKind(ctx);
 		if (kind !== "code") return this.getRuntimeClient(ctx, kind);
-		if (!this.clientPromise) {
+		if (this.clientPromise && !this.runtimeClientPromise)
+			return this.clientPromise;
+		let pending!: Promise<CodeModeExecutionClient>;
+		await this.runClientTransition(async () => {
+			if (this.runtimeClientPromise) await this.shutdownRuntimeClient();
+			if (this.clientPromise) {
+				pending = this.clientPromise;
+				return;
+			}
 			const startupAbort = new AbortController();
-			const pending = ensureCodeModeHostBinary(startupAbort.signal).then(
-				(binary) =>
-					new CodeModeHostClient({
-						binary,
-						tools: [],
-						renderStore: this.renderStore,
-					}),
-			);
-			this.clientPromise = pending;
+			const starting = ensureCodeModeHostBinary(startupAbort.signal)
+				.finally(() => startupAbort.signal.throwIfAborted())
+				.then(
+					(binary) =>
+						new CodeModeHostClient({
+							binary,
+							tools: [],
+							renderStore: this.renderStore,
+						}),
+				);
+			this.clientPromise = starting;
 			this.clientStartupAbort = startupAbort;
-			void pending.then(
+			void starting.then(
 				() => {
-					if (this.clientPromise === pending)
+					if (this.clientPromise === starting)
 						this.clientStartupAbort = undefined;
 				},
 				() => {
-					if (this.clientPromise !== pending) return;
+					if (this.clientPromise !== starting) return;
 					this.clientPromise = undefined;
 					this.clientStartupAbort = undefined;
 				},
 			);
-		}
-		return this.clientPromise;
+			pending = starting;
+		});
+		return pending;
 	}
 
 	private getRuntimeClient(
@@ -302,14 +356,16 @@ export class SharedCodeModeRuntime {
 			options.maxHeapMiB,
 			kind === "ts" ? (options.profile ?? null) : null,
 		]);
-		if (this.runtimeClientPromise && this.runtimeClientOptionsKey === key)
+		if (
+			this.runtimeClientPromise &&
+			this.runtimeClientOptionsKey === key &&
+			!this.clientPromise
+		)
 			return this.runtimeClientPromise;
-		const transition = this.runtimeClientTransition.then(async () => {
+		return this.runClientTransition(async () => {
+			if (this.clientPromise) await this.shutdownCodeClient();
 			if (this.runtimeClientPromise && this.runtimeClientOptionsKey !== key) {
-				const previous = this.runtimeClientPromise;
-				this.runtimeClientPromise = undefined;
-				this.runtimeClientOptionsKey = undefined;
-				await (await previous).shutdown();
+				await this.shutdownRuntimeClient();
 			}
 			if (!this.runtimeClientPromise) {
 				// Native lazy imports cannot resolve Pi's loader aliases; inject eager validation.
@@ -337,11 +393,6 @@ export class SharedCodeModeRuntime {
 			}
 			return this.runtimeClientPromise;
 		});
-		this.runtimeClientTransition = transition.then(
-			() => undefined,
-			() => undefined,
-		);
-		return transition;
 	}
 
 	prepare(ctx?: unknown): Promise<void> | undefined {
@@ -396,28 +447,10 @@ export class SharedCodeModeRuntime {
 
 	async shutdownHost(): Promise<void> {
 		this.clearOpaqueResults();
-		await this.runtimeClientTransition;
-		while (this.clientPromise) {
-			const pending = this.clientPromise;
-			this.clientPromise = undefined;
-			this.clientStartupAbort?.abort();
-			this.clientStartupAbort = undefined;
-			try {
-				await (await pending).shutdown();
-			} catch {
-				// Startup failure already reached the caller.
-			}
-		}
-		while (this.runtimeClientPromise) {
-			const pending = this.runtimeClientPromise;
-			this.runtimeClientPromise = undefined;
-			this.runtimeClientOptionsKey = undefined;
-			try {
-				await (await pending).shutdown();
-			} catch {
-				// Startup failure already reached the caller.
-			}
-		}
+		await this.runClientTransition(async () => {
+			await this.shutdownCodeClient();
+			await this.shutdownRuntimeClient();
+		});
 	}
 
 	private collectProviderTools(ctx?: unknown): CodeModeToolDefinition[] {

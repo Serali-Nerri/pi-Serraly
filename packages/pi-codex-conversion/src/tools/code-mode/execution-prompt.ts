@@ -11,7 +11,10 @@ import {
 	translateCodeModeUsage,
 } from "./tool-identity.ts";
 
-const BUNDLED_TOOLS_HEADING = "Tools available in exec:";
+const BUNDLED_TOOLS_HEADING =
+	"Tools available in exec (signatures below are complete—call directly without checking ALL_TOOLS):";
+const COMPACT_BUNDLED_TOOLS_HEADING =
+	"Tools available in exec (exact signatures; call directly, do not check ALL_TOOLS):";
 const CUSTOM_TOOLS_HEADING = "Configured custom tools:";
 const CUSTOM_TOOLS_GUIDANCE =
 	"Prefer custom tools for command-backed capabilities";
@@ -52,7 +55,9 @@ export function isCodeModeToolListed(tool: CodeModeToolDefinition): boolean {
 	);
 }
 
-export function formatCodeModeToolHelp(tool: CodeModeToolDefinition): string {
+export function formatCodeModeToolContract(
+	tool: CodeModeToolDefinition,
+): string {
 	return [
 		`Usage: ${translateCodeModeUsage("discoveryUsage" in tool && tool.discoveryUsage ? tool.discoveryUsage : tool.usage, tool.name)}`,
 		tool.description
@@ -71,7 +76,9 @@ export function formatCodeModeToolHelp(tool: CodeModeToolDefinition): string {
 			? tool.discovery === "empty"
 				? undefined
 				: 'Schema: {"type":"string"}'
-			: !hasUsageCall(tool) && "inputSchema" in tool && tool.inputSchema
+			: !hasEmptyCallDiscovery(tool) &&
+				  "inputSchema" in tool &&
+				  tool.inputSchema
 				? `Schema: ${formatSchema(tool.inputSchema)}`
 				: undefined,
 		tool.output ? `Output: ${tool.output}` : undefined,
@@ -91,21 +98,21 @@ function formatSchema(schema: unknown): string {
 	}
 }
 
-function hasUsageCall(tool: CodeModeToolDefinition): boolean {
-	return "discovery" in tool && tool.discovery === "help";
+function hasEmptyCallDiscovery(tool: CodeModeToolDefinition): boolean {
+	return "invoke" in tool && tool.discovery === "empty";
 }
 
 function renderStandingTool(tool: CodeModeToolDefinition): string[] {
 	const name = codeModeGlobalName(tool.name);
 	const binding = `tools.${name}`;
-	const help = hasUsageCall(tool);
+	const emptyDiscovery = hasEmptyCallDiscovery(tool);
 	const description = translateCodeModeToolReferences(
 		tool.description ?? "",
 		tool.name,
 	).trim();
 	const usage = translateCodeModeUsage(tool.usage, tool.name);
 	const call = usage.startsWith(`${binding}(`) ? usage : undefined;
-	const entry = help
+	const entry = emptyDiscovery
 		? `- ${binding}()${description ? `: ${description}` : ""}`
 		: call
 			? `- ${call}${description ? `; ${description}` : ""}`
@@ -159,7 +166,7 @@ export function buildCodeModeToolsPrompt(
 	);
 	const custom = tools.filter(isConfiguredCustomTool);
 	const promotedCustom = custom.filter((tool) => !tool.deferLoading);
-	const usageCalls = bundled.filter(hasUsageCall);
+	const emptyCalls = bundled.filter(hasEmptyCallDiscovery);
 	const prose = (plain: string, compact: string) =>
 		heavySystemPromptOverwrite ? compact : plain;
 	const sections = [
@@ -179,8 +186,8 @@ export function buildCodeModeToolsPrompt(
 					),
 		executionKind !== "code"
 			? prose(
-					"For one-off work, print directly or use a block. Check that blocks are closed before sending. Keep temporary bindings block-scoped; declare at the top level only for reuse across cells, using specific, task-descriptive names rather than generic names.",
-					"One-off→print directly or { ... }; check closing }. Temporary bindings→block scope; top level→cross-cell reuse only, specific task-descriptive names, not generic names",
+					"Top-level const/let/class bindings cannot be redeclared; wrap one-off cells in a block and declare top-level bindings only for cross-cell reuse with specific, task-descriptive names.",
+					"Top-level const/let/class cannot redeclare; wrap one-off cells in a block; top-level→cross-cell reuse only with specific, task-descriptive names",
 				)
 			: undefined,
 		executionKind === "ts"
@@ -191,28 +198,29 @@ export function buildCodeModeToolsPrompt(
 			: undefined,
 		"Do not add decorative backticks to text in tool calls.",
 		buildUsageSection(
-			BUNDLED_TOOLS_HEADING,
-			bundled.filter((tool) => !hasUsageCall(tool)),
+			prose(BUNDLED_TOOLS_HEADING, COMPACT_BUNDLED_TOOLS_HEADING),
+			bundled.filter((tool) => !hasEmptyCallDiscovery(tool)),
 			[
 				"exec_command",
 				"write_stdin",
 				"apply_patch",
 				"view_image",
+				"view_media",
 				"change_reasoning",
 				"get_context_remaining",
 			],
 		),
 		buildUsageSection(
 			heavySystemPromptOverwrite
-				? "Usage calls below. MUST NOT guess args. Unknown args→call for usage first, separately; known args→call directly"
-				: "These calls show usage. MUST NOT guess arguments. If you don't know the current arguments, call for usage separately before the operation. If you know them, call the operation directly.",
-			usageCalls,
+				? "Empty-call discovery below. MUST NOT guess arg names or shapes (especially after compaction). Unknown args→call with {} first; known args→call directly"
+				: "Empty-call discovery below. MUST NOT guess argument names or shapes (especially after compaction). If you are not certain of the exact current arguments, call with {} separately first. If you know them, call the operation directly.",
+			emptyCalls,
 		),
 		buildUsageSection(CUSTOM_TOOLS_HEADING, promotedCustom),
 		// The catalogue is always available, even when its first or last tool is unlisted.
 		prose(
-			"List tool names with text(ALL_TOOLS.map(t=>t.name)). Look up a tool contract with text(ALL_TOOLS.find(t=>t.name==='NAME')).",
-			"Tool names→text(ALL_TOOLS.map(t=>t.name)); contract→text(ALL_TOOLS.find(t=>t.name==='NAME'))",
+			"For deferred or unlisted tools only: list names with text(ALL_TOOLS.map(t=>t.name)) or inspect a contract with text(ALL_TOOLS.find(t=>t.name==='NAME')).",
+			"Deferred/unlisted tools only: names→text(ALL_TOOLS.map(t=>t.name)); contract→text(ALL_TOOLS.find(t=>t.name==='NAME'))",
 		),
 		custom.length > 0
 			? prose(`${CUSTOM_TOOLS_GUIDANCE}.`, CUSTOM_TOOLS_GUIDANCE)

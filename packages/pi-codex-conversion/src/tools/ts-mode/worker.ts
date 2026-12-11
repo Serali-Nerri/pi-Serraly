@@ -493,12 +493,15 @@ async function run(input: TsWorkerInput): Promise<void> {
 							checkpointPrelude.replaceAll("__values[", "__restoredValues["),
 						);
 				} catch (cause) {
-					failedRestoreBindings =
-						cause instanceof CheckpointRestoreError
-							? cause.bindings
-							: [...deferred];
-					restoreFailure = `TS checkpoint restoration failed: ${cause instanceof Error ? cause.message : String(cause)}. The cell body did not run and the saved checkpoint was preserved. Unpin the affected checkpoint binding or reset before retrying`;
-					throw new Error(restoreFailure);
+					const message = `TS checkpoint restoration failed: ${cause instanceof Error ? cause.message : String(cause)}. The cell body did not run and the saved checkpoint was preserved. Unpin the affected checkpoint binding or reset before retrying`;
+					if (!input.restore) {
+						failedRestoreBindings =
+							cause instanceof CheckpointRestoreError
+								? cause.bindings
+								: [...deferred];
+						restoreFailure = message;
+					}
+					throw new Error(message);
 				}
 			}
 			for (const binding of hookBindings) {
@@ -573,11 +576,15 @@ async function run(input: TsWorkerInput): Promise<void> {
 				throw new Error(
 					"Notebook checkpoint exceeds the storage limit; release large bindings or retain less data before checkpointing",
 				);
+			const unreadableNames = new Set(unreadable.map(({ name }) => name));
 			send({
 				kind: "live-done",
 				...capture,
 				sourceStarted,
-				skipped: [...unreadable, ...capture.skipped],
+				skipped: [
+					...unreadable,
+					...capture.skipped.filter(({ name }) => !unreadableNames.has(name)),
+				],
 				...(error ? { error } : {}),
 			});
 		} catch (cause) {

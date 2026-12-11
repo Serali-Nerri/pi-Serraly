@@ -14,8 +14,10 @@ import {
 } from "@earendil-works/pi-schema";
 import { boundedCodeModeContent } from "./tool-result.ts";
 import type { RuntimeResponse } from "./types.ts";
-import { canDeliverProtectedOutput } from "./protected-output.ts";
-import { REMOTE_DELIVERY_MESSAGE } from "./protected-delivery-protocol.ts";
+import {
+	canDeliverProtectedOutput,
+	REMOTE_DELIVERY_MESSAGE,
+} from "./protected-output.ts";
 
 // The toolkit only writes v2. The provider reads both versions from history.
 const SCHEMA = obj({

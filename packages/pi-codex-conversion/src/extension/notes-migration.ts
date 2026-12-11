@@ -33,6 +33,14 @@ export function registerNotesMigrationGuard(pi: ExtensionAPI): void {
 		// Custom-message kickoffs bypass input. Hook errors alone do not stop Pi.
 		if (blocked(ctx)) ctx.abort();
 	});
+	pi.on("context_with_system", (_event, ctx) => {
+		// before_agent_start runs before activeRun exists; enforce here too so triggerTurn kickoffs stop before provider stream.
+		if (blocked(ctx)) {
+			ctx.abort();
+			throw new Error("PCC upgrade requires Notes (see notification).");
+		}
+		return undefined;
+	});
 	pi.on("session_before_compact", (_event, ctx) =>
 		blocked(ctx) ? { cancel: true } : undefined,
 	);

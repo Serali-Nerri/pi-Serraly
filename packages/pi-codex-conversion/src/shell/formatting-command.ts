@@ -9,14 +9,13 @@ export function isSmallFormattingCommand(tokens: string[]): boolean {
 		command === "cut" ||
 		command === "sort" ||
 		command === "uniq" ||
-		command === "tee" ||
 		command === "column" ||
 		command === "yes" ||
 		command === "printf"
 	) {
 		return true;
 	}
-	if (command === "xargs") return !isMutatingXargsCommand(tokens);
+	if (command === "xargs") return isReadOnlyXargsCommand(tokens);
 	if (command === "awk")
 		return awkDataFileOperand(tokens.slice(1)) === undefined;
 	if (command === "head") {
@@ -45,9 +44,10 @@ export function isSmallFormattingCommand(tokens: string[]): boolean {
 	return false;
 }
 
-function isMutatingXargsCommand(tokens: string[]): boolean {
+function isReadOnlyXargsCommand(tokens: string[]): boolean {
 	const subcommand = xargsSubcommand(tokens);
-	return subcommand?.length ? xargsIsMutatingSubcommand(subcommand) : false;
+	if (!subcommand?.length) return true;
+	return xargsIsReadOnlySubcommand(subcommand);
 }
 
 function xargsSubcommand(tokens: string[]): string[] | undefined {
@@ -70,13 +70,37 @@ function xargsSubcommand(tokens: string[]): string[] | undefined {
 	return undefined;
 }
 
-function xargsIsMutatingSubcommand(tokens: string[]): boolean {
+const READ_ONLY_XARGS_COMMANDS = new Set([
+	"basename",
+	"cat",
+	"column",
+	"cut",
+	"dirname",
+	"echo",
+	"egrep",
+	"fgrep",
+	"file",
+	"grep",
+	"head",
+	"ls",
+	"nl",
+	"printf",
+	"sort",
+	"stat",
+	"tail",
+	"tr",
+	"uniq",
+	"wc",
+]);
+
+function xargsIsReadOnlySubcommand(tokens: string[]): boolean {
 	const [head, ...tail] = tokens;
 	if (!head) return false;
-	if (head === "perl" || head === "ruby") return xargsHasInPlaceFlag(tail);
+	if (READ_ONLY_XARGS_COMMANDS.has(head)) return true;
 	if (head === "sed")
-		return xargsHasInPlaceFlag(tail) || tail.includes("--in-place");
-	if (head === "rg") return tail.includes("--replace");
+		return !xargsHasInPlaceFlag(tail) && !tail.includes("--in-place");
+	if (head === "rg") return !tail.includes("--replace");
+	if (head === "awk") return !xargsHasInPlaceFlag(tail);
 	return false;
 }
 

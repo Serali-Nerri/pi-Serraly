@@ -19,10 +19,10 @@ import {
 	readAgentTerminal,
 } from "./agents-discovery.js";
 import { focusAgent } from "./agents-focus.js";
-import { replyAgent } from "./agents-reply.js";
 import { spawnAgent } from "./agents-spawn.js";
 import {
 	dispatchAgentWork,
+	replyAgent,
 	settlementResult,
 	toolResult,
 } from "./agents-work.js";

@@ -7,7 +7,7 @@ import type {
 	CodexConversionConfig,
 	ImageDescriptionModel,
 } from "../../adapter/activation/config.ts";
-import { supportsViewImageInputs } from "../../adapter/tool-support.ts";
+import { supportsViewImageInputs } from "../../adapter/prompt/model-support.ts";
 import type { ViewImageContent } from "./output.ts";
 
 type ImageDescriptionResult =

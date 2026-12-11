@@ -14,7 +14,6 @@ import {
 } from "./session-pruning-exit.mjs";
 import { cleanupStatus } from "./session-pruning-state.mjs";
 import {
-	legacyNotesConfigured,
 	loadNotesSettings,
 	modelIsActive,
 	type NotesSettings,
@@ -36,7 +35,6 @@ function hasSavedContinuity(ctx: ExtensionContext): boolean {
 					"codex-context-note",
 					"codex-context-note-snapshot",
 					"codex-context-window",
-					"codex-context-tree-archive",
 					"codex-note-save-marker",
 				].includes(entry.customType)
 			);
@@ -168,12 +166,8 @@ export function createNotesFeature(
 			}
 		}
 		try {
-			settings = loadNotesSettings(ctx);
-			if (
-				modelIsActive(settings, ctx.model) ||
-				hasSavedContinuity(ctx) ||
-				legacyNotesConfigured(ctx)
-			)
+			settings = loadNotesSettings();
+			if (modelIsActive(settings, ctx.model) || hasSavedContinuity(ctx))
 				await ensure(ctx);
 		} catch (error) {
 			ctx.ui.notify(
@@ -212,7 +206,7 @@ export function createNotesFeature(
 					ctx.ui.notify("Usage: /notes storage <local|server>", "warning");
 					return;
 				}
-				const current = settings ?? loadNotesSettings(ctx);
+				const current = settings ?? loadNotesSettings();
 				await owner.save({ ...current, storage: value }, ctx);
 				ctx.ui.notify(`Notes storage set to ${value}.`, "info");
 				return;

@@ -3,7 +3,7 @@
 - Native `exec`/`wait`: no rename, config or collision fallback. State stays mode-local. Notebook controls TS only.
 - Code/Notebook: one standing entry per promoted tool. `ALL_TOOLS` lists current public callables regardless of promotion/notices, excludes deliberately unlisted controls.
 - Pi-admitted MCP members surface as one binding per server. Keep member discovery on the server binding, separate from toolkit announcements.
-- Only explicit `discovery: "help"` omits signatures; empty call returns usage without execution. Never infer from optional args or apply to arbitrary third-party tools.
+- Only explicit `discovery: "empty"` omits signatures; empty call returns usage without execution. Never infer from optional args or apply to arbitrary third-party tools.
 - `src/code-mode-preflight.ts`: lightweight public guard. Shared protocol dependency stays outside extension graph.
 - Shared Code turn hook can precede PCC. Capture Heavy system prompt overwrite from the active provider, not PCC's later hook.
 - Delegation: retire admission before delayed cleanup; keep buffers/exec-session routing through yields; abort controllers before clearing cell stores. Opaque capture: reserve capacity, validate context, then append.

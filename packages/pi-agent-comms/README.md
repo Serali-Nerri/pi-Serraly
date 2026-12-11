@@ -33,7 +33,9 @@ pi install ~/.pi/pi-Serraly/packages/pi-agent-comms
 
 Remove direct loads of the standalone extensions too. Update participating sessions together and reload Pi.
 
-On first use, Agent Comms moves Notes settings and the Board section of Shepherdr's settings into `pi-agent-comms.json`. Trusted folder Board settings move to the same filename in that folder's `.pi` directory. Explicit settings win. If a feature has no previous settings, check its tab and turn it on if you want it. Existing notes, history, roles, board archives, subscriptions, viewer configuration and session records stay where they are.
+After switching, open `/notes` and `/board` to enable the features you want (settings are stored in `pi-agent-comms.json`, and trusted folder Board settings live in `.pi/pi-agent-comms.json`). Existing notes, history, roles, board archives, subscriptions, viewer configuration and session records stay where they are.
+
+Version 0.1.0 no longer migrates pre-Agent-Comms settings or reconstructs history from legacy Tree archives. Use an earlier Agent Comms release to migrate those settings or recover archived history before upgrading.
 
 ## Use
 
@@ -44,11 +46,13 @@ On first use, Agent Comms moves Notes settings and the Board section of Shepherd
 
 Notes offers **Off**, **On** for all models, and **Whitelist**. Board's **Mode** offers **Off**, **Native Pi**, and **Server**, with **Scope** selecting session, folder or global settings. Turning either feature off does not turn the other off or delete its data. Inactive features defer their engines. Notes can still load saved continuity to preserve an earlier history cut.
 
+Code Mode and Notebook load `board` and `history` on demand instead of listing them in the startup prompt. Call `tools.board()` or `tools.history()` for their actions and arguments.
+
 ## Experimental server mode
 
 Server mode is experimental. Use **Native Pi** for Board and **Local** storage for Notes unless you need to share across harnesses.
 
-The server is a separate npm package, [`@howaboua/agent-comms`](https://www.npmjs.com/package/@howaboua/agent-comms). See the [upstream server setup guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/596ca1aa8a11252a0d8ac1025f31362e8a55757f/mcp/comms/server/README.md) for installation and configuration. Neither local mode needs the server.
+The server is a separate npm package, [`@howaboua/agent-comms`](https://www.npmjs.com/package/@howaboua/agent-comms). See the [upstream server setup guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/a0a242450160e7667a7a962442e7a8eed6f2476b/mcp/comms/server/README.md) for installation and configuration. Neither local mode needs the server.
 
 ## Guides
 

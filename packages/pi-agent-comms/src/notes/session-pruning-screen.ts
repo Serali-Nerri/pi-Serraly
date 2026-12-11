@@ -13,7 +13,7 @@ import {
 	HISTORY_WINDOWS,
 	RESTART_NOTICE,
 	type SessionPruningPolicy,
-} from "./session-pruning-policy.js";
+} from "./store.js";
 
 export interface SessionPruningSettings {
 	get: () => SessionPruningPolicy;

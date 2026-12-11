@@ -6,7 +6,7 @@ type ContentImage = {
 // Literal source keeps all three runtimes independent of host transpiler helpers.
 export const contentOutputFactorySource = String.raw`(text, image) => {
 	const record = value => typeof value === "object" && value !== null && !Array.isArray(value);
-	const invalid = () => { throw new TypeError("content expects an MCP content block or iterable of blocks"); };
+	const invalid = () => { throw new TypeError("content expects {type} content blocks or strings; use text(value) for other values"); };
 	const emit = block => {
 		if (!record(block)) return invalid();
 		switch (block["type"]) {
@@ -39,7 +39,8 @@ export const contentOutputFactorySource = String.raw`(text, image) => {
 		}
 	};
 	return function content(value) {
-		const iterate = value !== null && value !== undefined && typeof value !== "string" ? Object(value)[Symbol.iterator] : undefined;
+		if (typeof value === "string") { text(value); return; }
+		const iterate = value !== null && value !== undefined ? Object(value)[Symbol.iterator] : undefined;
 		if (typeof iterate !== "function") return emit(value);
 		const blocks = { [Symbol.iterator]: () => Reflect.apply(iterate, value, []) };
 		for (const block of blocks) emit(block);

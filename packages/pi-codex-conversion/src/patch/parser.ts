@@ -3,7 +3,6 @@ import {
 	DiffError,
 	type ParsedPatchAction,
 	type ParserState,
-	type PatchAction,
 } from "./types.ts";
 
 function parserIsDone({
@@ -28,28 +27,24 @@ function parserIsDone({
 function parserReadStr({
 	state,
 	prefix,
-	returnEverything,
 }: {
 	state: ParserState;
 	prefix?: string | undefined;
-	returnEverything?: boolean | undefined;
 }): string {
 	if (state.index >= state.lines.length) {
-		throw new DiffError(`Index: ${state.index} >= ${state.lines.length}`);
+		throw new DiffError("Index: " + state.index + " >= " + state.lines.length);
 	}
 
 	const expectedPrefix = prefix ?? "";
 	if (state.lines[state.index]!.startsWith(expectedPrefix)) {
-		const text = returnEverything
-			? state.lines[state.index]!
-			: state.lines[state.index]!.slice(expectedPrefix.length);
+		const text = state.lines[state.index]!.slice(expectedPrefix.length);
 		state.index += 1;
 		return text;
 	}
 	return "";
 }
 
-function parseAddFile({ state }: { state: ParserState }): PatchAction {
+function parseAddFile({ state }: { state: ParserState }): string {
 	const lines: string[] = [];
 	while (
 		!parserIsDone({
@@ -64,16 +59,36 @@ function parseAddFile({ state }: { state: ParserState }): PatchAction {
 	) {
 		const value = parserReadStr({ state, prefix: "" });
 		if (!value.startsWith("+")) {
-			throw new DiffError(`Invalid Add File Line: ${value}`);
+			throw new DiffError("Invalid Add File Line: " + value);
 		}
 		lines.push(value.slice(1));
 	}
 
-	return {
-		type: "add",
-		newFile: lines.length === 0 ? "" : `${lines.join("\n")}\n`,
-		chunks: [],
-	};
+	return lines.length === 0 ? "" : lines.join("\n") + "\n";
+}
+
+function unwrapPatchLines(text: string): string[] | undefined {
+	const trimmed = text.trim();
+	if (!trimmed) return undefined;
+	const lines = trimmed
+		.split("\n")
+		.map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
+	const hasBoundaries = (candidate: string[]) =>
+		candidate.length >= 2 &&
+		candidate[0]!.trim() === "*** Begin Patch" &&
+		candidate.at(-1)!.trim() === "*** End Patch";
+	if (hasBoundaries(lines)) return lines;
+	const first = lines[0]?.trim();
+	const last = lines.at(-1)?.trim();
+	if (
+		lines.length >= 4 &&
+		(first === "<<EOF" || first === "<<'EOF'" || first === '<<"EOF"') &&
+		last?.endsWith("EOF")
+	) {
+		const inner = lines.slice(1, -1);
+		if (hasBoundaries(inner)) return inner;
+	}
+	return undefined;
 }
 
 const VALID_HUNK_HEADERS = [
@@ -87,18 +102,20 @@ export function parsePatchActions({
 }: {
 	text: string;
 }): ParsedPatchAction[] {
-	const lines = text.trim().split("\n");
-	if (
-		lines.length < 2 ||
-		!lines[0]!.startsWith("*** Begin Patch") ||
-		lines[lines.length - 1] !== "*** End Patch"
-	) {
+	const lines = unwrapPatchLines(text);
+	if (!lines) {
 		throw new DiffError("Invalid patch text");
 	}
 
 	const actions: ParsedPatchAction[] = [];
 	const seenPaths = new Set<string>();
 	let index = 1;
+	if (
+		index < lines.length - 1 &&
+		lines[index]!.trim().startsWith("*** Environment ID:")
+	) {
+		index += 1;
+	}
 
 	while (index < lines.length - 1) {
 		const line = lines[index]!;
@@ -177,13 +194,12 @@ export function parsePatchActions({
 			const state: ParserState = {
 				lines,
 				index: index + 1,
-				fuzz: 0,
 			};
-			const action = parseAddFile({ state });
+			const newFile = parseAddFile({ state });
 			actions.push({
 				type: "add",
 				path: addPath,
-				newFile: action.newFile,
+				newFile,
 			});
 			index = state.index;
 			continue;

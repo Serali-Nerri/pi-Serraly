@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-agent-comms",
-  "version": "0.0.11",
+  "version": "0.1.0",
   "description": "Session notes, context continuity and agent message boards for Pi",
   "type": "module",
   "license": "MIT",
@@ -61,7 +61,7 @@
     "unicode-case-folding": "1.1.2"
   },
   "devDependencies": {
-    "@thelya/pi-codex-conversion": "5.2.3",
+    "@thelya/pi-codex-conversion": "5.3.0",
     "@types/better-sqlite3": "9.6.0"
   },
   "peerDependencies": {
@@ -69,7 +69,7 @@
     "@earendil-works/pi-agent-core": ">=1.9.0",
     "@earendil-works/pi-ai": ">=1.9.0",
     "@earendil-works/pi-tui": ">=1.9.0",
-    "@thelya/pi-codex-conversion": ">=5.2.0"
+    "@thelya/pi-codex-conversion": ">=5.3.0"
   },
   "peerDependenciesMeta": {
     "@thelya/pi-codex-conversion": {

@@ -88,15 +88,15 @@ Luna is the fixed preset. Select Custom and edit its provider, model and reasoni
 
 ## Existing boards and Shepherdr
 
-Existing posts, subscriptions and session bindings remain available without an import. Archives stay at `<owning-folder>/.pi/agent-message-board.sqlite`.
+Existing posts, subscriptions and native session bindings remain available without an import. Archives stay at `<owning-folder>/.pi/agent-message-board.sqlite`. Pre-Agent-Comms bindings with legacy agent aliases require an earlier release.
 
 Each root session has its own board. Resume keeps that board. A new root session or fork gets a separate identity. Agents can browse saved boards in the same folder through the tool or viewer.
 
-Load Pi Agent Comms in each participating session. Update Shepherdr to the coordinated Agent Comms version before removing the old packages. Older Shepherdr releases import those packages. Shepherdr supplies family membership, attachment handling and cross-machine transport, but no board tool or fallback of its own. Board settings live under `/board`, not `/herdr`. If an old board setting is on and this extension is missing, Shepherdr displays an installation warning without changing saved boards. PCC is optional.
+Load Pi Agent Comms in each participating session. Update Shepherdr to the coordinated Agent Comms version before removing the old packages. Older Shepherdr releases import those packages. Shepherdr supplies family membership, attachment handling and cross-machine transport, but no board tool or fallback of its own. Board settings live under `/board`, not `/herdr`. PCC is optional.
 
 Standalone use does not discover or attach arbitrary agents. Another orchestrator must explicitly provide its [membership and routing integration](../INTEGRATION.md).
 
-Folder defaults use `<launch-folder>/.pi/pi-agent-comms.json` with `board.enabled`. Global defaults use `<Pi agent directory>/pi-agent-comms.json` with `board.enabledGlobally`. Agent Comms migrates the old Board section and leaves unrelated Shepherdr settings alone. An untrusted folder's legacy setting remains readable and is not rewritten automatically. Invalid configuration reports an error.
+Folder defaults use `<launch-folder>/.pi/pi-agent-comms.json` with `board.enabled`. Global defaults use `<Pi agent directory>/pi-agent-comms.json` with `board.enabledGlobally`. Board no longer reads or migrates legacy Shepherdr settings. Configure Board in `/board`. Invalid configuration reports an error.
 
 ## Browser access
 

@@ -53,7 +53,7 @@
   "devDependencies": {
     "typescript": "7.0.2",
     "@earendil-works/pi-coding-agent": "1.9.0",
-    "@thelya/pi-codex-conversion": "5.2.3",
+    "@thelya/pi-codex-conversion": "5.3.0",
     "oxfmt": "0.79.0"
   },
   "scripts": {

@@ -1,5 +1,4 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import manifest from "./package.json" with { type: "json" };
 import { isBlockingAgentsCall } from "./src/agents-contract.js";
 import { acceptFocus, registerFocusArrivals } from "./src/agents-focus.js";
 import { createAgentsTool } from "./src/agents-tool.js";
@@ -27,11 +26,6 @@ export default async function shepherdrExtension(
 	const workerRole = registerWorkerRole(pi);
 
 	await installAgentProfiles();
-	// Older saved launch commands may still carry this flag. It no longer pins a role.
-	pi.registerFlag("shepherdr-profile-prompt", {
-		type: "string",
-		description: "Legacy worker profile option (ignored)",
-	});
 	registerDeveloperDelivery(pi);
 	const peerCommands = createPeerCommands(pi);
 	const fleet = new AgentFleet(pi);
@@ -65,11 +59,14 @@ async function registerAgentsInCodeMode(
 		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
 			await import("@thelya/pi-codex-conversion/code-mode");
 		const registration = registerCodeModeExtensionTools(pi, () => [
-			adaptToolForCodeMode(tool, {
-				prepareInput: (input) => (input === undefined ? {} : input),
-				blocking: isBlockingAgentsCall,
-				discovery: "help",
-			}),
+			adaptToolForCodeMode(
+				{ ...tool, description: "Delegate to persistent agents" },
+				{
+					prepareInput: (input) => (input === undefined ? {} : input),
+					blocking: isBlockingAgentsCall,
+					discovery: "empty",
+				},
+			),
 		]);
 		pi.on("session_shutdown", () => {
 			registration.unregister();
@@ -77,17 +74,6 @@ async function registerAgentsInCodeMode(
 		return registration;
 	} catch (error) {
 		if (isMissingCodeModeExtension(error)) return undefined;
-		if (isOutdatedCodeModeExtension(error)) {
-			const range = manifest.peerDependencies[CODE_MODE_PACKAGE];
-			const minimum = /^>=(\d+\.\d+\.\d+)$/.exec(range)?.[1];
-			const requirement = minimum
-				? `to ${minimum} or newer`
-				: `to a version matching ${range}`;
-			throw new Error(
-				`Update ${CODE_MODE_PACKAGE} ${requirement} to use Shepherdr with it`,
-				{ cause: error },
-			);
-		}
 		throw error;
 	}
 }
@@ -112,22 +98,4 @@ function isMissingCodeModeExtension(error: unknown): boolean {
 		/Cannot find (?:package|module) ['"]([^'"]+)['"]/,
 	)?.[1];
 	return missing === CODE_MODE_PACKAGE || missing === CODE_MODE_MODULE;
-}
-
-function isOutdatedCodeModeExtension(error: unknown): boolean {
-	if (
-		!error ||
-		typeof error !== "object" ||
-		!("code" in error) ||
-		!("message" in error) ||
-		typeof error.message !== "string"
-	)
-		return false;
-	return (
-		(error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED" ||
-			error.code === "ERR_UNSUPPORTED_DIR_IMPORT") &&
-		(error.message.includes(CODE_MODE_MODULE) ||
-			(error.message.includes("Package subpath './code-mode'") &&
-				error.message.includes(CODE_MODE_PACKAGE)))
-	);
 }

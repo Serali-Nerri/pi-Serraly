@@ -22,9 +22,7 @@ export function imageContentFromViewImageOutput(
 	return imageContentsFromViewImageOutput(output)[0];
 }
 
-export function imageContentsFromViewImageOutput(
-	output: string,
-): ViewImageContent[] {
+function imageContentsFromViewImageOutput(output: string): ViewImageContent[] {
 	const trimmed = output.trim();
 	if (!trimmed) return [];
 	const whole = imageContentFromJson(trimmed);

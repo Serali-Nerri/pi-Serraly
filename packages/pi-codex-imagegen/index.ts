@@ -48,7 +48,7 @@ async function registerImagegenInCodeMode(
 			await import("@thelya/pi-codex-conversion/code-mode");
 		return registerCodeModeExtensionTools(pi, () => {
 			const adapted = adaptToolForCodeMode(tool, {
-				discovery: "help",
+				discovery: "empty",
 				usage:
 					"tools.imagegen(args) // string→text(result); image→generatedImage(result); MUST NOT print/serialize base64",
 				promptMetadata: false,

@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
+
 const RECOVERY =
-	"Ask the user to repair or rebuild the local tool installation.";
+	"Ask the user to repair or rebuild the local tool installation, or set tools.customRustBinariesDir to compatible local helper binaries.";
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
@@ -51,5 +53,3 @@ export function formatNativeBinaryError(
 		nativeBinaryRecoveryMessage(helper, error, options) ?? errorMessage(error)
 	);
 }
-
-import { existsSync } from "node:fs";

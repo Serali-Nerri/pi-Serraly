@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import {
-	formatCodeModeToolHelp,
+	formatCodeModeToolContract,
 	isCodeModeToolListed,
 } from "../code-mode/execution-prompt.ts";
 import { commandOutputFormatterSource } from "../code-mode/command-output.ts";
@@ -196,7 +196,7 @@ export class TsSessionCompilation {
 			),
 			toolMetadata: tools.filter(isCodeModeToolListed).map((tool) => ({
 				name: codeModeGlobalName(tool.name),
-				description: formatCodeModeToolHelp(tool),
+				description: formatCodeModeToolContract(tool),
 			})),
 			outputHints: Object.fromEntries(
 				tools.flatMap((tool) =>

@@ -3,6 +3,7 @@ import { getCodexShellArgs } from "../../adapter/prompt/runtime-shell.ts";
 import {
 	bridgeReadResponseValidator,
 	bridgeTerminateResponseValidator,
+	bridgeWriteResponseValidator,
 	chunkToBytes,
 	createExecBridgeClient,
 } from "./bridge-client.ts";
@@ -75,6 +76,7 @@ export function createBridgeSessionRuntime(
 ): BridgeSessionRuntime {
 	const bridge = createExecBridgeClient(binaryPath);
 	let pollQueue = Promise.resolve();
+	const sessionPollQueues = new WeakMap<BridgeExecSession, Promise<void>>();
 
 	function setClosedExitCode(
 		session: BridgeExecSession,
@@ -93,33 +95,45 @@ export function createBridgeSessionRuntime(
 		waitMs = 0,
 		maxBytes?: number,
 	): Promise<void> {
-		if (!hooks.isOwned(session) || session.finalized) return;
-		const response = await bridge.request(
-			{
-				op: "read",
-				process_id: session.processId,
-				after_seq: session.lastSeq,
-				max_bytes: maxBytes,
-				wait_ms: waitMs,
-			},
-			bridgeReadResponseValidator,
-		);
-		for (const chunk of response.chunks) {
-			hooks.onOutput(
-				session,
-				session.outputDecoders[chunk.stream].write(chunkToBytes(chunk.chunk)),
+		const previous = sessionPollQueues.get(session) ?? Promise.resolve();
+		let release!: () => void;
+		const current = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		sessionPollQueues.set(session, current);
+		await previous;
+		try {
+			if (!hooks.isOwned(session) || session.finalized) return;
+			const response = await bridge.request(
+				{
+					op: "read",
+					process_id: session.processId,
+					after_seq: session.lastSeq,
+					max_bytes: maxBytes,
+					wait_ms: waitMs,
+				},
+				bridgeReadResponseValidator,
 			);
-			session.lastSeq = Math.max(session.lastSeq, chunk.seq);
-		}
-		session.lastSeq = Math.max(session.lastSeq, response.nextSeq - 1);
-		if (response.closed) {
-			if (!session.outputDecodersFlushed) {
-				session.outputDecodersFlushed = true;
-				for (const decoder of Object.values(session.outputDecoders))
-					hooks.onOutput(session, decoder.end());
+			for (const chunk of response.chunks) {
+				if (chunk.seq <= session.lastSeq) continue;
+				hooks.onOutput(
+					session,
+					session.outputDecoders[chunk.stream].write(chunkToBytes(chunk.chunk)),
+				);
+				session.lastSeq = chunk.seq;
 			}
-			setClosedExitCode(session, response.exitCode);
-			hooks.onExit(session);
+			session.lastSeq = Math.max(session.lastSeq, response.nextSeq - 1);
+			if (response.closed) {
+				if (!session.outputDecodersFlushed) {
+					session.outputDecodersFlushed = true;
+					for (const decoder of Object.values(session.outputDecoders))
+						hooks.onOutput(session, decoder.end());
+				}
+				setClosedExitCode(session, response.exitCode);
+				hooks.onExit(session);
+			}
+		} finally {
+			release();
 		}
 	}
 
@@ -211,7 +225,7 @@ export function createBridgeSessionRuntime(
 					arg0: null,
 				});
 				session.started = true;
-				if (signal?.aborted) {
+				if (signal?.aborted && !session.terminating) {
 					session.terminating = true;
 					await bridge.request(
 						{
@@ -258,11 +272,19 @@ export function createBridgeSessionRuntime(
 		poll,
 		waitForStartup,
 		write: async (session, chars) => {
-			await bridge.request({
-				op: "write",
-				process_id: session.processId,
-				chunk: Array.from(Buffer.from(chars, "utf8")),
-			});
+			const response = await bridge.request(
+				{
+					op: "write",
+					process_id: session.processId,
+					chunk: Array.from(Buffer.from(chars, "utf8")),
+				},
+				bridgeWriteResponseValidator,
+			);
+			if (response.status !== "accepted") {
+				throw new Error(
+					`Cannot write stdin to process session ${session.id} (${response.status})`,
+				);
+			}
 		},
 		terminate: async (session) => {
 			const { running } = await bridge.request(

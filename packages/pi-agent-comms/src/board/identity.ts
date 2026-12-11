@@ -27,7 +27,6 @@ export const BindingSchema = obj(
 		agentName: str({
 			pattern: "^/[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_-]+)*$",
 		}),
-		legacyAgentName: opt(str({ pattern: "^/root(?:/[a-zA-Z0-9_-]+)*$" })),
 		parentSessionId: opt(nativeId),
 		ownerFolder: str({ minLength: 1 }),
 		databasePath: str({ minLength: 1 }),
@@ -123,15 +122,9 @@ export function parseBinding(value: unknown): BoardBinding {
 	const saved = value as BoardBinding;
 	assertSessionIdentity(saved.sessionId, saved.rootSessionId);
 	const agentName = `/${saved.sessionId}`;
-	if (saved.agentName !== agentName && !/^\/root(?:\/|$)/.test(saved.agentName))
+	if (saved.agentName !== agentName)
 		throw new Error("Board agent reference does not match its native session");
-	return {
-		...saved,
-		agentName,
-		...(saved.agentName !== agentName && !saved.legacyAgentName
-			? { legacyAgentName: saved.agentName }
-			: {}),
-	};
+	return { ...saved, agentName };
 }
 export function boardMode(ctx: ExtensionContext): BoardMode {
 	const sessionId = ctx.sessionManager.getSessionId();
@@ -194,18 +187,7 @@ export function members(ctx: ExtensionContext): BoardBinding[] {
 		if (value.rootSessionId === own.sessionId && value.boardId === own.boardId)
 			found.set(value.sessionId, value);
 	}
-	const directory = [...found.values()];
-	return directory.map((member) => {
-		if (member.parentSessionId || !member.legacyAgentName) return member;
-		const path = member.legacyAgentName;
-		const parent = directory.find(
-			(entry) =>
-				(entry.legacyAgentName ??
-					(entry.sessionId === own.rootSessionId ? "/root" : undefined)) ===
-				path.slice(0, path.lastIndexOf("/")),
-		);
-		return parent ? { ...member, parentSessionId: parent.sessionId } : member;
-	});
+	return [...found.values()];
 }
 export function saveMember(pi: ExtensionAPI, value: BoardBinding) {
 	pi.appendEntry(MEMBER, value);
@@ -241,32 +223,12 @@ export function removeMember(pi: ExtensionAPI, value: BoardBinding) {
 	pi.appendEntry(REMOVED, value);
 }
 
-/** Legacy names are aliases from native-session records, never access grants. */
 export function boardAliases(
 	ctx: ExtensionContext,
 	boardId = binding(ctx).boardId,
 ): [string, string][] {
 	const own = binding(ctx);
-	const aliases = new Map<string, string>();
 	if (own.boardId === boardId && own.sessionId === own.rootSessionId)
-		aliases.set("/root", own.agentName);
-	for (const entry of ctx.sessionManager.getEntries()) {
-		if (entry.type !== "custom") continue;
-		let member: BoardBinding;
-		if ([BINDING, MEMBER, REMOVED].includes(entry.customType))
-			member = parseBinding(entry.data);
-		else if (
-			entry.customType === CHILD &&
-			childSchemaValidator.check(entry.data)
-		)
-			member = parseBinding((entry.data as BoardChild).binding);
-		else continue;
-		if (member.boardId === boardId && member.legacyAgentName) {
-			const previous = aliases.get(member.legacyAgentName);
-			if (previous && previous !== member.agentName)
-				throw new Error("Ambiguous saved board agent reference");
-			aliases.set(member.legacyAgentName, member.agentName);
-		}
-	}
-	return [...aliases];
+		return [["/root", own.agentName]];
+	return [];
 }

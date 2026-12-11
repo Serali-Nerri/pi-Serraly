@@ -243,11 +243,11 @@ export function buildTsToolDeclarations(
 ): string {
 	const declarations: string[] = [];
 	const fields = tools.map((tool, index) => {
-		const hasHelp = "invoke" in tool && tool.discovery === "help";
+		const hasEmptyDiscovery = "invoke" in tool && tool.discovery === "empty";
 		const optional =
 			"command" in tool
 				? tool.discovery === "empty"
-				: hasHelp || tool.inputOptional === true;
+				: hasEmptyDiscovery || tool.inputOptional === true;
 		let input =
 			"command" in tool
 				? "string | Record<string, unknown> | unknown[]"
@@ -257,7 +257,7 @@ export function buildTsToolDeclarations(
 			declarations.push(new SchemaTypes(tool.inputSchema, input).declaration());
 			input += " | string";
 		}
-		if (hasHelp) input += " | Record<string, never>";
+		if (hasEmptyDiscovery) input += " | Record<string, never>";
 		return `readonly ${JSON.stringify(codeModeGlobalName(tool.name))}: (input${optional ? "?" : ""}: ${input}) => Promise<any>`;
 	});
 	return [

@@ -50,7 +50,6 @@ export function createSharedSessionReader(
 				query,
 				session.threadId,
 				access.search,
-				session.entries,
 				signal,
 			);
 		return {

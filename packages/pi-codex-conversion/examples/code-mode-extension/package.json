@@ -10,7 +10,7 @@
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.9.0",
-    "@thelya/pi-codex-conversion": ">=5.2.0"
+    "@thelya/pi-codex-conversion": ">=5.3.0"
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.9.0"

@@ -23,6 +23,10 @@ import type {
 } from "../tools/exec/session-manager.ts";
 
 const SHELL_COMPLETION_TYPE = "codex-shell-completion";
+const BACKGROUND_SHELLS_QUERY_CHANNEL =
+	"pi-codex-conversion:background-shells:query:v1";
+const BACKGROUND_SHELLS_CHANGED_CHANNEL =
+	"pi-codex-conversion:background-shells:changed:v1";
 
 export interface CodexShellLifecycle {
 	recordBriefing(
@@ -58,6 +62,25 @@ export function registerCodexShellLifecycle(
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let preparing = false;
 	let disposed = false;
+	const publishedCounts = new Map<string, number>();
+
+	function syncBackgroundActivity(): void {
+		if (disposed) return;
+		const current = sessions.runningBackgroundCounts();
+		const sessionIds = new Set([...publishedCounts.keys(), ...current.keys()]);
+		for (const sessionId of sessionIds) {
+			const next = current.get(sessionId) ?? 0;
+			const prev = publishedCounts.get(sessionId) ?? 0;
+			if (next === prev) continue;
+			if (next === 0) publishedCounts.delete(sessionId);
+			else publishedCounts.set(sessionId, next);
+			pi.events.emit(BACKGROUND_SHELLS_CHANGED_CHANNEL, {
+				protocol: 1,
+				sessionId,
+				runningCount: next,
+			});
+		}
+	}
 
 	function activate(ctx: ExtensionContext): ShellContext {
 		const sessionId = ctx.sessionManager.getSessionId();
@@ -200,6 +223,31 @@ export function registerCodexShellLifecycle(
 	}
 
 	const removeExit = sessions.onSessionExit(schedule);
+	const removeActivityChange = sessions.onSessionChange((reason) => {
+		if (reason === "output") return;
+		syncBackgroundActivity();
+	});
+	const removeActivityQuery = pi.events.on(
+		BACKGROUND_SHELLS_QUERY_CHANNEL,
+		(value) => {
+			if (disposed || !value || typeof value !== "object") return;
+			const request = value as {
+				protocol?: unknown;
+				sessionId?: unknown;
+				reply?: unknown;
+			};
+			if (
+				request.protocol !== 1 ||
+				typeof request.sessionId !== "string" ||
+				!request.sessionId ||
+				typeof request.reply !== "function"
+			)
+				return;
+			request.reply(
+				sessions.runningBackgroundCounts().get(request.sessionId) ?? 0,
+			);
+		},
+	);
 	const removePreparation = registerContextWindowPreparation(pi, invalidate);
 	pi.on("session_start", (_event, ctx) => {
 		activate(ctx).paused = false;
@@ -231,6 +279,17 @@ export function registerCodexShellLifecycle(
 		if (timer) clearTimeout(timer);
 		timer = undefined;
 		removeExit();
+		removeActivityChange();
+		removeActivityQuery();
+		for (const [sessionId, count] of publishedCounts) {
+			if (count > 0)
+				pi.events.emit(BACKGROUND_SHELLS_CHANGED_CHANNEL, {
+					protocol: 1,
+					sessionId,
+					runningCount: 0,
+				});
+		}
+		publishedCounts.clear();
 		removePreparation();
 		active = undefined;
 	});

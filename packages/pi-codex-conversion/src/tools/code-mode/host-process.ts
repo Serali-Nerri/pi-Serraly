@@ -78,8 +78,9 @@ export class CodeModeHostProcess {
 			);
 		this.queuedWriteBytes += frame.length;
 		child.stdin.write(frame, (error) => {
+			if (this.child !== child) return;
 			this.queuedWriteBytes = Math.max(0, this.queuedWriteBytes - frame.length);
-			if (error && this.child === child) this.onFailure(error);
+			if (error) this.onFailure(error);
 		});
 	}
 
@@ -98,8 +99,10 @@ export class CodeModeHostProcess {
 	}
 
 	private onData(chunk: Buffer): void {
+		const child = this.child;
+		if (!child) return;
 		let offset = 0;
-		while (offset < chunk.length) {
+		while (this.child === child && offset < chunk.length) {
 			if (this.headerBytes < 4) {
 				const end = Math.min(chunk.length, offset + 4 - this.headerBytes);
 				this.headerBytes += chunk.copy(

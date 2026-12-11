@@ -19,14 +19,15 @@ import type {
 	PaneInfo,
 	PeerChannel,
 	PeerMessage,
+	SessionView,
 } from "../types.js";
+import type { AssistantReader } from "../session-reader.js";
 import { CoreAdmission } from "./admission.js";
 import { CoreClient } from "./client.js";
 import { openCoreFocusChannel } from "./focus-channel.js";
-import type { CoreMachine } from "./machines.js";
+import { type CoreMachine, coreMachines } from "./machines.js";
 import { object } from "./protocol.js";
 import { RemoteCoreEndpoint } from "./remote-endpoint.js";
-import { CoreRemoteReader } from "./remote-reader.js";
 import { terminalPeer } from "./terminal-peer.mjs";
 
 export const CORE_REQUIRED =
@@ -97,6 +98,9 @@ export class CoreConnection {
 		if (typeof core["name"] !== "string" || !core["name"].trim())
 			throw new Error("Core returned no machine name");
 		return { id: core["id"], name: core["name"] };
+	}
+	machines(): Promise<CoreMachine[]> {
+		return coreMachines(this.core);
 	}
 	async machineIdentity() {
 		const core = await this.coreIdentity();
@@ -322,5 +326,29 @@ export class CoreConnection {
 			closed = true;
 			subscription.close();
 		};
+	}
+}
+
+class CoreRemoteReader implements AssistantReader {
+	private readonly endpoint: RemoteCoreEndpoint;
+	constructor(endpoint: RemoteCoreEndpoint) {
+		this.endpoint = endpoint;
+	}
+	async view(path?: string): Promise<SessionView> {
+		if (!path) return {};
+		return object(
+			await this.endpoint.call({ op: "view", path }),
+		) as SessionView;
+	}
+	async latest(path?: string) {
+		return (await this.view(path)).assistant;
+	}
+	watch(
+		paths: string[],
+		onChange: (path: string) => void,
+		onError: (error: Error) => void,
+		signal: AbortSignal,
+	): Promise<() => void> {
+		return this.endpoint.bridge.watch(paths, onChange, onError, signal);
 	}
 }

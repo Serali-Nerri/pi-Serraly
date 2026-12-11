@@ -1,11 +1,6 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { open, stat } from "node:fs/promises";
-import {
-	isTreeArchiveManifestData,
-	MAX_ARCHIVE_DEPTH,
-	TREE_ARCHIVE_ENTRY_TYPE,
-} from "./tree-archive-manifest.mjs";
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function object(value) {
@@ -165,8 +160,6 @@ async function readSnapshot(path, signal, history, limits) {
 		const entries = [];
 		/** @type {import("@earendil-works/pi-coding-agent").SessionEntry[]} */
 		const branch = [];
-		/** @type {Map<string, {base:string|null,depth:number}[]>} */
-		const archived = new Map();
 		/** @type {string | undefined} */
 		let threadId;
 		/** @type {string | null | undefined} */
@@ -198,33 +191,8 @@ async function readSnapshot(path, signal, history, limits) {
 			const active = entry.id === target;
 			if (active) target = entry.parentId;
 			if (history) {
-				// Pi appends descendants after their parents, including Tree manifests
-				// after their archived leaves. Follow only active manifests' ancestry.
-				const paths = archived.get(entry.id) ?? [];
-				archived.delete(entry.id);
-				for (const path of paths) {
-					if (++path.depth >= MAX_ARCHIVE_DEPTH || entry.parentId === path.base)
-						continue;
-					if (entry.parentId !== null) {
-						const parents = archived.get(entry.parentId) ?? [];
-						parents.push(path);
-						archived.set(entry.parentId, parents);
-					}
-				}
-				if (
-					active &&
-					isCustom(entry) &&
-					entry.customType === TREE_ARCHIVE_ENTRY_TYPE &&
-					isTreeArchiveManifestData(entry.data) &&
-					entry.data.archivedLeafId !== entry.data.branchBaseId
-				) {
-					const paths = archived.get(entry.data.archivedLeafId) ?? [];
-					paths.push({ base: entry.data.branchBaseId, depth: 0 });
-					archived.set(entry.data.archivedLeafId, paths);
-				}
 				if (
 					active ||
-					paths.length ||
 					(isCustom(entry) && SHARING_ENTRIES.has(entry.customType))
 				) {
 					retainedBytes += line.length;

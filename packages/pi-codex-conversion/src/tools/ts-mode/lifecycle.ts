@@ -3,7 +3,6 @@ import type {
 	NotebookControlRequest,
 	NotebookControlResult,
 } from "../code-mode/types.ts";
-import { globMatcher } from "./glob.ts";
 import {
 	bindingDependencies,
 	compactState,
@@ -282,6 +281,15 @@ export class TsStateLifecycle {
 	}
 }
 
+function globMatcher(glob: string): (value: string) => boolean {
+	const escaped = glob
+		.replace(/[.+^${}()|[\]\\]/g, "\\$&")
+		.replace(/\*/g, ".*")
+		.replace(/\?/g, ".");
+	const expression = new RegExp(`^${escaped}$`, "i");
+	return (value) => expression.test(value);
+}
+
 export function formatSkipped(capture: PortableCapture): string {
 	return capture.skipped.length
 		? `\nLive-only bindings not saved: ${capture.skipped.map(({ name, reason }) => `${name} (${reason})`).join("; ")}`
@@ -291,7 +299,8 @@ export function formatSkipped(capture: PortableCapture): string {
 /** Enums have both value and type authority; retain them with type declarations for pinned values. */
 export function selectProjectPins(state: PortableState): PortableState {
 	const names = new Set(state.pins);
-	if (!names.size) return { ...state, roots: {}, nodes: {}, bindings: {} };
+	if (!names.size)
+		return { ...state, roots: {}, nodes: {}, bindings: {}, imports: [] };
 	for (const binding of Object.values(state.bindings))
 		if (binding.kind === "type" || binding.kind === "enum")
 			names.add(binding.name);

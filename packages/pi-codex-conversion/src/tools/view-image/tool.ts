@@ -13,7 +13,7 @@ import {
 import { renderTextWithImages } from "../../ui/tool-rendering/media.ts";
 import { runBundledTool } from "../native/runner.ts";
 import { renderCodexToolCell } from "../../ui/tool-rendering/codex-tool-cell.ts";
-import { supportsViewImageInputs } from "../../adapter/tool-support.ts";
+import { supportsViewImageInputs } from "../../adapter/prompt/model-support.ts";
 import type { DescribeImage } from "./description.ts";
 
 const VIEW_IMAGE_UNSUPPORTED_MESSAGE =

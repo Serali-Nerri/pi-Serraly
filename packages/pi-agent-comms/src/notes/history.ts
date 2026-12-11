@@ -17,13 +17,11 @@ export async function indexHistory(
 	entries: readonly SessionEntry[],
 	sessionId: string,
 	search: HistorySearch,
-	allEntries: readonly SessionEntry[] = entries,
 ): Promise<void> {
 	if (!search.isEnabled(sessionId)) return;
 	const { windows, retired, indexItems } = await historyWindows(
 		entries,
 		sessionId,
-		allEntries,
 	);
 	const items = [...windows.values()].flat();
 	await search.index(
@@ -58,7 +56,6 @@ export async function useHistory(
 	params: Record<string, unknown>,
 	sessionId: string,
 	search: HistorySearch,
-	allEntries: readonly SessionEntry[] = entries,
 	signal?: AbortSignal,
 	liveAccess = false,
 ): Promise<Record<string, unknown>> {
@@ -66,7 +63,6 @@ export async function useHistory(
 	const { windows, retired, indexItems } = await historyWindows(
 		entries,
 		sessionId,
-		allEntries,
 		signal,
 	);
 	const action = params["action"];

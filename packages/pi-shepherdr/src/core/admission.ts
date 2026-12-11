@@ -1,111 +1,46 @@
-import { randomUUID } from "node:crypto";
-import type { Socket } from "node:net";
-import { admissionEndpoint, connectAdmission } from "./admission-endpoint.js";
-
 type Lane = "launch" | "bulk";
+const LANE_LIMITS: Record<Lane, number> = { launch: 4, bulk: 8 };
+const MAX_WAITING = 64;
+const ADMISSION_TIMEOUT_MS = 90_000;
+
 interface Waiting {
 	resolve(): void;
 	reject(error: Error): void;
 }
 
-/** Owns one client's queue and connection, not execution or agent identity. */
+/** In-process lane limiter bounding concurrent launches and saved-session reads. */
 export class CoreAdmission {
 	private readonly lifetime = new AbortController();
-	private readonly waiting = new Map<string, Waiting>();
-	private connection: Promise<Socket> | undefined;
-	private socket: Socket | undefined;
+	private readonly lanes: Record<Lane, { active: number; queue: Waiting[] }> = {
+		launch: { active: 0, queue: [] },
+		bulk: { active: 0, queue: [] },
+	};
 	private ended: Error | undefined;
-	private buffer = "";
-	private readonly core: string;
-	private readonly destination: string;
-	constructor(core: string, destination = "local") {
-		this.core = core;
-		this.destination = destination;
-	}
+
+	constructor(_core?: string, _destination?: string) {}
 
 	close(): void {
-		this.fail(new Error("Agent connection closed"));
-	}
-
-	private fail(error: Error): void {
 		if (this.ended) return;
+		const error = new Error("Agent connection closed");
 		this.ended = error;
 		this.lifetime.abort(error);
-		this.socket?.destroy();
-		for (const waiter of this.waiting.values()) waiter.reject(error);
-		this.waiting.clear();
-	}
-
-	private disconnected(socket: Socket): void {
-		if (this.socket !== socket) return;
-		this.socket = undefined;
-		this.connection = undefined;
-		this.buffer = "";
-		socket.destroy();
-		// Only callers not yet admitted fail. Accepted work keeps its original
-		// execution/cleanup owner and is never replayed after broker loss.
-		for (const waiter of this.waiting.values())
-			waiter.reject(
-				new Error("Agent connection lost before the operation started"),
-			);
-	}
-
-	private async open(): Promise<Socket> {
-		const path = await admissionEndpoint(this.core, this.destination);
-		const startup = AbortSignal.any([
-			this.lifetime.signal,
-			AbortSignal.timeout(5000),
-		]);
-		const socket = await connectAdmission(path, startup);
-		if (this.ended) {
-			socket.destroy();
-			throw this.ended;
+		for (const lane of [this.lanes.launch, this.lanes.bulk]) {
+			for (const waiter of lane.queue.splice(0)) waiter.reject(error);
 		}
-		this.socket = socket;
-		socket.setEncoding("utf8");
-		socket.on("error", () => this.disconnected(socket));
-		socket.on("close", () => this.disconnected(socket));
-		socket.on("data", (chunk: string) => {
-			try {
-				this.buffer += chunk;
-				for (;;) {
-					const end = this.buffer.indexOf("\n");
-					if (
-						Buffer.byteLength(
-							end < 0 ? this.buffer : this.buffer.slice(0, end),
-						) > 8192
-					)
-						throw new Error("Invalid agent connection response");
-					if (end < 0) break;
-					const value: unknown = JSON.parse(this.buffer.slice(0, end));
-					this.buffer = this.buffer.slice(end + 1);
-					if (
-						!value ||
-						typeof value !== "object" ||
-						!("id" in value) ||
-						typeof value.id !== "string" ||
-						!("state" in value)
-					)
-						throw new Error("Invalid agent connection response");
-					const waiter = this.waiting.get(value.id);
-					if (value.state === "granted") waiter?.resolve();
-					else if (
-						value.state === "error" &&
-						"message" in value &&
-						typeof value.message === "string"
-					)
-						waiter?.reject(
-							new Error(
-								"Agent operation could not start: concurrent operation limit reached",
-							),
-						);
-					else throw new Error("Invalid agent connection response");
-				}
-			} catch (error) {
-				this.fail(error instanceof Error ? error : new Error(String(error)));
-			}
-		});
-		return socket;
+	}
+
+	private waitingCount(): number {
+		return this.lanes.launch.queue.length + this.lanes.bulk.queue.length;
+	}
+
+	private release(lane: Lane): void {
+		const state = this.lanes[lane];
+		state.active = Math.max(0, state.active - 1);
+		while (state.active < LANE_LIMITS[lane] && state.queue.length > 0) {
+			const next = state.queue.shift()!;
+			state.active += 1;
+			next.resolve();
+		}
 	}
 
 	/** Deadline is for admission only. Execution owns its existing cancellation/timeout. */
@@ -116,66 +51,59 @@ export class CoreAdmission {
 	): Promise<T> {
 		signal?.throwIfAborted();
 		if (this.ended) throw this.ended;
-		if (this.waiting.size >= 64)
-			throw new Error(
-				"Agent operation could not start: concurrent operation limit reached",
-			);
-		const id = randomUUID();
-		const admission = AbortSignal.any([
-			this.lifetime.signal,
-			AbortSignal.timeout(90_000),
-			...(signal ? [signal] : []),
-		]);
-		let socket: Socket | undefined;
-		let resolve!: () => void;
-		let reject!: (error: Error) => void;
-		const granted = new Promise<void>((yes, no) => {
-			resolve = yes;
-			reject = no;
-		});
-		// Register before connection startup: cancellation cannot submit queued work.
-		this.waiting.set(id, { resolve, reject });
-		const abort = () =>
-			reject(
-				new Error(
-					admission.reason?.name === "TimeoutError"
-						? "Agent operation could not start before its deadline"
-						: "Agent operation cancelled before starting",
-					{ cause: admission.reason },
-				),
-			);
-		admission.addEventListener("abort", abort, { once: true });
-		if (admission.aborted) abort();
-		const connecting = (this.connection ??= this.open());
-		void connecting.then(
-			(connection) => {
-				socket = connection;
-				if (!admission.aborted && this.waiting.has(id))
-					socket.write(`${JSON.stringify({ op: "acquire", id, lane })}\n`);
-			},
-			(error: unknown) => {
-				if (this.connection !== connecting) return;
-				this.connection = undefined;
-				for (const waiter of this.waiting.values())
+		const state = this.lanes[lane];
+		if (state.active >= LANE_LIMITS[lane]) {
+			if (this.waitingCount() >= MAX_WAITING)
+				throw new Error(
+					"Agent operation could not start: concurrent operation limit reached",
+				);
+			const admission = AbortSignal.any([
+				this.lifetime.signal,
+				AbortSignal.timeout(ADMISSION_TIMEOUT_MS),
+				...(signal ? [signal] : []),
+			]);
+			let settled = false;
+			await new Promise<void>((resolve, reject) => {
+				const waiter: Waiting = {
+					resolve: () => {
+						if (settled) {
+							this.release(lane);
+							return;
+						}
+						settled = true;
+						admission.removeEventListener("abort", abort);
+						resolve();
+					},
+					reject: (error) => {
+						if (settled) return;
+						settled = true;
+						admission.removeEventListener("abort", abort);
+						reject(error);
+					},
+				};
+				const abort = () => {
+					const index = state.queue.indexOf(waiter);
+					if (index >= 0) state.queue.splice(index, 1);
 					waiter.reject(
 						new Error(
-							"Agent operations could not start. Check Core and local runtime permissions",
-							{ cause: error },
+							admission.reason?.name === "TimeoutError"
+								? "Agent operation could not start before its deadline"
+								: "Agent operation cancelled before starting",
+							{ cause: admission.reason },
 						),
 					);
-			},
-		);
+				};
+				state.queue.push(waiter);
+				admission.addEventListener("abort", abort, { once: true });
+				if (admission.aborted) abort();
+			});
+		} else {
+			state.active += 1;
+		}
 		try {
-			await granted;
-			admission.throwIfAborted();
-			admission.removeEventListener("abort", abort);
-			// Broker failure never retries accepted work. Existing operation owns cleanup.
 			return await execute();
 		} finally {
-			admission.removeEventListener("abort", abort);
-			this.waiting.delete(id);
-			if (socket && !socket.destroyed)
-				socket.write(`${JSON.stringify({ op: "release", id })}\n`);
+			this.release(lane);
 		}
 	}
 }

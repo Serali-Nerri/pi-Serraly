@@ -28,7 +28,6 @@ export const BindingSchema = obj({
 	agentName: str({
 		pattern: "^/[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_-]+)*$",
 	}),
-	legacyAgentName: opt(str({ pattern: "^/root(?:/[a-zA-Z0-9_-]+)*$" })),
 	parentSessionId: opt(nativeId),
 	ownerFolder: str({ minLength: 1 }),
 	databasePath: str({ minLength: 1 }),
@@ -80,15 +79,9 @@ export function parseBinding(value: unknown): BoardBinding {
 	const saved = value as BoardBinding;
 	assertSessionIdentity(saved.sessionId, saved.rootSessionId);
 	const agentName = `/${saved.sessionId}`;
-	if (saved.agentName !== agentName && !/^\/root(?:\/|$)/.test(saved.agentName))
+	if (saved.agentName !== agentName)
 		throw new Error("Board agent reference does not match its native session");
-	return {
-		...saved,
-		agentName,
-		...(saved.agentName !== agentName && !saved.legacyAgentName
-			? { legacyAgentName: saved.agentName }
-			: {}),
-	};
+	return { ...saved, agentName };
 }
 export function binding(ctx: ExtensionContext): BoardBinding {
 	const sessionId = ctx.sessionManager.getSessionId();
@@ -139,18 +132,7 @@ export function members(ctx: ExtensionContext): BoardBinding[] {
 		if (value.rootSessionId === own.sessionId && value.boardId === own.boardId)
 			found.set(value.sessionId, value);
 	}
-	const directory = [...found.values()];
-	return directory.map((member) => {
-		if (member.parentSessionId || !member.legacyAgentName) return member;
-		const path = member.legacyAgentName;
-		const parent = directory.find(
-			(entry) =>
-				(entry.legacyAgentName ??
-					(entry.sessionId === own.rootSessionId ? "/root" : undefined)) ===
-				path.slice(0, path.lastIndexOf("/")),
-		);
-		return parent ? { ...member, parentSessionId: parent.sessionId } : member;
-	});
+	return [...found.values()];
 }
 export function saveMember(pi: ExtensionAPI, value: BoardBinding) {
 	pi.appendEntry(MEMBER, value);

@@ -1,4 +1,3 @@
-import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import {
@@ -13,7 +12,6 @@ import {
 	writeSettingsFile as writeDocument,
 } from "../settings-file.js";
 
-const LEGACY_CONFIG_FILE = "pi-shepherdr.json";
 export type BoardScope = "session" | "folder" | "global";
 export type BoardMode = "off" | "on" | "server";
 export interface BoardServerConfig {
@@ -86,41 +84,8 @@ function boardConfigPaths(folder: string, filename = COMMS_SETTINGS_FILE) {
 	};
 }
 
-export function migrateBoardSettings(folder: string, trusted: boolean): void {
-	const paths = boardConfigPaths(folder);
-	const legacy = boardConfigPaths(folder, LEGACY_CONFIG_FILE);
-	for (const scope of ["global", "folder"] as const) {
-		const path = paths[scope];
-		const previousPath = legacy[scope];
-		if (!path || (scope === "folder" && !trusted)) continue;
-		const current = readDocument(path);
-		const previous =
-			previousPath && previousPath !== path ? readDocument(previousPath) : {};
-		const oldBoard = previous["board"];
-		if (
-			!object(oldBoard) &&
-			(scope !== "global" || current["board"] !== undefined)
-		)
-			continue;
-		const newBoard = current["board"];
-		const merged = {
-			...(scope === "global" ? { enabledGlobally: object(oldBoard) } : {}),
-			...(object(oldBoard) ? oldBoard : {}),
-			...(object(newBoard) ? newBoard : {}),
-		};
-		const updated = { ...current, board: merged };
-		readMode(path, scope, updated);
-		writeDocument(path, updated);
-		if (!previousPath || !object(oldBoard)) continue;
-		delete previous["board"];
-		if (Object.keys(previous).length) writeDocument(previousPath, previous);
-		else rmSync(previousPath, { force: true });
-	}
-}
-
 export function readBoardConfig(folder: string) {
 	const paths = boardConfigPaths(folder);
-	const legacy = boardConfigPaths(folder, LEGACY_CONFIG_FILE);
 	const globalDoc = readDocument(paths.global);
 	const globalMode = readMode(paths.global, "global", globalDoc);
 	const folderDoc = paths.folder ? readDocument(paths.folder) : undefined;
@@ -128,13 +93,10 @@ export function readBoardConfig(folder: string) {
 		paths.folder && folderDoc
 			? readMode(paths.folder, "folder", folderDoc)
 			: undefined;
-	const mode: BoardMode | undefined =
-		folderMode ??
-		(legacy.folder ? readMode(legacy.folder, "folder") : undefined);
 	return {
 		paths,
-		folder: mode === undefined ? undefined : mode !== "off",
-		folderMode: mode,
+		folder: folderMode === undefined ? undefined : folderMode !== "off",
+		folderMode,
 		global: (globalMode ?? "off") !== "off",
 		globalMode: globalMode ?? "off",
 		server:

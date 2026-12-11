@@ -37,7 +37,7 @@ export function adaptToolForCodeMode<
 >(
 	tool: ToolDefinition<TParams, TDetails, TState>,
 	options: (
-		| { discovery: "help"; usage?: string }
+		| { discovery: "empty"; usage?: string }
 		| { discovery?: undefined; usage: string }
 	) & {
 		blocking?: boolean | ((input: unknown) => boolean);

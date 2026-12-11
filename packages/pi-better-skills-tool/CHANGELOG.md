@@ -1,5 +1,9 @@
 # @howaboua/pi-better-skills-tool
 
+## 0.0.18
+
+- Clarified session-start skill loading guidance and updated Code Mode integration for Codex Conversion 5.3.
+
 ## 0.0.17
 
 - Call `skills` without arguments to see the catalog and usage. The `help` command is no longer accepted.

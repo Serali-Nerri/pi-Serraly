@@ -59,7 +59,7 @@ export async function resolveWindowsNpmCli({
 	);
 }
 
-export function parseExactNpmImport(specifier: string): {
+function parseExactNpmImport(specifier: string): {
 	name: string;
 	version: string;
 	subpath: string;

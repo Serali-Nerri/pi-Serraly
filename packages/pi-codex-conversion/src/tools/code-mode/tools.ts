@@ -114,7 +114,7 @@ export async function registerCodeModeTools(
 	pi: ExtensionAPI,
 	options: RegisterCodeModeToolsOptions,
 ): Promise<CodeModeRegistration> {
-	const runtime = await getOrCreateRuntime(pi);
+	const runtime = getOrCreateRuntime(pi);
 	const providerId = runtime.addProvider(options);
 	let active = true;
 	return {
@@ -139,59 +139,24 @@ export async function registerCodeModeTools(
 	};
 }
 
-async function getOrCreateRuntime(
-	pi: ExtensionAPI,
-): Promise<SharedCodeModeRuntime> {
+function getOrCreateRuntime(pi: ExtensionAPI): SharedCodeModeRuntime {
 	const state = pi.events as typeof pi.events & {
-		[REGISTRATION_KEY]?: CodeModeProcessState | SharedCodeModeRuntime;
+		[REGISTRATION_KEY]?: CodeModeProcessState;
 	};
-	const existing = state[REGISTRATION_KEY];
-	const processState = isProcessState(existing)
-		? existing
-		: await replaceLegacyState(existing);
-	state[REGISTRATION_KEY] = processState;
+	let processState = state[REGISTRATION_KEY];
+	if (!processState) {
+		processState = {
+			runtime: new SharedCodeModeRuntime(),
+			boundApis: new WeakSet(),
+		};
+		state[REGISTRATION_KEY] = processState;
+	}
 	if (!processState.boundApis.has(pi)) {
 		processState.boundApis.add(pi);
-		const preparePublicTools = registerPublicCodeModeTools(
-			pi,
-			processState.runtime,
-		);
-		registerCodeModeEvents(pi, processState.runtime, preparePublicTools);
+		const publicTools = registerPublicCodeModeTools(pi, processState.runtime);
+		registerCodeModeEvents(pi, processState.runtime, publicTools);
 	}
 	return processState.runtime;
-}
-
-function isProcessState(value: unknown): value is CodeModeProcessState {
-	return Boolean(
-		value &&
-		typeof value === "object" &&
-		"runtime" in value &&
-		isSharedRuntime(value.runtime) &&
-		"boundApis" in value &&
-		value.boundApis instanceof WeakSet,
-	);
-}
-
-async function replaceLegacyState(
-	legacy: unknown,
-): Promise<CodeModeProcessState> {
-	// 2.2.0 stored the runtime directly and retained stale providers across reloads.
-	if (isSharedRuntime(legacy)) await legacy.shutdownHost();
-	return {
-		runtime: new SharedCodeModeRuntime(),
-		boundApis: new WeakSet(),
-	};
-}
-
-function isSharedRuntime(value: unknown): value is SharedCodeModeRuntime {
-	return Boolean(
-		value &&
-		typeof value === "object" &&
-		"providers" in value &&
-		value.providers instanceof Map &&
-		"shutdownHost" in value &&
-		typeof value.shutdownHost === "function",
-	);
 }
 
 function customToolsDocumentationPath(): string {

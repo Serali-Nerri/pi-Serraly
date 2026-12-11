@@ -1,18 +1,5 @@
 export type ActionType = "add" | "delete" | "update";
 
-export interface Chunk {
-	origIndex: number;
-	delLines: string[];
-	insLines: string[];
-}
-
-export interface PatchAction {
-	type: ActionType;
-	newFile?: string | undefined;
-	chunks: Chunk[];
-	movePath?: string | undefined;
-}
-
 export interface ParsedPatchAction {
 	type: ActionType;
 	path: string;
@@ -24,7 +11,6 @@ export interface ParsedPatchAction {
 export interface ParserState {
 	lines: string[];
 	index: number;
-	fuzz: number;
 }
 
 export interface ExecutePatchResult {

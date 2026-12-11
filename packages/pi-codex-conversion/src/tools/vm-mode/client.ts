@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { CodeModeDelegateRuntime } from "../code-mode/delegate-runtime.ts";
 import {
-	formatCodeModeToolHelp,
+	formatCodeModeToolContract,
 	isCodeModeToolListed,
 } from "../code-mode/execution-prompt.ts";
 import {
@@ -123,28 +123,14 @@ export class VmCodeClient implements CodeModeExecutionClient {
 			cell.context,
 			new Map(tools.map((tool) => [tool.name, tool])),
 		);
-		const abort = () => {
-			void this.stop(
-				execution,
-				"VM Code was cancelled and dropped conversation bindings. The next exec starts fresh",
-			);
-		};
-		signal?.addEventListener("abort", abort, { once: true });
-		execution.done = this.run(execution, definitions).finally(() =>
-			signal?.removeEventListener("abort", abort),
+		execution.done = this.run(execution, definitions);
+		return this.observeWithAbort(
+			execution,
+			directToolYieldTime(parsed.code, tools) ??
+				parsed.yieldTimeMs ??
+				DEFAULT_EXEC_YIELD_MS,
+			signal,
 		);
-		try {
-			return await this.observe(
-				execution,
-				directToolYieldTime(parsed.code, tools) ??
-					parsed.yieldTimeMs ??
-					DEFAULT_EXEC_YIELD_MS,
-				signal,
-			);
-		} catch (error) {
-			if (execution.stopping) await execution.stopping;
-			throw error;
-		}
 	}
 
 	async wait(
@@ -153,7 +139,7 @@ export class VmCodeClient implements CodeModeExecutionClient {
 		context: ToolExecutionContext,
 		signal?: AbortSignal,
 	): Promise<RuntimeResponse> {
-		return this.withConversation(context, undefined, () =>
+		return this.withConversation(context, signal, () =>
 			this.waitBound(id, yieldTimeMs, context, signal),
 		);
 	}
@@ -177,16 +163,7 @@ export class VmCodeClient implements CodeModeExecutionClient {
 			setBlocked: (key, blocked) => execution.cell.setBlocked(key, blocked),
 		};
 		this.delegate.updateCellContext(id, execution.cell.context);
-		const abort = () => {
-			void this.stop(
-				execution,
-				"VM Code was cancelled and dropped conversation bindings. The next exec starts fresh",
-			);
-		};
-		if (signal?.aborted) abort();
-		else signal?.addEventListener("abort", abort, { once: true });
-		void execution.done.then(() => signal?.removeEventListener("abort", abort));
-		return this.observe(execution, yieldTimeMs, signal);
+		return this.observeWithAbort(execution, yieldTimeMs, signal);
 	}
 
 	async terminate(
@@ -395,6 +372,31 @@ export class VmCodeClient implements CodeModeExecutionClient {
 		await execution.stopping;
 	}
 
+	private async observeWithAbort(
+		execution: Execution,
+		ms: number,
+		signal?: AbortSignal,
+	): Promise<RuntimeResponse> {
+		const abort = () => {
+			void this.stop(
+				execution,
+				"VM Code was cancelled and dropped conversation bindings. The next exec starts fresh",
+			);
+		};
+		if (signal?.aborted) abort();
+		else signal?.addEventListener("abort", abort, { once: true });
+		try {
+			return await this.observe(execution, ms, signal);
+		} catch (error) {
+			if (execution.stopping) await execution.stopping;
+			if (this.active === execution) this.active = undefined;
+			this.delegate.closeCell(execution.cell.id);
+			throw error;
+		} finally {
+			signal?.removeEventListener("abort", abort);
+		}
+	}
+
 	private async observe(
 		execution: Execution,
 		ms: number,
@@ -435,7 +437,7 @@ function toolDefinitions(tools: CodeModeToolDefinition[]): VmTool[] {
 		name: tool.name,
 		exposed: codeModeGlobalName(tool.name),
 		...(isCodeModeToolListed(tool)
-			? { description: formatCodeModeToolHelp(tool) }
+			? { description: formatCodeModeToolContract(tool) }
 			: {}),
 		...("textOutput" in tool && tool.textOutput
 			? { output: tool.textOutput }

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import {
+	rollbackCreatedLocation,
 	type StartAgentParams,
 	type StartedAgent,
 	UnstartedAgentLaunchError,
 } from "../launch-contract.js";
-import { rollbackCreatedLocation } from "../launch-location.js";
 import type { CoreConnection } from "./backend.js";
 import { piExecutable } from "./pi-executable.mjs";
 import { object } from "./protocol.js";

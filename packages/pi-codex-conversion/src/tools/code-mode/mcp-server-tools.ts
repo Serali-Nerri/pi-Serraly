@@ -1,6 +1,6 @@
 import type { ToolNamespace } from "@earendil-works/pi-coding-agent";
 import { compile, obj, opt, str } from "@earendil-works/pi-schema";
-import { formatCodeModeToolHelp } from "./execution-prompt.ts";
+import { formatCodeModeToolContract } from "./execution-prompt.ts";
 import { codeModeGlobalName } from "./tool-identity.ts";
 import type {
 	CodeModeToolDefinition,
@@ -128,7 +128,7 @@ function createServerTool(
 					`Unknown MCP tool ${JSON.stringify(params.tool)}. List the available tools with ${call}().`,
 				);
 			if (params.args === undefined)
-				return formatCodeModeToolHelp({
+				return formatCodeModeToolContract({
 					...member,
 					usage: `${call}({tool: ${JSON.stringify(params.tool)}, args})`,
 					namespace: undefined,

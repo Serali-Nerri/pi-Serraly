@@ -31,6 +31,10 @@ export class CodeModeHostSession {
 		});
 	}
 
+	get running(): boolean {
+		return this.connection.running;
+	}
+
 	async start(): Promise<void> {
 		if (this.ready) return this.ready;
 		const ready = this.startSession();

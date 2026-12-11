@@ -3,8 +3,9 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { SESSION_REF } from "@howaboua/agent-comms-core";
+import { postCommsServerJson, requireCommsServer } from "../../comms-server.js";
+import type { BoardServerConfig } from "../config.js";
 import { type BoardParams, MUTATIONS } from "../contract.js";
-import { type BoardServerConfig, resolvePiBoardServer } from "../config.js";
 
 const POST_ID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -49,56 +50,20 @@ function sessionKey(
 	return JSON.stringify([server.url, boardId ?? "", sessionId]);
 }
 
-async function postJson<T>(
+function postJson<T>(
 	server: BoardServerConfig,
 	path: string,
 	body: unknown,
 	signal?: AbortSignal,
 ): Promise<T> {
-	const headers: Record<string, string> = {
-		"Content-Type": "application/json",
-	};
-	if (server.token) headers["Authorization"] = `Bearer ${server.token}`;
-	const timeout = AbortSignal.timeout(30_000);
-	const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
-	const response = await fetch(`${server.url}${path}`, {
-		method: "POST",
-		headers,
-		body: JSON.stringify(body),
-		signal: combined,
-	});
-	const text = await response.text();
-	let data: unknown;
-	try {
-		data = text ? JSON.parse(text) : {};
-	} catch {
-		throw new Error(
-			`Board server returned non-JSON response (${response.status})`,
-		);
-	}
-	if (!response.ok) {
-		const message =
-			data &&
-			typeof data === "object" &&
-			"error" in data &&
-			typeof data.error === "string"
-				? data.error
-				: `Board server error (${response.status})`;
-		throw new Error(message);
-	}
-	return data as T;
+	return postCommsServerJson<T>(server, path, body, signal, "Board server");
 }
 
 export class PiServerBoardClient {
 	private readonly sessions = new Map<string, string>();
 
 	requireServer(ctx: ExtensionContext): BoardServerConfig {
-		const server = resolvePiBoardServer(ctx.sessionManager.getCwd());
-		if (!server)
-			throw new Error(
-				"Comms server is not configured. Run `agent-comms setup` or set board.server in pi-agent-comms.json.",
-			);
-		return server;
+		return requireCommsServer(ctx);
 	}
 
 	private async ensureSessionRef(

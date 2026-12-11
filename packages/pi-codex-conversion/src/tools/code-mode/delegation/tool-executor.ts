@@ -109,10 +109,11 @@ export class DelegateToolExecutor {
 							output: OpaqueToolOutput,
 							images: RuntimeContentItem[],
 						) => {
-							this.results.reserveOpaqueCall(cellId);
-							const pending = this.results.hasOpaqueResults(cellId);
+							const eagerCleared =
+								!context.resolveOpaqueScope &&
+								!this.results.hasOpaqueResults(cellId);
 							if (
-								!pending ||
+								eagerCleared ||
 								controller.signal.aborted ||
 								this.cells.context(cellId)?.opaqueScope !==
 									context.opaqueScope ||
@@ -122,6 +123,8 @@ export class DelegateToolExecutor {
 								throw new Error(
 									"Remote operation executed; delivery cancelled. Check completed results before retrying.",
 								);
+							if (context.resolveOpaqueScope)
+								this.results.reserveOpaqueCall(cellId);
 							this.results.captureOpaqueResult(cellId, output, images);
 						},
 					}

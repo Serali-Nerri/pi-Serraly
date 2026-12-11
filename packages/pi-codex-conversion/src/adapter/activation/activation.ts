@@ -18,6 +18,7 @@ import {
 	NESTED_ADAPTER_TOOL_NAMES,
 	REPLACED_PI_TOOL_NAMES,
 	STATUS_KEY,
+	VIEW_IMAGE_TOOL_NAME,
 } from "./tool-set.ts";
 
 export function syncAdapter(
@@ -67,6 +68,9 @@ function enableAdapter(
 		pi.getActiveTools(),
 		extensionTools,
 	);
+	const viewMediaActive =
+		projectedTools.includes("view_media") ||
+		extensionTools.tools.some((tool) => tool.name === "view_media");
 	let tools = projectedTools;
 	if (changed) {
 		// A restored Code selection carries its own optional tools, even before
@@ -87,6 +91,7 @@ function enableAdapter(
 			plan.toolNames,
 			plan.nestedToolNames.filter(
 				(name) =>
+					!(viewMediaActive && name === VIEW_IMAGE_TOOL_NAME) &&
 					state.availableToolNames?.includes(name) &&
 					(migrateLegacySelection ||
 						(hadExecLoadout
@@ -96,6 +101,17 @@ function enableAdapter(
 			),
 			stripAdapterTools(projectedTools, owned),
 		);
+	}
+	if (viewMediaActive) {
+		tools = tools.filter((name) => name !== VIEW_IMAGE_TOOL_NAME);
+		state.viewImageDeferredForViewMedia = true;
+	} else if (state.viewImageDeferredForViewMedia) {
+		delete state.viewImageDeferredForViewMedia;
+		if (
+			state.availableToolNames?.includes(VIEW_IMAGE_TOOL_NAME) &&
+			!tools.includes(VIEW_IMAGE_TOOL_NAME)
+		)
+			tools = mergeToolNames(tools, [VIEW_IMAGE_TOOL_NAME]);
 	}
 	state.adapterOwnedToolNames = plan.ownedToolNames;
 	state.appliedRuntimeKind = plan.kind;
@@ -143,6 +159,7 @@ function disableAdapter(
 	delete state.appliedRuntimeToolNames;
 	delete state.appliedActiveToolNames;
 	delete state.hiddenCodeModeToolNames;
+	delete state.viewImageDeferredForViewMedia;
 	if (ctx.hasUI)
 		ctx.ui.setStatus(
 			STATUS_KEY,

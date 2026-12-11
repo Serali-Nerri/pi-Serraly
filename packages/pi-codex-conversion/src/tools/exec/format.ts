@@ -16,6 +16,13 @@ export function formatRunningShellGuidance(
 }
 
 export function formatUnifiedExecResult(result: UnifiedExecResult): string {
+	if (
+		result.exit_code === 0 &&
+		result.session_id === undefined &&
+		!result.truncated
+	) {
+		return result.output || "Exit code: 0";
+	}
 	const sections: string[] = [];
 
 	if (result.exit_code !== undefined) {

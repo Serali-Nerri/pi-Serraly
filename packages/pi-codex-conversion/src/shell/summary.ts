@@ -2,9 +2,22 @@ import {
 	parseCommandString,
 	type ParsedShellCommand,
 } from "./parse-command.ts";
-import type { CommandSummary, ShellAction } from "./types.ts";
 
-export type { CommandSummary, ShellAction } from "./types.ts";
+export type ShellAction =
+	| { kind: "read"; command: string; name: string; path: string }
+	| { kind: "list"; command: string; path?: string | undefined }
+	| {
+			kind: "search";
+			command: string;
+			query?: string | undefined;
+			path?: string | undefined;
+	  }
+	| { kind: "run"; command: string };
+
+export interface CommandSummary {
+	maskAsExplored: boolean;
+	actions: ShellAction[];
+}
 
 export function summarizeShellCommand(command: string): CommandSummary {
 	const actions = parseCommandString(command).map(parsedToAction);

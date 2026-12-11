@@ -5,8 +5,6 @@
 		"index.ts",
 		"src/**/*.ts",
 		"src/remote/shepherdr-peer.mjs",
-		"src/core/admission-broker.mjs",
-		"src/core/admission-owner.mjs",
 		"src/core/focus-channel-helper.mjs"
 	]
 }

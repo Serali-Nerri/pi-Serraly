@@ -1,7 +1,4 @@
-import {
-	type ExtensionContext,
-	getSettingsListTheme,
-} from "@earendil-works/pi-coding-agent";
+import { getSettingsListTheme } from "@earendil-works/pi-coding-agent";
 import { SettingsList } from "@earendil-works/pi-tui";
 import {
 	IDLE_MINUTES,
@@ -10,7 +7,7 @@ import {
 	type NotesSettings,
 	ROLLOVER_TAILS,
 } from "./settings.js";
-import { TASK_BOUNDARY_PRESETS, taskBoundaryLabel } from "./task-boundary.js";
+import { TASK_BOUNDARY_PRESETS, taskBoundaryLabel } from "./window-message.js";
 
 export type NotesSettingsAction =
 	| "close"
@@ -26,7 +23,6 @@ const ROLLOVER_TAIL_LABELS = {
 } as const;
 
 export function createNotesSettingsControls(
-	ctx: ExtensionContext,
 	options: {
 		settings: () => NotesSettings;
 		settingsPath: string;
@@ -135,10 +131,7 @@ export function createNotesSettingsControls(
 				description:
 					"Remind the agent to start a fresh window between tasks once usage reaches this threshold. Only for windows larger than 272k tokens. Set taskBoundaryReminder in the notes settings JSON for a custom token count (0 disables).",
 				currentValue: taskBoundaryLabel(settings.taskBoundaryReminder),
-				values: [
-					...TASK_BOUNDARY_PRESETS.map(taskBoundaryLabel),
-					"custom (edit JSON)",
-				],
+				values: TASK_BOUNDARY_PRESETS.map(taskBoundaryLabel),
 			},
 			{
 				id: "idle",
@@ -181,14 +174,6 @@ export function createNotesSettingsControls(
 				return;
 			}
 			const current = options.settings();
-			if (id === "taskBoundaryReminder" && value === "custom (edit JSON)") {
-				ctx.ui.notify(
-					`Set taskBoundaryReminder to a positive whole token count in ${options.settingsPath}, then reload Pi. 0 is off.`,
-					"info",
-				);
-				list.updateValue(id, taskBoundaryLabel(current.taskBoundaryReminder));
-				return;
-			}
 			const save = (settings: NotesSettings) =>
 				done({ settings, selected: id });
 			if (id === "active")

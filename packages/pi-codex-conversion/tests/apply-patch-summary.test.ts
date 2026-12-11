@@ -24,9 +24,9 @@ import {
 	ExecutePatchError,
 	type ExecutePatchResult,
 } from "../src/patch/types.ts";
-import { getBundledApplyPatchBinaryPath } from "../src/tools/apply-patch/binary.ts";
 import { executePatchWithRust } from "../src/tools/apply-patch/executor.ts";
 import { createApplyPatchTool } from "../src/tools/apply-patch/tool.ts";
+import { getBundledToolBinaryPath } from "../src/tools/native/binary.ts";
 import { parseSingleJsonLine } from "../src/tools/native/runner.ts";
 
 const before = "old-line-marker";
@@ -67,7 +67,7 @@ function temporaryDirectory(t: TestContext) {
 }
 
 function shippedBinary(): string {
-	const binary = getBundledApplyPatchBinaryPath();
+	const binary = getBundledToolBinaryPath("apply_patch");
 	assert.ok(
 		binary && existsSync(binary),
 		"expected shipped apply_patch binary for this platform",
@@ -131,8 +131,8 @@ test(
 			wrapper,
 			[
 				"#!/usr/bin/env node",
-				"const { appendFileSync } = require('node:fs');",
-				"const { spawnSync } = require('node:child_process');",
+				"import { appendFileSync } from 'node:fs';",
+				"import { spawnSync } from 'node:child_process';",
 				"appendFileSync(" +
 					JSON.stringify(marker) +
 					", process.env.PI_APPLY_PATCH_JSON + '\\n');",
@@ -240,11 +240,18 @@ test(
 				signal: t.signal,
 			});
 		};
-		for (const reply of ["{ malformed", '{"status":"success","result":{}}']) {
-			await assert.rejects(execute(reply, 0), {
-				message: "apply_patch failed due to an internal tool error",
-			});
-		}
+		await assert.rejects(execute("{ malformed", 0), (error: unknown) => {
+			assert.ok(error instanceof Error);
+			assert.equal(
+				error.message,
+				"apply_patch failed due to an internal tool error",
+			);
+			assert.ok(error.cause instanceof SyntaxError);
+			return true;
+		});
+		await assert.rejects(execute('{"status":"success","result":{}}', 0), {
+			message: "apply_patch failed due to an internal tool error",
+		});
 		const partial: ExecutePatchResult = {
 			changedFiles: ["created.txt"],
 			createdFiles: ["created.txt"],
@@ -270,6 +277,8 @@ test(
 					assert.ok(error instanceof ExecutePatchError);
 					assert.equal(error.message, "fixture error");
 					assert.deepEqual(error.result, partial);
+					assert.equal(error.failures.length, 1);
+					assert.equal(error.failures[0]?.action.path, "note.txt");
 					return true;
 				},
 			);

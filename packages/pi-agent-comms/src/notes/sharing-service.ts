@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
+	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 import {
 	CONTEXT_AGENT_ENTRY,
@@ -12,17 +13,37 @@ import {
 	parseContextAgentBinding,
 } from "./agent-identity.js";
 import { createAttachmentSharing } from "./attachment-sharing.js";
-import { bindingStartupEntries } from "./binding-startup.js";
 import type { NotesOwner } from "./bridge.js";
 import {
 	CONTEXT_SHARING_AVAILABLE,
 	CONTEXT_SHARING_REQUEST,
+	type ContextFamilyBindingOptions,
 	type ContextRouter,
 	type ContextSharingService,
 	type SavedSessionLoader,
 	type SharedContextRequest,
 	type SharedContextResult,
 } from "./context-sharing.js";
+
+function bindingStartupEntries(
+	ctx: ExtensionContext,
+	options?: ContextFamilyBindingOptions,
+): SessionEntry[] {
+	const entries = ctx.sessionManager.getEntries();
+	if (!options?.fork) return entries;
+	const id = options.fork.lastInheritedEntryId;
+	const boundary = entries.findIndex((entry) => entry.id === id);
+	if (
+		!ctx.sessionManager.getHeader()?.parentSession ||
+		typeof id !== "string" ||
+		!id ||
+		boundary < 0
+	)
+		throw new Error(
+			"Fork family binding requires an inherited entry boundary in a new native fork",
+		);
+	return entries.slice(boundary + 1);
+}
 
 export function registerContextSharingService(
 	pi: ExtensionAPI,

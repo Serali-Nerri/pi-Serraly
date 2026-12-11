@@ -67,7 +67,7 @@ export function createModelRoles(
 		const content = config.roles.length
 			? [
 					heading,
-					'Roles set focus, not permissions. No approval needed to switch or continue in-scope work. Substantial next phase clearly fits another configured role better→SHOULD switch before starting. Small remainder, brief detour or no better fit→MAY stay. MUST save decisions, evidence paths and next step immediately before new_context({role:"name"}). Omit role→keep role.',
+					'Roles set focus and clean cross-model handoffs, not permissions. No approval needed to switch or continue in-scope work. Substantial next phase fits another role better→SHOULD switch via new_context({role:"name"}) before starting; subagents MAY also switch roles in place on request. Small remainder/brief detour→MAY stay. MUST save decisions, evidence paths and next step before new_context({role:"name"}). Omit role→keep role.',
 					...config.roles.map((role) => `- ${role.id}: ${role.description}`),
 				].join("\n")
 			: `${heading}\nNo roles available. Call new_context without role.`;

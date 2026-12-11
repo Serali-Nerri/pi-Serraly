@@ -69,8 +69,7 @@ const request = compile(parameters);
 export const modelsTool = defineTool({
 	name: "models",
 	label: "Models",
-	description:
-		"Classify inputs and generate images; tools.models({}) shows arguments and available models",
+	description: "Classify inputs and generate images",
 	defaultActive: false,
 	parameters,
 	prepareArguments(input) {

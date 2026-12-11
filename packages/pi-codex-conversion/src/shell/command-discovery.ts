@@ -87,7 +87,9 @@ export function summarizeDiscoveryCommand(
 		]);
 		const nonFlags = candidates.filter((token) => !token.startsWith("-"));
 		if (hasFilesFlag) return listCommand(mainCommand, nonFlags[0]);
-		return searchCommand(mainCommand, nonFlags[0]!, nonFlags[1]);
+		return nonFlags[0]
+			? searchCommand(mainCommand, nonFlags[0], nonFlags[1])
+			: unknownCommand(mainCommand);
 	}
 	if (head === "git") {
 		const [subcommand, ...subtail] = tail;
@@ -129,7 +131,9 @@ export function summarizeDiscoveryCommand(
 			"--path-to-ignore",
 		]);
 		const nonFlags = candidates.filter((token) => !token.startsWith("-"));
-		return searchCommand(mainCommand, nonFlags[0]!, nonFlags[1]);
+		return nonFlags[0]
+			? searchCommand(mainCommand, nonFlags[0], nonFlags[1])
+			: unknownCommand(mainCommand);
 	}
 	return undefined;
 }
@@ -179,7 +183,8 @@ function parseGrepLike(
 		operands.push(arg);
 	}
 	const hasPattern = pattern !== undefined;
-	const query = pattern ?? operands[0]!;
+	const query = pattern ?? operands[0];
+	if (!query) return unknownCommand(mainCommand);
 	const pathIndex = hasPattern ? 0 : 1;
 	return searchCommand(mainCommand, query, operands[pathIndex]);
 }

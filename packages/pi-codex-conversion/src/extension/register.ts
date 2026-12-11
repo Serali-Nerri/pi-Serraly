@@ -20,6 +20,12 @@ export async function registerCodexConversion(pi: ExtensionAPI): Promise<void> {
 	registerApplyPatchDisplayBroker(pi);
 	const runtime = createCodexExtensionRuntime(pi);
 	const codeMode = await registerCodexCodeMode(pi, runtime);
+	let disposed = false;
+	let hostSwitchGeneration = 0;
+	pi.on("session_shutdown", () => {
+		disposed = true;
+		hostSwitchGeneration += 1;
+	});
 	try {
 		const tools = registerCodexTools(pi, runtime);
 		const ui = registerCodexUi(pi, runtime);
@@ -36,14 +42,23 @@ export async function registerCodexConversion(pi: ExtensionAPI): Promise<void> {
 			tools.applyConfig(config);
 			ui.renderBackgroundWidget();
 			if (executionModeChanged) {
+				const generation = ++hostSwitchGeneration;
 				void codeMode
 					.shutdownHost()
-					.then(() => prepareExecutionHost(codeMode, ctx))
+					.then(() => {
+						if (disposed || generation !== hostSwitchGeneration) return;
+						prepareExecutionHost(codeMode, ctx, () => disposed);
+					})
 					.catch((error: unknown) => {
-						ctx.ui.notify(
-							`Could not switch execution mode: ${error instanceof Error ? error.message : String(error)}`,
-							"warning",
-						);
+						if (disposed) return;
+						try {
+							ctx.ui.notify(
+								`Could not switch execution mode: ${error instanceof Error ? error.message : String(error)}`,
+								"warning",
+							);
+						} catch {
+							// Context may already be stale during reload/shutdown.
+						}
 					});
 			}
 		});

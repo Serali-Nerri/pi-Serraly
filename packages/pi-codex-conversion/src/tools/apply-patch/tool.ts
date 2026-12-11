@@ -21,6 +21,11 @@ import {
 import { formatPatchTarget } from "./rendering.ts";
 import { executePatchWithRust } from "./executor.ts";
 import {
+	addContextRecovery,
+	buildPartialFailureMessage,
+	diagnosePatchCause,
+} from "./failure-diagnostics.ts";
+import {
 	isApplyPatchToolDetails,
 	markApplyPatchFailure,
 	markApplyPatchPartialFailure,
@@ -35,7 +40,7 @@ const APPLY_PATCH_PARAMETERS = obj(
 	{
 		input: str({
 			description:
-				"*** Begin Patch / *** End Patch; Add/Update/Delete File sections. *** Move to: path immediately follows its Update File header; requires a nonempty @@ hunk (one unchanged context line for pure moves). Hunks MUST follow file order and MUST NOT overlap, including context; merge overlapping hunks. Indentation is literal",
+				"*** Begin Patch / *** End Patch; Add (+ on every line)/Update/Delete File sections. *** Move to: path immediately follows its Update File header; requires a nonempty @@ hunk (one unchanged context line for pure moves). Hunks MUST follow file order and MUST NOT overlap, including context; merge overlapping hunks. Indentation is literal",
 		}),
 	},
 	{ open: true },
@@ -145,57 +150,6 @@ async function withTouchedFileMutationQueues<T>(
 	return run(0);
 }
 
-function buildPartialFailureMessage(
-	result: ExecutePatchResult,
-	failedTargetSummary: string,
-	cause: string,
-): string {
-	const lines = [
-		failedTargetSummary
-			? `apply_patch partially failed while patching ${failedTargetSummary}`
-			: "apply_patch partially failed",
-	];
-	if (result.changedFiles.length > 0) {
-		lines.push(`Changed paths: ${result.changedFiles.join(", ")}`);
-	}
-	lines.push(
-		result.fuzz > 0
-			? "Change details may be incomplete. Inspect affected paths before retrying unfinished edits."
-			: failedTargetSummary
-				? "Later sections did not run. MUST inspect the failed target before retrying unfinished edits."
-				: "Later sections did not run. Inspect the failed target before retrying unfinished edits.",
-		cause,
-	);
-	return lines.join("\n");
-}
-
-function expectedContextPreview(cause: string): string | undefined {
-	if (!cause.startsWith("Failed to find expected lines")) return undefined;
-	return cause
-		.split("\n")
-		.slice(1)
-		.find((line) => line.trim().length > 0)
-		?.trim();
-}
-
-function summarizePatchCause(cause: string): string {
-	const preview = expectedContextPreview(cause);
-	if (preview === undefined) return cause;
-	return preview
-		? `${cause.split("\n", 1)[0]}\nExpected near: ${preview}`
-		: cause.split("\n", 1)[0]!;
-}
-
-function addContextRecovery(
-	message: string,
-	cause: string,
-	failedTargets: string[],
-): string {
-	if (expectedContextPreview(cause) === undefined) return message;
-	const target = failedTargets.join(", ") || "the failed file";
-	return `${message}\nRecovery: MUST read ${target} and retry only the failed edit against current contents`;
-}
-
 function describeFailedActions(
 	error: ExecutePatchError,
 	cwd: string,
@@ -290,8 +244,6 @@ export function createApplyPatchTool(
 				0,
 				0,
 			);
-		if (!isApplyPatchToolDetails(result.details)) return new Container();
-		if (result.details.status === "partial_failure") return new Container();
 		return new Container();
 	};
 	return {
@@ -329,7 +281,12 @@ export function createApplyPatchTool(
 					const partial = error.hasPartialSuccess();
 					const failedTargets = describeFailedActions(error, ctx.cwd);
 					const failedTargetSummary = failedTargets.join(", ");
-					const cause = summarizePatchCause(error.message);
+					const { cause, hasActualSnippet } = await diagnosePatchCause({
+						cwd: ctx.cwd,
+						patchText: typedParams.patchText,
+						cause: error.message,
+						failedPaths: error.failures.map(({ action }) => action.path),
+					});
 					if (partial) {
 						const recoveryMessage = buildPartialFailureMessage(
 							error.result,
@@ -349,6 +306,7 @@ export function createApplyPatchTool(
 							isError: true,
 						});
 						return {
+							isError: true,
 							content: [{ type: "text", text: recoveryMessage }],
 							details,
 						};
@@ -360,6 +318,7 @@ export function createApplyPatchTool(
 						rawMessage,
 						error.message,
 						failedTargets,
+						hasActualSnippet,
 					);
 					markApplyPatchFailure(toolCallId, "failed", failedTargets);
 					recordApplyPatchDisplayOutcome(toolCallId, {

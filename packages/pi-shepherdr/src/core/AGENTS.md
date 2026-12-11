@@ -8,5 +8,5 @@
 - Voice focus private helper, isolated from Notes payloads. App verifies window on target Core, no terminal-ID inference.
 - Close request doesn't cancel accepted work. Preserve uncertainty, bound startup/cleanup, abort callbacks before release. Kill late accepted helper after cancel. Wire lease bounds route-loss cleanup.
 - Fleet teardown sync, helper close async. `remote-transport.ts` context routes: await old owner close before startup, remove only owned route after bounded cleanup. Align transport/wire/helper frame/context limits.
-- Admission ends at native readiness/read completion, not settlement. Control, subscriptions, reverse context outside lanes. Core 16-exec limit excludes native terminal launches. Broker loss: no replay of accepted work or model-visible scheduling.
+- In-process `CoreAdmission` bounds concurrent `launch` (4) and `bulk` (8) operations; admission ends at native readiness/read completion, not settlement. Control, subscriptions, and reverse context run outside lanes. Core's 16-exec limit applies only to `machine.exec`, not native terminal launches.
 - Initial parent-read retry timers belong to their tracked parent and only enqueue work; forget/close cancels timers and closing disables retries while keeping final parent/child verification after observation grace.

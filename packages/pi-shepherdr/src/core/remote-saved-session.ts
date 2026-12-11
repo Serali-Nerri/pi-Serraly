@@ -41,11 +41,6 @@ export async function receiveSavedSession(
 					: { op: "saved_history_next", transfer, part };
 			const value = object(await call(request, { signal: reading }));
 			reading.throwIfAborted();
-			// Older optional Notes readers still return the original one-frame snapshot.
-			if (part === 0 && !("kind" in value)) {
-				completed = true;
-				return value;
-			}
 			if (value["part"] !== part) throw invalid();
 			if (value["kind"] === "saved-history-end") {
 				completed = true;

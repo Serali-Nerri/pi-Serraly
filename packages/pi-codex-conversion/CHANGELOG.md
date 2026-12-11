@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.3.0
+
+- **Breaking**: Extension authors using `@howaboua/pi-codex-conversion/code-mode` must switch `discovery: "help"` to `discovery: "empty"`. All bundled Howaboua extensions are updated in this release.
+- Suppressed `view_image` automatically while `view_media` is active (for example on Gemini Interactions models) and restored it when switching back to other models.
+- Tightened Code Mode startup and deferred tool prompts so agents call documented tools directly instead of re-checking tool metadata, and separated empty-call tools from schema-backed deferred tools.
+- Removed redundant internal metadata and exit-0 wrappers from shell tool results to save context tokens.
+- Added shell-specific quoting and syntax guidance for zsh, POSIX shells, fish, PowerShell, and cmd.
+- Hardened VM Code, TS Notebook, shell sessions, `apply_patch` failure messages, and Pi 1.9 compatibility.
+
+- Published read-only `pi.events` channels (`pi-codex-conversion:background-shells:query:v1` and `changed:v1`) so sibling extensions can track live running background shell counts per session without depending on PCC.
+
 ## 5.2.0
 
 - **Breaking**: Codex transport, OpenAI controls, usage and native Codex V2 compaction moved to `@howaboua/pi-codex-provider`. Install it before resuming a session that needs an encrypted Codex V2 checkpoint. Use `/codex-provider` for provider settings. Tools, prompts and execution modes stay in `@howaboua/pi-codex-conversion`.

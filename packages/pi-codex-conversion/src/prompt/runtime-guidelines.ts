@@ -48,8 +48,8 @@ export function formatRuntimeGuidelines(
 		if (executionMode !== "code")
 			add("You may reuse verified bindings.", "Reuse verified bindings only");
 		add(
-			`Bind complex strings before calling tools from ${language}. Check quotes, commas, and closing delimiters before sending.`,
-			`${shortLanguage} calls: bind complex strings first; check quotes, commas, delimiters`,
+			`Bind complex strings before calling tools from ${language}. Avoid template literals when content has backticks, escapes, or interpolation; use a line array or non-colliding quotes. Check quotes, commas, and closing delimiters before sending.`,
+			`${shortLanguage} calls: bind complex strings first; avoid template literals when content has backticks, escapes, or interpolation→line array or non-colliding quotes; check quotes, commas, delimiters`,
 		);
 		add(
 			`Use ${language} for computation, data transformation, and tool orchestration. Combine related calls and branch or loop on their results. Use text() to show the outcome, a blocker, or a decision needed.`,
@@ -77,11 +77,34 @@ export function formatRuntimeGuidelines(
 		);
 	if (shell) {
 		const name = shell.replace(/\\/g, "/").split("/").pop()?.toLowerCase();
-		const zsh = name === "zsh" || name === "zsh.exe";
-		add(
-			`The shell is ${shell}. Follow its syntax and quoting rules.${zsh ? " In zsh, capture the exit status with rc=$?." : ""}`,
-			`Shell=${shell}; follow syntax and quoting${zsh ? "; capture exit status with rc=$?" : ""}`,
-		);
+		if (name === "fish" || name === "fish.exe") {
+			add(
+				`The shell is ${shell}. Follow fish syntax: assign variables with set name val (not name=val), read exit status from $status (not $?), and pass literal multiline text with single-quoted strings or printf instead of heredocs.`,
+				`Shell=${shell}; set name val (not name=val); exit status→$status (not $?); no heredocs→single-quoted strings or printf`,
+			);
+		} else if (
+			name === "pwsh" ||
+			name === "pwsh.exe" ||
+			name === "powershell" ||
+			name === "powershell.exe"
+		) {
+			const winPs = name === "powershell" || name === "powershell.exe";
+			add(
+				`The shell is ${shell}. Follow PowerShell syntax: pass literal text via single quotes or single-quoted here-strings (@'...'@), not <<'EOF' or JSON.stringify(); check native exit codes with $LASTEXITCODE (not boolean $?)${winPs ? "; use curl.exe instead of the curl alias" : ""}.`,
+				`Shell=${shell}; literal text→single quotes or @'...'@ (not <<'EOF'/JSON.stringify()); native exit code→$LASTEXITCODE (not $?)${winPs ? "; curl.exe not curl" : ""}`,
+			);
+		} else if (name === "cmd" || name === "cmd.exe") {
+			add(
+				`The shell is ${shell}. Follow cmd syntax: single quotes and heredocs are unsupported, check exit status with %ERRORLEVEL%, and pass complex or multiline text via files or stdin.`,
+				`Shell=${shell}; no single quotes/heredocs; exit status→%ERRORLEVEL%; complex text→files or stdin`,
+			);
+		} else {
+			const zsh = name === "zsh" || name === "zsh.exe";
+			add(
+				`The shell is ${shell}. Follow its syntax and quoting rules. Pass literal text with backticks, $, or quotes via single quotes or a single-quoted heredoc (<<'EOF'), not JSON.stringify() double quotes.${zsh ? " Quote globs and URLs containing *, ?, or [...] so unmatched patterns do not fail. Capture the exit status with rc=$?." : ""}`,
+				`Shell=${shell}; literal text with backticks/$/quotes→single quotes or <<'EOF', not JSON.stringify()${zsh ? "; quote globs/URLs (*,?,[...]); exit status→rc=$?" : ""}`,
+			);
+		}
 	}
 	if (config.customization) rules.push(config.customization);
 	return [

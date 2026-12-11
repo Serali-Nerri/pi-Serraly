@@ -1,5 +1,4 @@
-import type { CoreClient } from "./client.js";
-import { object } from "./protocol.js";
+import { type CoreObject, object } from "./protocol.js";
 
 export interface CoreMachine {
 	id: string;
@@ -9,7 +8,9 @@ export interface CoreMachine {
 	state: string;
 }
 
-export async function coreMachines(client: CoreClient): Promise<CoreMachine[]> {
+export async function coreMachines(client: {
+	request(method: string, params?: CoreObject): Promise<unknown>;
+}): Promise<CoreMachine[]> {
 	const machines = object(await client.request("machine.list"))["machines"];
 	if (!Array.isArray(machines))
 		throw new Error("Core returned no machine catalog");

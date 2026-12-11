@@ -6,11 +6,11 @@ import {
 	MIN_NOTEBOOK_HEAP_MIB,
 } from "./config-contract.ts";
 import {
-	isObject,
 	normalizeToolDetailsMode,
 	normalizeCustomRustBinariesDir,
 } from "./config-normalizers.ts";
 import {
+	isObject,
 	normalizeBoolean,
 	normalizeIntegerInRange,
 	normalizeNotebookProfile,

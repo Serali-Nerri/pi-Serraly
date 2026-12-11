@@ -131,10 +131,7 @@ export class BoardOwner {
 				? params
 				: {
 						...params,
-						author: agentPath(
-							params.author,
-							caller.legacyAgentName ?? caller.agentName,
-						),
+						author: agentPath(params.author, caller.agentName),
 					};
 		const active = new Map(this.getTurns().active);
 		const { executePiBoard } = await import("@howaboua/agent-comms-core/pi");

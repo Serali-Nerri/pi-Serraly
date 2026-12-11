@@ -78,6 +78,12 @@ export class WindowCheckpoints {
 	}
 
 	/** Align restored sessions before Pi's first request-time structuredClone. */
+	needsRestore(ctx: ExtensionContext): boolean {
+		return Boolean(
+			this.draft(ctx.sessionManager.getBranch())?.firstKeptEntryId && ctx.model,
+		);
+	}
+
 	async restore(ctx: ExtensionContext): Promise<void> {
 		const draft = this.draft(ctx.sessionManager.getBranch());
 		if (!draft?.firstKeptEntryId || !ctx.model) return;

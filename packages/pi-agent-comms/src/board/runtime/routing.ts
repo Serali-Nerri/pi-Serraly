@@ -65,9 +65,8 @@ export class BoardRouting {
 				throw new Error(
 					"Bind board identity only in a fresh idle child before its first task",
 				);
-			const { legacyAgentName: _legacy, ...proposed } = request.binding;
 			const adopted = {
-				...proposed,
+				...request.binding,
 				sessionId: own.sessionId,
 				agentName: own.agentName,
 				parentSessionId: request.binding.sessionId,

@@ -6,6 +6,11 @@ import {
 	isAdapterRuntime,
 	resolveAdapterRuntimePlanForState,
 } from "../adapter/activation/runtime-plan.ts";
+import {
+	hiddenCodeModeToolNames,
+	REPLACED_PI_TOOL_NAMES,
+} from "../adapter/activation/tool-set.ts";
+import { codeModeGlobalName } from "../tools/code-mode/tool-identity.ts";
 import type { CodeModeRegistration } from "../tools/code-mode/tools.ts";
 import type { CodexExtensionRuntime } from "./runtime.ts";
 import type { CodexUiController } from "./ui.ts";
@@ -96,6 +101,25 @@ export function registerCodexEvents(
 	pi.on("agent_settled", turn.agentSettled);
 	pi.on("context_with_system", turn.contextWithSystem);
 	pi.on("before_provider_request", turn.beforeProviderRequest);
+	pi.on("tool_call", (event) => {
+		if (event.parentToolCallId !== undefined) return;
+		const hidden = hiddenCodeModeToolNames(state, pi.getActiveTools());
+		if (!hidden.includes(event.toolName)) return;
+		if (REPLACED_PI_TOOL_NAMES.includes(event.toolName))
+			return {
+				block: true,
+				reason: `${event.toolName} is hidden in exec mode. Use exec with tools.exec_command or tools.apply_patch instead.`,
+			};
+		if (event.toolName === "codemode" || event.toolName === "tool_search")
+			return {
+				block: true,
+				reason: `${event.toolName} is hidden in exec mode. Use exec and inspect ALL_TOOLS instead.`,
+			};
+		return {
+			block: true,
+			reason: `${event.toolName} is not a top-level tool in exec mode. Call via exec: await tools.${codeModeGlobalName(event.toolName)}(...)`,
+		};
+	});
 	pi.on("tool_result", (event) => {
 		if (
 			event.toolName === "exec" &&

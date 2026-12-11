@@ -576,11 +576,15 @@ export class PortableGraph {
 					if (Object.getOwnPropertySymbols(value).length)
 						throw new Error(`${path}: symbol properties cannot transfer`);
 				} else views.set(value, path);
+				const isBuffer = Buffer.isBuffer(value);
+				const bufferValue = isBuffer
+					? Uint8Array.prototype.slice.call(value).buffer
+					: value.buffer;
 				state.nodes[id] = {
 					kind: "view",
-					constructor: Constructor.name,
-					buffer: visit(value.buffer, `${path}.buffer`),
-					byteOffset: value.byteOffset,
+					constructor: isBuffer ? "Buffer" : Constructor.name,
+					buffer: visit(bufferValue, `${path}.buffer`),
+					byteOffset: isBuffer ? 0 : value.byteOffset,
 					length,
 				};
 			} else {

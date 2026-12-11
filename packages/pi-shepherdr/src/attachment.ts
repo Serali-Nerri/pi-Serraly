@@ -5,7 +5,6 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import type { Static } from "@earendil-works/pi-schema";
 import type { ContextSharingService } from "@thelya/pi-agent-comms/context-sharing";
-import { AttachmentNotes } from "./attachment-notes.js";
 import {
 	type AttachmentPlan,
 	attachmentOwner,
@@ -15,7 +14,7 @@ import {
 	ROUTE,
 	Snapshot,
 } from "./attachment-protocol.js";
-import { AttachmentRouting } from "./attachment-routing.js";
+import { AttachmentNotes, AttachmentRouting } from "./attachment-routing.js";
 import { AttachmentTarget } from "./attachment-target.js";
 import type { AgentBoard } from "./board/host.js";
 import { sessionPath } from "./core/agents.js";

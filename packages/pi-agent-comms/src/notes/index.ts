@@ -45,14 +45,18 @@ export async function createNotesRuntime(pi: ExtensionAPI, store: NotesStore) {
 				ctx: Parameters<NotesLifecycle["prepareCustomTurn"]>[0];
 				preparation?: Promise<void>;
 			};
-			if (request?.protocol === 1 && !request.preparation) {
-				activation.refreshActivation(request.ctx);
+			if (request?.protocol !== 1 || request.preparation) return;
+			activation.refreshActivation(request.ctx);
+			if (!request.ctx.isIdle()) return;
+			if (activation.available && checkpoints.needsRestore(request.ctx)) {
 				request.preparation = (async () => {
-					if (activation.available && request.ctx.isIdle())
-						await checkpoints.restore(request.ctx);
+					await checkpoints.restore(request.ctx);
 					await lifecycle.prepareCustomTurn(request.ctx);
 				})();
+				return;
 			}
+			const rollover = lifecycle.prepareCustomTurn(request.ctx);
+			if (rollover) request.preparation = rollover;
 		},
 	);
 	const roles = createModelRoles(pi, activation, lifecycle);

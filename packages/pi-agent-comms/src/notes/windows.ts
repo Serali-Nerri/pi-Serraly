@@ -14,14 +14,12 @@ import {
 	projectTailMessage,
 	tailMessageKey,
 } from "./rollover-tail.js";
-import {
-	renderTaskBoundaryReminder,
-	taskBoundaryEligible,
-} from "./task-boundary.js";
 import { isWindowCheckpoint } from "./window-checkpoint.js";
 
 import {
 	messageWindowDetails,
+	renderTaskBoundaryReminder,
+	taskBoundaryEligible,
 	WINDOW_MESSAGE,
 	type WindowDetails,
 	windowDetails,
@@ -162,7 +160,10 @@ export class Windows {
 			customType: WINDOW_MESSAGE,
 			content:
 				kind === "task-boundary"
-					? renderTaskBoundaryReminder(remainingPercent)
+					? renderTaskBoundaryReminder(
+							contextWindow - remainingTokens,
+							taskBoundaryReminder,
+						)
 					: `<context_window_reminder>\n${kind === "urgent" ? "Urgent: " : ""}${remainingPercent}% context left; save checkpoint via notes→new_context ${kind === "urgent" ? "now, before other work" : "before continuing work"}.\n</context_window_reminder>`,
 			display: true,
 			details: {

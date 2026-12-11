@@ -36,6 +36,8 @@ Open `/codex` after installation. Scoped models use **VM Code** by default.
 
 ## Upgrading
 
+In 5.3.0, integrations using `@thelya/pi-codex-conversion/code-mode` must replace `discovery: "help"` with `discovery: "empty"`. See [Building an integration](#extension-apis).
+
 Provider features that previously lived in this package now require [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/codex-provider` for those settings. The tools and prompts stay here.
 
 Built-in voice and dictation have moved to [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1). Use `/live-voice` there.
@@ -163,11 +165,13 @@ Existing QuickJS Code settings (`js`) select VM Code automatically. Use **Code**
 
 Installed Pi tools and enabled MCP servers are available inside Code, VM Code and TS Notebook. Configure MCP servers through Pi. Existing permissions, tool restrictions and disabled servers still apply.
 
+When `view_media` is active, PCC hides its own `view_image` tool and restores it when you switch back.
+
 Each MCP server has one binding. For a server named `github`, `tools.mcp__github()` lists its tools. Pass `{tool}` to see a tool's arguments, or `{tool, args}` to call it. Use `args: {}` for a call with no arguments.
 
 Call `tools.models({})` in `exec` to see the arguments and available model IDs for `classify` and `generate_images`. The selected provider handles the request using your Pi credentials. Your chat model stays the same.
 
-Use `content(result.content)` to emit mixed MCP text and images in their original order. The helper also accepts a single content block. Resource blocks remain JSON text; audio and encrypted text are not supported.
+Use `content(result.content)` to emit mixed MCP text and images in their original order. The helper accepts a single content block or a string; strings are emitted as text. Resource blocks remain JSON text; audio and encrypted text are not supported.
 
 `exec` and `wait` wait for their active Pi tool calls to return before yielding, even when the cell's yield timeout has elapsed.
 

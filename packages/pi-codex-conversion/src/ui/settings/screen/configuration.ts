@@ -22,6 +22,7 @@ export function createSettingsConfiguration(
 	let draft = options.initialConfig;
 	let activeTab: SettingsTab = options.initialTab ?? "adapter";
 	let settingsList: SettingsList;
+	let submenuOpen = false;
 
 	const runEditConfig = async () => {
 		if (!options.onChange(draft)) {
@@ -90,7 +91,20 @@ export function createSettingsConfiguration(
 			),
 		];
 		list = new SettingsList(
-			buildSettings().map(({ item }) => item),
+			buildSettings().map(({ item }) => {
+				const originalSubmenu = item.submenu;
+				if (!originalSubmenu) return item;
+				return {
+					...item,
+					submenu: (current, doneSubmenu) => {
+						submenuOpen = true;
+						return originalSubmenu(current, (selected) => {
+							submenuOpen = false;
+							doneSubmenu(selected);
+						});
+					},
+				};
+			}),
 			8,
 			getSettingsListTheme(),
 			(id, value) => {
@@ -147,7 +161,11 @@ export function createSettingsConfiguration(
 		get list() {
 			return settingsList;
 		},
+		get submenuOpen() {
+			return submenuOpen;
+		},
 		activateTab(tab: SettingsTab) {
+			submenuOpen = false;
 			activeTab = tab;
 			settingsList = createSettingsList();
 		},

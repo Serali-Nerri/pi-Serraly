@@ -29,7 +29,7 @@ export function tryParseShell(shellLcArg: string): Tree | undefined {
 
 export function tryParseWordOnlyCommandsSequence(
 	tree: Tree,
-	src: string,
+	_src?: string,
 ): string[][] | undefined {
 	if (tree.rootNode.hasError) {
 		return undefined;
@@ -77,7 +77,7 @@ export function tryParseWordOnlyCommandsSequence(
 	commandNodes.sort((left, right) => left.startIndex - right.startIndex);
 	const commands: string[][] = [];
 	for (const node of commandNodes) {
-		const parsed = parsePlainCommandFromNode(node, src);
+		const parsed = parsePlainCommandFromNode(node);
 		if (!parsed) return undefined;
 		commands.push(parsed);
 	}
@@ -92,7 +92,11 @@ export function parseShellLcPlainCommands(
 	const [, script] = bash;
 	const tree = tryParseShell(script);
 	if (!tree) return undefined;
-	return tryParseWordOnlyCommandsSequence(tree, script);
+	try {
+		return tryParseWordOnlyCommandsSequence(tree, script);
+	} finally {
+		tree.delete();
+	}
 }
 
 async function createBashParser(): Promise<Parser | undefined> {
@@ -115,10 +119,7 @@ async function createBashParser(): Promise<Parser | undefined> {
 	}
 }
 
-function parsePlainCommandFromNode(
-	command: Node,
-	src: string,
-): string[] | undefined {
+function parsePlainCommandFromNode(command: Node): string[] | undefined {
 	if (command.type !== "command") return undefined;
 
 	const words: string[] = [];
@@ -127,21 +128,21 @@ function parsePlainCommandFromNode(
 			case "command_name": {
 				const wordNode = child.namedChild(0);
 				if (!wordNode || wordNode.type !== "word") return undefined;
-				words.push(textOf(wordNode, src));
+				words.push(wordNode.text);
 				break;
 			}
 			case "word":
 			case "number":
-				words.push(textOf(child, src));
+				words.push(child.text);
 				break;
 			case "string": {
-				const parsed = parseDoubleQuotedString(child, src);
+				const parsed = parseDoubleQuotedString(child);
 				if (parsed === undefined) return undefined;
 				words.push(parsed);
 				break;
 			}
 			case "raw_string": {
-				const parsed = parseRawString(child, src);
+				const parsed = parseRawString(child);
 				if (parsed === undefined) return undefined;
 				words.push(parsed);
 				break;
@@ -152,16 +153,16 @@ function parsePlainCommandFromNode(
 					switch (part.type) {
 						case "word":
 						case "number":
-							concatenated += textOf(part, src);
+							concatenated += part.text;
 							break;
 						case "string": {
-							const parsed = parseDoubleQuotedString(part, src);
+							const parsed = parseDoubleQuotedString(part);
 							if (parsed === undefined) return undefined;
 							concatenated += parsed;
 							break;
 						}
 						case "raw_string": {
-							const parsed = parseRawString(part, src);
+							const parsed = parseRawString(part);
 							if (parsed === undefined) return undefined;
 							concatenated += parsed;
 							break;
@@ -182,23 +183,19 @@ function parsePlainCommandFromNode(
 	return words;
 }
 
-function parseDoubleQuotedString(node: Node, src: string): string | undefined {
+function parseDoubleQuotedString(node: Node): string | undefined {
 	if (node.type !== "string") return undefined;
 	for (const part of node.namedChildren) {
 		if (part.type !== "string_content") return undefined;
 	}
-	const raw = textOf(node, src);
+	const raw = node.text;
 	if (!raw.startsWith('"') || !raw.endsWith('"')) return undefined;
 	return raw.slice(1, -1);
 }
 
-function parseRawString(node: Node, src: string): string | undefined {
+function parseRawString(node: Node): string | undefined {
 	if (node.type !== "raw_string") return undefined;
-	const raw = textOf(node, src);
+	const raw = node.text;
 	if (!raw.startsWith("'") || !raw.endsWith("'")) return undefined;
 	return raw.slice(1, -1);
-}
-
-function textOf(node: Node, _src: string): string {
-	return node.text;
 }

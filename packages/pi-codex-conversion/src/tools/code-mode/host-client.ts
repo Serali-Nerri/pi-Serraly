@@ -1,4 +1,8 @@
-import { DEFAULT_EXEC_YIELD_MS, parseExecSource } from "./exec-contract.ts";
+import {
+	DEFAULT_EXEC_OUTPUT_TOKENS,
+	DEFAULT_EXEC_YIELD_MS,
+	parseExecSource,
+} from "./exec-contract.ts";
 import { withCommandOutput } from "./command-output.js";
 import { withContentOutput } from "./content-output.js";
 import { withMissingMcpToolRecovery } from "./mcp-tool-recovery.js";
@@ -121,19 +125,18 @@ export class CodeModeHostClient {
 				abort();
 				throw abortError();
 			}
-			const response = this.delegation.attach(
-				parseRuntimeResponse(await initial),
-			);
-			const result = await this.waitForBlockers(
-				response,
-				context,
-				effectiveYieldTimeMs,
-				signal,
+			const result = this.delegation.attach(
+				await this.waitForBlockers(
+					parseRuntimeResponse(await initial),
+					context,
+					effectiveYieldTimeMs,
+					signal,
+				),
 			);
 			throwIfAborted(signal);
 			return {
 				...result,
-				maxOutputTokens: maxOutputTokens ?? 10_000,
+				maxOutputTokens: maxOutputTokens ?? DEFAULT_EXEC_OUTPUT_TOKENS,
 			};
 		} catch (error) {
 			this.session.rejectOperation(id, toError(error));
@@ -151,19 +154,24 @@ export class CodeModeHostClient {
 		signal?: AbortSignal,
 	): Promise<RuntimeResponse> {
 		let current = response;
+		const accumulatedItems = [...current.contentItems];
 		while (
 			current.kind === "yielded" &&
 			this.delegation.isBlocked(current.cellId)
 		) {
 			await this.delegation.waitUntilUnblocked(current.cellId, signal);
-			current = await this.cells.wait(
+			current = await this.cells.waitRaw(
 				current.cellId,
 				yieldTimeMs,
 				context,
 				signal,
 			);
+			accumulatedItems.push(...current.contentItems);
 		}
-		return current;
+		return {
+			...current,
+			contentItems: accumulatedItems,
+		};
 	}
 
 	async wait(
@@ -180,12 +188,17 @@ export class CodeModeHostClient {
 		};
 		signal?.addEventListener("abort", abort, { once: true });
 		try {
-			const result = await this.waitForBlockers(
-				await this.cells.wait(cellId, yieldTimeMs, context, signal),
+			const finalRaw = await this.waitForBlockers(
+				await this.cells.waitRaw(cellId, yieldTimeMs, context, signal),
 				context,
 				yieldTimeMs,
 				signal,
 			);
+			const { missingCell, ...raw } = finalRaw;
+			const result: RuntimeResponse = {
+				...this.delegation.attach(raw),
+				...(missingCell ? { missingCell: true as const } : {}),
+			};
 			throwIfAborted(signal);
 			return result;
 		} finally {

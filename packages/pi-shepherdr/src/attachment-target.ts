@@ -5,7 +5,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import type { Static } from "@earendil-works/pi-schema";
 import type { ContextSharingService } from "@thelya/pi-agent-comms/context-sharing";
-import { AttachmentNotes } from "./attachment-notes.js";
+import type { AttachmentNotes } from "./attachment-routing.js";
 import {
 	type AttachmentPlan,
 	attachmentOwner,
@@ -23,16 +23,51 @@ import {
 import type { AgentBoard } from "./board/host.js";
 import { type BoardBinding, canonicalBoardBinding } from "./board/records.js";
 import { sendPolicyMessage } from "./delivery.js";
-import {
-	attachmentMessage,
-	detachmentMessage,
-} from "./messages/attachments.js";
 import { NOTES_UNAVAILABLE } from "./notes-discovery.js";
 
+function attachmentMessage(
+	controllerContextAgent?: string,
+	boardAgent?: string,
+) {
+	return {
+		customType: "herdr-agent-attachment",
+		content: [
+			...(controllerContextAgent
+				? [
+						`Controller notes/history: ${controllerContextAgent}; own context unchanged`,
+					]
+				: []),
+			...(boardAgent ? [`Shared board: ${boardAgent}`] : []),
+		].join("\n"),
+		display: true,
+	};
+}
+
+function detachmentMessage(
+	controllerContextAgent?: string,
+	board?: BoardBinding,
+) {
+	return {
+		customType: "herdr-agent-detachment",
+		content: [
+			...(controllerContextAgent
+				? [
+						`Detached controller: ${controllerContextAgent}; checkpoints read-only, history unavailable; own context unchanged`,
+					]
+				: []),
+			...(board
+				? [`Board restored: ${board.boardId} as ${board.agentName}`]
+				: []),
+		].join("\n"),
+		display: true,
+	};
+}
+
 function sameBoard(left: BoardBinding, right: BoardBinding) {
-	const { legacyAgentName: _left, ...a } = canonicalBoardBinding(left);
-	const { legacyAgentName: _right, ...b } = canonicalBoardBinding(right);
-	return isDeepStrictEqual(a, b);
+	return isDeepStrictEqual(
+		canonicalBoardBinding(left),
+		canonicalBoardBinding(right),
+	);
 }
 
 /** Validates and commits attachment membership in the settled target session. */

@@ -56,8 +56,13 @@ export function toCodeModeToolResult(
 	const empty = !content.some(
 		(item) => item.type !== "text" || item.text.length > 0,
 	);
-	if (empty) content.unshift({ type: "text", text: "OK" });
+	if (empty)
+		content.unshift({
+			type: "text",
+			text: output.length > 0 ? "(empty output)" : "OK",
+		});
 	return {
+		...(scriptError ? { isError: true } : {}),
 		...(response.terminate && response.kind === "result" && !scriptError
 			? { terminate: true }
 			: {}),

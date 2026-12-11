@@ -3,7 +3,6 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { boardBriefing } from "./briefing.js";
 import {
 	contextBriefingWindow,
 	recordContextBriefing,
@@ -12,6 +11,25 @@ import { resolvePiBoardServer } from "./config.js";
 import { binding, boardMode } from "./identity.js";
 import type { BoardAdapter } from "./integration.js";
 import { EXTERNAL_NOTICE } from "./runtime/external-admission.js";
+
+function boardBriefing(
+	member: boolean,
+	population: "empty" | "populated" | "unavailable",
+) {
+	const state =
+		population === "populated"
+			? "Read relevant board threads."
+			: population === "empty"
+				? "Shared board available; posts=none."
+				: "Shared board status unavailable; board {}→retry read when available.";
+	return [
+		state,
+		member ? "Follow your assigned scope." : "",
+		"Channels=workstreams; threads=focused topics, not catch-alls. Reuse matching threads/channels; distinct topics→separate threads, distinct coordination needs→new channels, not task/results. Read≠subscribe; threads→replies, channels→new threads",
+	]
+		.filter(Boolean)
+		.join(" ");
+}
 
 const OWNER = "shepherdr-board";
 const STATE = "shepherdr-board-awareness";
@@ -88,8 +106,7 @@ export class BoardAwareness {
 				ids?: unknown;
 			};
 			return data?.boardId === own.boardId &&
-				(data.agentName === own.agentName ||
-					data.agentName === own.legacyAgentName) &&
+				data.agentName === own.agentName &&
 				Array.isArray(data.ids)
 				? data.ids.filter((id): id is string => typeof id === "string")
 				: [];

@@ -16,7 +16,7 @@ pi install npm:@thelya/pi-shepherdr
 
 For a local install, register `packages/pi-shepherdr` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
-Requires Pi 1.9.0 or newer, Node.js 24.0 or newer and Herdr Core 0.1.21 or newer on the controller and every target. Run Pi in a Core terminal, through `hc` or a Herdr app connected to that Core. Shepherdr reports Pi status to Core and discovers other Pi sessions with Shepherdr installed. No separate Pi integration is needed. If you use Pi Codex Conversion, install 5.2.0 or newer.
+Requires Pi 1.9.0 or newer, Node.js 24.0 or newer and Herdr Core 0.1.21 or newer on the controller and every target. Run Pi in a Core terminal, through `hc` or a Herdr app connected to that Core. Shepherdr reports Pi status to Core and discovers other Pi sessions with Shepherdr installed. No separate Pi integration is needed. If you use Pi Codex Conversion, install 5.3.0 or newer.
 
 Do not load Pi Codex's example `agents.toml` custom tool alongside Shepherdr; they own the same agent surface.
 
@@ -186,7 +186,7 @@ Choose `scope: "context"`, `"board"` or `"both"`. Context shares notes and histo
 
 Context attachment requires active Notes in both sessions through Agent Comms. Each owner keeps its original identity and notes. Context attachment does not depend on the controller's spawn-sharing setting. If attachment changes context access during an exec cell, start a new cell before using notes or history.
 
-Board attachment requires Agent Comms loaded in both sessions. It joins the controller's enabled board. Use the returned `agent` for subscriptions and notifications. The target's previous board archive stays untouched. If the folders differ, that archive remains in its original folder rather than becoming part of the controller's archive. Board-only attachment works without Notes or Codex Conversion.
+Board attachment requires Agent Comms loaded with Board enabled in both sessions. It joins the controller's enabled board. Use the returned `agent` for subscriptions and notifications. The target's previous board archive stays untouched. If the folders differ, that archive remains in its original folder rather than becoming part of the controller's archive. Board-only attachment works without Notes or Codex Conversion.
 
 The target must be idle and both Pi sessions must be saved. Existing shared-context members and controllers with context children cannot be context targets. Existing board members and roots with board children cannot switch boards. A target supports one controller and one fixed set of attachment choices. Attachment starts no task or watch. `send` never attaches implicitly.
 

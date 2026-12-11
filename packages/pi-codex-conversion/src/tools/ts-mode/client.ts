@@ -177,19 +177,13 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 			cell.context,
 			new Map(tools.map((tool) => [tool.name, tool])),
 		);
-		const abort = () => {
-			void this.kernel.stop(execution, this.delegate);
-		};
-		signal?.addEventListener("abort", abort, { once: true });
 		const run = async (): Promise<void> => {
 			if (!isolated) execution.start = this.state;
 			await this.run(execution, tools);
 		};
-		execution.done = (isolated ? run() : this.liveQueue.then(run)).finally(() =>
-			signal?.removeEventListener("abort", abort),
-		);
+		execution.done = isolated ? run() : this.liveQueue.then(run);
 		if (!isolated) this.liveQueue = execution.done.catch(() => {});
-		return this.observe(
+		return this.observeWithAbort(
 			execution,
 			directToolYieldTime(parsed.code, tools) ??
 				parsed.yieldTimeMs ??
@@ -213,7 +207,7 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 			setBlocked: (id, active) => execution.cell.setBlocked(id, active),
 		};
 		this.delegate.updateCellContext(cellId, execution.cell.context);
-		return this.observe(execution, yieldTimeMs, signal);
+		return this.observeWithAbort(execution, yieldTimeMs, signal);
 	}
 
 	async terminate(
@@ -605,7 +599,7 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 			);
 			if (result.conflicts.length) {
 				const name = `candidate-project-${randomUUID().slice(0, 8)}`;
-				await this.storage.write(this.state, name);
+				await this.storage.write(this.durable, name);
 				return `TS session committed. Project pins conflict (${result.conflicts.join(", ")}); project state preserved. Candidate ${name} saved. Load it while idle or unpin the conflicting binding before checkpointing.`;
 			}
 			await this.storage.write(candidate, "observed-project");
@@ -614,6 +608,27 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 			return `TS session committed. Project pins not saved: ${error instanceof Error ? error.message : String(error)}. Retry notebook checkpoint.`;
 		}
 		return undefined;
+	}
+	private async observeWithAbort(
+		execution: TsExecution,
+		yieldTimeMs: number,
+		signal?: AbortSignal,
+	): Promise<RuntimeResponse> {
+		const abort = () => {
+			void this.kernel.stop(execution, this.delegate);
+		};
+		if (signal?.aborted) abort();
+		else signal?.addEventListener("abort", abort, { once: true });
+		try {
+			return await this.observe(execution, yieldTimeMs, signal);
+		} catch (error) {
+			if (execution.stop) await execution.stop;
+			this.cells.delete(execution.cell.id);
+			this.delegate.closeCell(execution.cell.id);
+			throw error;
+		} finally {
+			signal?.removeEventListener("abort", abort);
+		}
 	}
 	private async observe(
 		execution: TsExecution,

@@ -337,35 +337,12 @@ function completedWrites(
 				return false;
 			completedWrite = true;
 		}
-		// Older saved PCC runs used a note-specific completion field. Read it,
-		// but new executions rely on Notes-owned outcomes and public Pi events.
-		const legacy =
-			result.details &&
-			typeof result.details === "object" &&
-			"contextNotesSaved" in result.details
-				? result.details["contextNotesSaved"]
-				: undefined;
-		if (!completed.length && legacy !== undefined) {
-			if (
-				legacy === false ||
-				result.isError ||
-				(cell &&
-					(!terminal ||
-						codeCell(terminal)?.status !== "result" ||
-						codeCell(terminal)?.failed))
-			)
-				return false;
-			if (legacy === true) completedWrite = true;
-		}
 		const nested = result.nestedCalls;
 		const noteCalls =
 			nested?.calls.filter((call) => call.name === "notes") ?? [];
-		const uncovered =
-			legacy === true && !completed.length
-				? []
-				: noteCalls.filter(
-						(call) => !outcomes.some((item) => item.callId === call.id),
-					);
+		const uncovered = noteCalls.filter(
+			(call) => !outcomes.some((item) => item.callId === call.id),
+		);
 		const untrackedWrites = uncovered.filter(
 			(call) => !call.arguments || isNoteSave(call.arguments),
 		);
@@ -377,7 +354,6 @@ function completedWrites(
 			untrackedWrites.some((call) => call.status !== "ok") ||
 			(nested?.complete === false &&
 				(noteCalls.length > 0 || completed.length > 0) &&
-				!(legacy === true && !completed.length) &&
 				(!tracked || untrackedWrites.length > 0))
 		)
 			return false;

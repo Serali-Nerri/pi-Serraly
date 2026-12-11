@@ -194,8 +194,8 @@ function loadCustomTool(
 			? detail
 			: `${path}: ${detail}`;
 		const name = basename(path, extname(path));
+		errors.push({ path, message });
 		if (!TOOL_NAME_PATTERN.test(name)) {
-			errors.push({ path, message });
 			return undefined;
 		}
 		return {

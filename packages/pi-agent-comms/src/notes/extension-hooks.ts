@@ -6,11 +6,6 @@ import { registerNotesCompactionIntegration } from "./integrations.js";
 import type { NotesLifecycle } from "./lifecycle.js";
 import type { registerNoteSaveMarkers } from "./note-save-marker.js";
 import { isNoteSave } from "./query-input.js";
-import {
-	projectTreeCheckpointBranch,
-	projectTreeCheckpointMessages,
-} from "./tree-checkpoint.js";
-import { projectTreeHandoffReads } from "./tree-handoff-read.js";
 import type { WindowCheckpoints } from "./window-checkpoint.js";
 
 export function registerNotesHooks(
@@ -147,19 +142,8 @@ export function registerNotesHooks(
 			if (lifecycle.active)
 				markers.bookmark(ctx, lifecycle.windows.current?.currentWindowId);
 			const branch = ctx.sessionManager.getBranch();
-			const projected = projectTreeCheckpointBranch(
-				branch,
-				ctx.sessionManager.getEntries(),
-			);
 			return {
-				messages: owner.projectMessages(
-					projectTreeHandoffReads(
-						projectTreeCheckpointMessages(branch, projected, event.messages) ??
-							event.messages,
-						projected,
-					),
-					projected,
-				),
+				messages: owner.projectMessages(event.messages, branch),
 			};
 		} catch (error) {
 			ctx.abort();

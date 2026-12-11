@@ -33,7 +33,7 @@ export async function openNotesSettings(
 	while (true) {
 		const action = await ctx.ui.custom<ScreenAction>(
 			(tui, theme, _kb, done) => {
-				const list = createNotesSettingsControls(ctx, options, done, () =>
+				const list = createNotesSettingsControls(options, done, () =>
 					tui.requestRender(),
 				);
 				list.selectItem(selected);

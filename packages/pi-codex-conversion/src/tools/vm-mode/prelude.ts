@@ -31,13 +31,22 @@ export const VM_PRELUDE = String.raw`(hostBridge => {
   });
   const formatCommand = ${commandOutputFormatterSource};
   const VALUE_MAX = ${VM_STORE_VALUE_MAX}, TOTAL_MAX = ${VM_STORE_TOTAL_MAX};
-  const pending = new Map(), stored = new Map(), outputs = new WeakMap();
+  const pending = new Map(), stored = new Map(), outputs = new WeakMap(), unawaited = new Map(), tracked = new WeakMap();
+  class ToolPromise extends Promise {
+    static get [Symbol.species]() { return Promise; }
+    then(onFulfilled, onRejected) {
+      const id = tracked.get(this);
+      if (id !== undefined) unawaited.delete(id);
+      return super.then(onFulfilled, onRejected);
+    }
+  }
   let next = 0, tools = Object.freeze({}), metadata = [];
   const describe = e => { try { return e instanceof Error ? String(e.name) + ': ' + String(e.message) : String(e); } catch { return 'The script threw a value that cannot be described'; } };
   const format = value => {
     if (typeof value === 'string') return value;
     if (value instanceof Error) return describe(value);
-    try { return stringify(value, (_, v) => typeof v === 'bigint' ? String(v) + 'n' : v) ?? String(value); }
+    if (value instanceof Promise) return '[Promise — missing await]';
+    try { return stringify(value, (_, v) => typeof v === 'bigint' ? String(v) + 'n' : v instanceof Error ? describe(v) : v instanceof Promise ? '[Promise — missing await]' : v) ?? String(value); }
     catch { return String(value); }
   };
   const text = value => bridge('text', outputs.has(value) && typeof value.output === 'string' ? formatCommand(value, outputs.get(value)) : format(value));
@@ -63,8 +72,8 @@ export const VM_PRELUDE = String.raw`(hostBridge => {
       let size = json === undefined ? 0 : key.length + json.length;
       for (const [name, text] of stored) if (name !== key) size += name.length + text.length;
       if (size > TOTAL_MAX) throw new Error('Store is full; delete keys with store(key, undefined)');
-      if (json === undefined) stored.delete(key); else stored.set(key, json);
       bridge('store', stringify({ key, json }));
+      if (json === undefined) stored.delete(key); else stored.set(key, json);
     },
     load: key => { if (typeof key !== 'string') throw new TypeError('load key must be a string'); const json = stored.get(key); return json === undefined ? undefined : parse(json); },
     console: Object.freeze(Object.fromEntries(['log','info','warn','error','debug'].map(name => [name, (...args) => text(args.map(format).join(' '))])))
@@ -74,16 +83,22 @@ export const VM_PRELUDE = String.raw`(hostBridge => {
   Object.defineProperty(globalThis, 'ALL_TOOLS', { get: () => metadata });
   return Object.freeze({
     configure(json, state) {
+      stored.clear();
+      unawaited.clear();
       for (const [key, value] of Object.entries(parse(state))) stored.set(key, value);
       const definitions = parse(json), table = Object.create(null);
-      for (const tool of definitions) table[tool.exposed] = (...args) => new Promise((resolve, reject) => {
-        const value = args.length <= 1 ? args[0] : args;
-        const json = value === undefined ? '' : stringify(value);
+      for (const tool of definitions) table[tool.exposed] = (...args) => {
         const id = ++next;
-        pending.set(id, { resolve, reject, output: tool.output });
-        try { bridge('call', stringify({ id, name: tool.name, json })); }
-        catch (e) { pending.delete(id); reject(e); }
-      });
+        const promise = new ToolPromise((resolve, reject) => {
+          const value = args.length <= 1 ? args[0] : args;
+          const json = value === undefined ? '' : stringify(value);
+          pending.set(id, { resolve, reject, output: tool.output });
+          try { bridge('call', stringify({ id, name: tool.name, json })); }
+          catch (e) { pending.delete(id); reject(e); }
+        });
+        if (pending.has(id)) { tracked.set(promise, id); unawaited.set(id, tool.exposed); }
+        return promise;
+      };
       tools = Object.freeze(table);
       metadata = Object.freeze(definitions.filter(t => t.description !== undefined).map(t => Object.freeze({ name: t.exposed, description: t.description })));
     },
@@ -98,6 +113,7 @@ export const VM_PRELUDE = String.raw`(hostBridge => {
       }
     },
     pending() { return pending.size; },
+    unawaited() { const list = stringify([...unawaited.values()]); unawaited.clear(); return list; },
     fail(message) { for (const request of pending.values()) request.reject(new Error(message)); pending.clear(); }
   });
 })`;

@@ -24,8 +24,6 @@ const HISTORY_ACTIONS = ["list", "read", "search"] as const;
 const HISTORY_LIST_KINDS = ["items", "windows"] as const;
 const HISTORY_ROLES = ["user", "assistant", "tool", "developer"] as const;
 
-export const NOTES_USAGE = "tools.notes()";
-export const HISTORY_USAGE = "tools.history()";
 export const NOTES_DESCRIPTION =
 	"Session notes across compactions and peers. {}→actions+args";
 export const NOTES_ROUTING_GUIDELINE =
@@ -93,7 +91,7 @@ export function newContextSchema(
 							bool({
 								default: true,
 								description:
-									"False: task complete; finish reply, then wait in fresh context. True: continue immediately",
+									"False: entire user request complete; finish reply, then wait in fresh context. True (default): continue immediately",
 							}),
 						),
 					}

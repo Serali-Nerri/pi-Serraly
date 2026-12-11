@@ -3,11 +3,33 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { decodeCursor, encodeCursor } from "@howaboua/agent-comms-core/paging";
+import { postCommsServerJson, requireCommsServer } from "../comms-server.js";
 import type { NotesLifecycle } from "./lifecycle.js";
 import { normalizeNoteParams, readNotes } from "./note-query.js";
 import { appendNoteReceipt, collectNotes, planNoteMutation } from "./notes.js";
-import { executeServerNotes } from "./server-client.js";
 import type { NotesStore } from "./store.js";
+
+export async function executeServerNotes(
+	ctx: ExtensionContext,
+	agentRoot: string,
+	request: Record<string, unknown>,
+	signal?: AbortSignal,
+): Promise<Record<string, unknown>> {
+	const server = requireCommsServer(
+		ctx,
+		"Comms server is not configured for server notes. Run `agent-comms setup` or set board.server in pi-agent-comms.json.",
+	);
+	const data = await postCommsServerJson<unknown>(
+		server,
+		"/api/notes/call",
+		{ session_ref: agentRoot, request },
+		signal,
+		"Comms server",
+	);
+	if (!data || typeof data !== "object" || Array.isArray(data))
+		throw new Error("Comms server returned invalid notes response");
+	return data as Record<string, unknown>;
+}
 
 const ARCHIVE_START = encodeCursor({ archive: true });
 

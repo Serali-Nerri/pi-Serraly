@@ -55,6 +55,9 @@ const bridgeReadResponseSchema = obj(
 export const bridgeCorrelationValidator = compile(bridgeCorrelationSchema);
 export const bridgeEnvelopeValidator = compile(bridgeEnvelopeSchema);
 export const bridgeReadResponseValidator = compile(bridgeReadResponseSchema);
+export const bridgeWriteResponseValidator = compile(
+	obj({ status: str() }, { open: true }),
+);
 export const bridgeTerminateResponseValidator = compile(
 	obj({ running: bool() }, { open: true }),
 );
@@ -85,7 +88,7 @@ function appendBoundedText(current: string, next: string): string {
 		: combined;
 }
 
-export function formatExecBridgeExitError(
+function formatExecBridgeExitError(
 	stderr: string,
 	code?: number | null | undefined,
 	signal?: NodeJS.Signals | null | undefined,
@@ -141,30 +144,35 @@ export function createExecBridgeClient(
 		pendingBridgeRequests.clear();
 	}
 
+	function processBridgeLine(rawLine: string): void {
+		const line = rawLine.trim();
+		if (!line) return;
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(line);
+		} catch {
+			return;
+		}
+		if (!bridgeCorrelationValidator.check(parsed)) return;
+		const pending = pendingBridgeRequests.get(parsed.request_id);
+		if (!pending) return;
+		pendingBridgeRequests.delete(parsed.request_id);
+		bridgeResponded = true;
+		if (!bridgeEnvelopeValidator.check(parsed)) {
+			pending.reject(new Error(MALFORMED_RESPONSE));
+			return;
+		}
+		pending.resolve(parsed);
+	}
+
 	function handleStdout(data: Buffer): void {
 		bridgeLineBuffer += bridgeStdoutDecoder.write(data);
 		for (;;) {
 			const newline = bridgeLineBuffer.indexOf("\n");
 			if (newline === -1) break;
-			const line = bridgeLineBuffer.slice(0, newline).trim();
+			const line = bridgeLineBuffer.slice(0, newline);
 			bridgeLineBuffer = bridgeLineBuffer.slice(newline + 1);
-			if (!line) continue;
-			let parsed: unknown;
-			try {
-				parsed = JSON.parse(line);
-			} catch {
-				continue;
-			}
-			if (!bridgeCorrelationValidator.check(parsed)) continue;
-			const pending = pendingBridgeRequests.get(parsed.request_id);
-			if (!pending) continue;
-			pendingBridgeRequests.delete(parsed.request_id);
-			bridgeResponded = true;
-			if (!bridgeEnvelopeValidator.check(parsed)) {
-				pending.reject(new Error(MALFORMED_RESPONSE));
-				continue;
-			}
-			pending.resolve(parsed);
+			processBridgeLine(line);
 		}
 	}
 
@@ -199,6 +207,7 @@ export function createExecBridgeClient(
 		});
 		bridge.on("close", (code, signal) => {
 			bridgeLineBuffer += bridgeStdoutDecoder.end();
+			if (bridgeLineBuffer.trim()) processBridgeLine(bridgeLineBuffer);
 			bridgeStderr = appendBoundedText(bridgeStderr, bridgeStderrDecoder.end());
 			rejectPending(
 				new Error(

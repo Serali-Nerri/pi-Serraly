@@ -14,7 +14,7 @@ Requires Pi 1.9.0 or newer and Node.js 24.0 or newer.
 
 Run `/login openai-codex` for the normal Codex route, including when chatting with another provider. Compatible active Codex transports keep their own credentials. Pi Codex's resolver is preferred when present, but its conversation-provider scope does not select tool endpoints. Neither Pi Codex nor an install script is required.
 
-Pi Codex Conversion 5.2.0 or newer is optional. With it installed, call `tools.imagegen` in Code and Notebook Mode. The ordinary Pi tool remains `imagegen`.
+Pi Codex Conversion 5.3.0 or newer is optional. With it installed, call `tools.imagegen` in Code and Notebook Mode. The ordinary Pi tool remains `imagegen`.
 
 ## Access and preferences
 

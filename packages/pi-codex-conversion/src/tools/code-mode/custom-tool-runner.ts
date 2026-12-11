@@ -84,6 +84,11 @@ export async function runCustomTool(
 		signal?.addEventListener("abort", onAbort, { once: true });
 		if (tool.input === "stdin") {
 			child.stdin?.on("error", (error) => {
+				const code =
+					error && typeof error === "object" && "code" in error
+						? error.code
+						: undefined;
+				if (code === "EPIPE" || code === "ERR_STREAM_DESTROYED") return;
 				kill();
 				finish(() => reject(error));
 			});

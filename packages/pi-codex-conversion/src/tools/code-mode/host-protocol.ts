@@ -1,4 +1,4 @@
-import { formatCodeModeToolHelp } from "./execution-prompt.js";
+import { formatCodeModeToolContract } from "./execution-prompt.js";
 import {
 	codeModeNameForToolIdentity,
 	resolveCodeModeToolIdentity,
@@ -28,7 +28,7 @@ export function toWireToolDefinition(tool: CodeModeToolDefinition) {
 	return {
 		name: tool.name,
 		tool_name: { name: toolName.name, namespace: toolName.namespace ?? null },
-		description: formatCodeModeToolHelp(tool),
+		description: formatCodeModeToolContract(tool),
 		kind: isCustomToolDefinition(tool) ? "freeform" : tool.kind,
 		input_schema:
 			isCustomToolDefinition(tool) || tool.kind === "freeform"

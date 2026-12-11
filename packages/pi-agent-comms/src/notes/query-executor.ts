@@ -16,8 +16,11 @@ import { noteResult } from "./note-result.js";
 import { normalizeNoteParams, readNotes } from "./note-query.js";
 import { collectNotes, mutateLocalNote } from "./notes.js";
 import { isNoteSave } from "./query-input.js";
-import { executeServerNotes } from "./server-client.js";
-import { browseServerNotes, publishServerNote } from "./server-notes.js";
+import {
+	browseServerNotes,
+	executeServerNotes,
+	publishServerNote,
+} from "./server-notes.js";
 import {
 	readSharedHistory,
 	readSharedNotes,
@@ -398,7 +401,6 @@ export function createQueryExecutor(
 				params,
 				ctx.sessionManager.getSessionId(),
 				search,
-				ctx.sessionManager.getEntries(),
 				signal,
 				shared,
 			),

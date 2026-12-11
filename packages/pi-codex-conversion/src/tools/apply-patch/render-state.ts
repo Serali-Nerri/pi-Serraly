@@ -30,6 +30,7 @@ export type ApplyPatchToolDetails =
 	| ApplyPatchSuccessDetails
 	| ApplyPatchPartialFailureDetails;
 
+const MAX_APPLY_PATCH_RENDER_STATES = 256;
 const applyPatchRenderStates = new Map<string, ApplyPatchRenderState>();
 
 export function isApplyPatchToolDetails(
@@ -83,6 +84,11 @@ export function setApplyPatchRenderState(
 		status,
 		failedTargets,
 	});
+	while (applyPatchRenderStates.size > MAX_APPLY_PATCH_RENDER_STATES) {
+		const oldest = applyPatchRenderStates.keys().next().value;
+		if (oldest === undefined) break;
+		applyPatchRenderStates.delete(oldest);
+	}
 }
 
 export function markApplyPatchPartialFailure(

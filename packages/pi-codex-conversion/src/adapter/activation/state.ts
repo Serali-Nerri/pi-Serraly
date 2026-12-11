@@ -17,6 +17,7 @@ export interface AdapterState {
 	/** Selection to reapply when returning from an out-of-scope model. Tree restore supersedes it. */
 	suspendedNestedToolNames?: string[] | undefined;
 	hiddenCodeModeToolNames?: readonly string[] | undefined;
+	viewImageDeferredForViewMedia?: boolean | undefined;
 	config: CodexConversionConfig;
 	executionMode: ExecutionMode;
 	bindingStatus?: { kind: BindingStatusKind; id: string } | undefined;

@@ -7,12 +7,36 @@ import {
 	isChronologicalDeveloperEntryType,
 	projectDeveloperHistory,
 } from "@howaboua/pi-codex-wire/developer-history";
-import { REMOTE_DELIVERY_MESSAGE } from "../tools/code-mode/protected-delivery-protocol.ts";
+import { REMOTE_DELIVERY_MESSAGE } from "../tools/code-mode/protected-output.ts";
 import {
 	CODEX_DEVELOPER_MESSAGE_TYPE,
 	customDeveloperMessageMetadata,
 	isCodexDeveloperMessageDetails,
 } from "../developer-messages.ts";
+import { EXECUTION_MODE_SESSION_ENTRY } from "./activation/execution-mode.ts";
+import { EXECUTION_TREE_EPOCH_ENTRY } from "../tools/code-mode/session-identity.ts";
+
+const NATIVE_COMPACTION_DISPLAY_MESSAGE_TYPE =
+	"codex-native-compaction-display";
+
+const ADAPTER_CONTEXT_EXCLUDED_CUSTOM_MESSAGE_TYPES = new Set([
+	NATIVE_COMPACTION_DISPLAY_MESSAGE_TYPE,
+	EXECUTION_MODE_SESSION_ENTRY,
+	EXECUTION_TREE_EPOCH_ENTRY,
+]);
+
+export function isProviderContextExcludedMessage(message: {
+	role: string;
+	customType?: string | undefined;
+	content?: unknown;
+	summary?: unknown;
+}): boolean {
+	return (
+		message.role === "custom" &&
+		typeof message.customType === "string" &&
+		ADAPTER_CONTEXT_EXCLUDED_CUSTOM_MESSAGE_TYPES.has(message.customType)
+	);
+}
 
 /** Rehydrate bookkeeping only in model context; leave Pi's tree and stored entries intact. */
 export function projectCodexDeveloperHistory(

@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-better-skills-tool",
-  "version": "0.0.18",
+  "version": "0.0.19",
   "description": "Progressive skill discovery and $skill mentions for Pi",
   "type": "module",
   "license": "MIT",
@@ -51,7 +51,7 @@
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.9.0",
     "@earendil-works/pi-tui": ">=1.9.0",
-    "@thelya/pi-codex-conversion": ">=5.2.0"
+    "@thelya/pi-codex-conversion": ">=5.3.0"
   },
   "peerDependenciesMeta": {
     "@thelya/pi-codex-conversion": {
@@ -64,6 +64,6 @@
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.9.0",
     "@earendil-works/pi-tui": "1.9.0",
-    "@thelya/pi-codex-conversion": "5.2.3"
+    "@thelya/pi-codex-conversion": "5.3.0"
   }
 }

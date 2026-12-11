@@ -6,14 +6,8 @@ import { annotateDeveloperMessage } from "../developer-message-metadata.js";
 import type { NotesActivation } from "./activation.js";
 import { registerNotesCompactionProtocol } from "./compaction-protocol.js";
 import type { NotesLifecycle } from "./lifecycle.js";
-import {
-	HISTORY_USAGE,
-	NOTES_NESTED_SCHEMA,
-	NOTES_USAGE,
-} from "./tool-contracts.js";
+import { NOTES_NESTED_SCHEMA } from "./tool-contracts.js";
 import type { createTools } from "./tools.js";
-import { projectTreeCheckpointBranch } from "./tree-checkpoint.js";
-import { projectTreeHandoffBranch } from "./tree-handoff-read.js";
 import type { WindowCheckpoints } from "./window-checkpoint.js";
 
 export async function registerNotesToolIntegrations(
@@ -72,14 +66,22 @@ export async function registerNotesToolIntegrations(
 					...tools
 						.filter((tool) => tool.name === "notes" || tool.name === "history")
 						.map((tool) => ({
-							...adaptToolForCodeMode(tool, {
-								inputOptional: true,
-								usage: tool.name === "notes" ? NOTES_USAGE : HISTORY_USAGE,
-								opaqueResult: tool.name === "notes",
-								...(tool.name === "history"
-									? { resultValue: historyResultValue }
-									: {}),
-							}),
+							...adaptToolForCodeMode(
+								{
+									...tool,
+									description:
+										tool.name === "notes"
+											? "Session notes across compactions and peers"
+											: "Search or read past conversation",
+								},
+								{
+									discovery: "empty",
+									inputOptional: true,
+									...(tool.name === "notes"
+										? { opaqueResult: true }
+										: { deferLoading: true, resultValue: historyResultValue }),
+								},
+							),
 							// Nested callers type-check before Pi prepares the input.
 							...(tool.name === "notes"
 								? { inputSchema: NOTES_NESTED_SCHEMA }
@@ -122,17 +124,8 @@ export function registerNotesCompactionIntegration(
 				? (checkpoints.prepare(event, ctx) ??
 					lifecycle.beforeCompact(event, ctx))
 				: undefined,
-		(entries, ctx) =>
-			activation.available
-				? projectTreeHandoffBranch(
-						lifecycle.windows.projectBranch(
-							projectTreeCheckpointBranch(
-								entries,
-								ctx.sessionManager.getEntries(),
-							),
-						),
-					)
-				: entries,
+		(entries) =>
+			activation.available ? lifecycle.windows.projectBranch(entries) : entries,
 	);
 }
 

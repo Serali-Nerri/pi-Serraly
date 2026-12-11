@@ -6,28 +6,33 @@ import type { registerPublicCodeModeTools } from "./public-tools.ts";
 export function registerCodeModeEvents(
 	pi: ExtensionAPI,
 	runtime: SharedCodeModeRuntime,
-	preparePublicTools: ReturnType<typeof registerPublicCodeModeTools>,
+	publicTools: ReturnType<typeof registerPublicCodeModeTools>,
 ): void {
 	pi.on("session_start", () => {
 		runtime.resetPromptTools();
 		runtime.clearOpaqueResults();
+		publicTools.clearWaitAttempts();
 	});
 	pi.on("model_select", () => {
 		runtime.resetPromptTools();
 		runtime.clearOpaqueResults();
 	});
-	pi.on("session_shutdown", () => runtime.clearOpaqueResults());
+	pi.on("session_shutdown", () => {
+		runtime.clearOpaqueResults();
+		publicTools.clearWaitAttempts();
+	});
 	pi.on("before_agent_start", (event, ctx) => {
-		preparePublicTools(ctx, event.systemPromptOptions.toolSnippets);
+		const activeProviders = runtime.activeProviders(ctx);
+		if (activeProviders.length === 0) return undefined;
+		publicTools.prepare(ctx, event.systemPromptOptions.toolSnippets);
 		const executionKind = runtime.executionKind(ctx);
 		const requiredTools =
 			executionKind === "ts" ? ["exec", "wait", "notebook"] : ["exec", "wait"];
-		const activeProviders = runtime.activeProviders(ctx);
-		if (activeProviders.length === 0) return undefined;
 		void runtime.prepare(ctx)?.catch(() => undefined);
 		const documentationPath = activeProviders.find(
 			(provider) => provider.documentationPath,
 		)?.documentationPath;
+		runtime.refreshBeforePrompt(ctx);
 		const promptTools = runtime.collectPromptTools(ctx);
 		prepareCodeModeToolsPrompt(
 			event.systemPromptOptions,
@@ -40,19 +45,6 @@ export function registerCodeModeEvents(
 			executionKind,
 			runtime.heavySystemPromptOverwrite(ctx),
 		);
-		return undefined;
-	});
-	pi.on("tool_result", (event) => {
-		if (
-			(event.toolName === "exec" || event.toolName === "wait") &&
-			event.details &&
-			typeof event.details === "object" &&
-			"codeMode" in event.details &&
-			event.details.codeMode === true &&
-			"scriptError" in event.details &&
-			typeof event.details.scriptError === "string"
-		)
-			return { isError: true };
 		return undefined;
 	});
 }

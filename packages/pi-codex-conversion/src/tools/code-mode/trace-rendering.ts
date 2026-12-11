@@ -254,21 +254,35 @@ function recordVisibleShellOutput(
 	if (trace.name !== "exec_command" && trace.name !== "write_stdin") return;
 	const text = traceResultText(result);
 	const marker = "Exit code: 0\nOutput:\n";
-	if (!text.startsWith(marker)) return;
-	const output = text.slice(marker.length);
+	const details =
+		result.details && typeof result.details === "object"
+			? (result.details as Record<string, unknown>)
+			: undefined;
+	let output: string | undefined;
+	if (text.startsWith(marker)) {
+		output = text.slice(marker.length);
+	} else if (
+		details &&
+		typeof details["output"] === "string" &&
+		details["exit_code"] === 0 &&
+		details["session_id"] === undefined &&
+		!details["truncated"]
+	) {
+		output = details["output"];
+	} else {
+		return;
+	}
 	if (custom) {
-		const details = result.details;
 		if (
 			!details ||
-			typeof details !== "object" ||
-			!("output" in details) ||
-			details.output !== output ||
-			!("exit_code" in details) ||
-			details.exit_code !== 0 ||
+			details["output"] !== output ||
+			details["exit_code"] !== 0 ||
 			renderTerminalOutput(output) !== output
 		)
 			return;
 	}
+	if (output) visible.add(output);
+	else visible.add('{"exit_code":0}');
 	visible.add('{"exit_code":0}\nOutput:\n' + output);
 	visible.add(JSON.stringify({ output, exit_code: 0 }));
 }

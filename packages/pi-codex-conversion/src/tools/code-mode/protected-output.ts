@@ -4,6 +4,8 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 const DELIVERY_SCOPE = Symbol("Authenticated protected output scope");
+// Persisted host-only record, consumed by the optional Codex provider.
+export const REMOTE_DELIVERY_MESSAGE = "codex-remote-delivery";
 const DELIVERY_AVAILABLE =
 	"@howaboua/pi-codex-conversion/protected-output-available/v1";
 const PROTECTED_AUTH = "pi-codex-provider:protected-auth:v1";

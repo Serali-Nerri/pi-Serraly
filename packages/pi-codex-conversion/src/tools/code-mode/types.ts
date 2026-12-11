@@ -49,11 +49,11 @@ export interface ProgrammaticCodeModeToolDefinition extends CodeModeToolMetadata
 	isBlocking?(input: unknown): boolean;
 	/** For deferred tools: true enables availability notices, false omits catalogue listing. */
 	discoverWhenDeferred?: boolean | undefined;
-	/** Compact callable spine; full help remains in ALL_TOOLS. */
+	/** Compact callable spine; full contract remains in ALL_TOOLS. */
 	discoveryUsage?: string | undefined;
-	/** Help entries accept no argument or {} without performing an operation. Server summaries own MCP discovery. */
-	discovery?: "help" | "server" | undefined;
-	/** The nested input adapter accepts an omitted argument, independently of help-only discovery. */
+	/** Empty-call discovery accepts no argument or {} without performing an operation. Server summaries own MCP discovery. */
+	discovery?: "empty" | "server" | undefined;
+	/** The nested input adapter accepts an omitted argument, independently of empty-call discovery. */
 	inputOptional?: boolean | undefined;
 	translatePromptMetadata?: boolean | undefined;
 	executionMode?: "sequential" | "parallel" | undefined;
@@ -131,10 +131,7 @@ export interface CodeModeNestedRenderContext extends Partial<KeybindingHints> {
 	invalidate?: (() => void) | undefined;
 }
 
-export interface CodeModeRenderContext extends CodeModeNestedRenderContext {
-	executionStarted?: boolean | undefined;
-	isPartial?: boolean | undefined;
-}
+export type CodeModeRenderContext = CodeModeNestedRenderContext;
 
 export interface RuntimeToolResult {
 	terminate?: boolean | undefined;

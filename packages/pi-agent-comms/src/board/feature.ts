@@ -4,7 +4,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import type { CommsFeature } from "../guidance.js";
 import type { OpenSettings } from "../settings-navigation.js";
-import { migrateBoardSettings, resolvePiBoardServer } from "./config.js";
+import { resolvePiBoardServer } from "./config.js";
 import { binding } from "./identity.js";
 import { acquireBoard } from "./runtime/index.js";
 
@@ -12,13 +12,6 @@ export async function createBoardFeature(
 	pi: ExtensionAPI,
 	openSettings?: OpenSettings,
 ): Promise<CommsFeature> {
-	pi.on("session_start", (_event, ctx) => {
-		try {
-			migrateBoardSettings(ctx.sessionManager.getCwd(), ctx.isProjectTrusted());
-		} catch (error) {
-			ctx.ui.notify(`Board settings not migrated: ${String(error)}`, "warning");
-		}
-	});
 	const board = await acquireBoard(pi);
 	const open = async (ctx: ExtensionContext) => {
 		const { openBoardSettings } = await import("./settings/panel.js");

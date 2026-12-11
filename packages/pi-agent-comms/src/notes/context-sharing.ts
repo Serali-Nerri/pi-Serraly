@@ -21,7 +21,10 @@ export {
 	contextTargetAgent,
 	isContextAgentName,
 } from "./agent-identity.js";
-export type { ContextFamilyBindingOptions } from "./binding-startup.js";
+export interface ContextFamilyBindingOptions {
+	/** Caller asserts entries through this boundary were inherited by a new native fork, before child work. */
+	fork?: { lastInheritedEntryId: string };
+}
 export type { NoteSnapshotData } from "./bridge.js";
 
 export interface SharedContextRequest {
@@ -74,7 +77,7 @@ export interface ContextSharingService {
 	bind(
 		ctx: ExtensionContext,
 		binding: unknown,
-		options?: import("./binding-startup.js").ContextFamilyBindingOptions,
+		options?: ContextFamilyBindingOptions,
 	): Promise<ContextAgentIdentity>;
 	/** Inspect an idle standalone owner for alias attachment without rebinding its identity. */
 	inspectAttachment?(

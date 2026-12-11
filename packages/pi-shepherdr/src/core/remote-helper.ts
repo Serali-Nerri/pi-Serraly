@@ -16,16 +16,7 @@ let bundle: ReturnType<typeof sources> | undefined;
 async function savedSessionSource(): Promise<string | undefined> {
 	const url = await notesModule("saved-session");
 	if (!url) return undefined;
-	const [source, manifest] = await Promise.all([
-		readFile(url, "utf8"),
-		readFile(new URL("./tree-archive-manifest.mjs", url), "utf8"),
-	]);
-	return moduleUrl(
-		source.replace(
-			'"./tree-archive-manifest.mjs"',
-			JSON.stringify(moduleUrl(manifest)),
-		),
-	);
+	return moduleUrl(await readFile(url, "utf8"));
 }
 async function savedSessionIndexSource(): Promise<string | undefined> {
 	const url = await notesModule("saved-session-index");

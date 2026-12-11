@@ -5,8 +5,42 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { recordContextBriefing } from "./context-briefing.js";
 import { voiceFocusContinuity, voiceFocusReport } from "./messages/focus.js";
-import { registerFocusChannelReceiver } from "./peer-channel.js";
 import type { FocusRequest, PaneInfo, PeerChannel } from "./types.js";
+
+type FocusChannelReceiver = (
+	channel: PeerChannel,
+	request: FocusRequest,
+	ctx: ExtensionContext,
+	pane: PaneInfo,
+) => Promise<void>;
+const focusChannelReceivers = new WeakMap<ExtensionAPI, FocusChannelReceiver>();
+
+/** Resolve after admission; the receiver owns the channel through call shutdown. */
+function registerFocusChannelReceiver(
+	pi: ExtensionAPI,
+	receiver: FocusChannelReceiver,
+): () => void {
+	if (focusChannelReceivers.has(pi))
+		throw new Error("Focus channel receiver already registered");
+	focusChannelReceivers.set(pi, receiver);
+	return () => {
+		if (focusChannelReceivers.get(pi) === receiver)
+			focusChannelReceivers.delete(pi);
+	};
+}
+
+export async function acceptFocusChannel(
+	pi: ExtensionAPI,
+	channel: PeerChannel,
+	request: FocusRequest,
+	ctx: ExtensionContext,
+	pane: PaneInfo,
+): Promise<void> {
+	const receiver = focusChannelReceivers.get(pi);
+	if (!receiver)
+		throw new Error("Voice transfer is unavailable in the destination session");
+	await receiver(channel, request, ctx, pane);
+}
 
 const PROTOCOL = "@howaboua/pi/voice-handoff/v1";
 const REPORT = "herdr-voice-focus-report";

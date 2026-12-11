@@ -16,7 +16,7 @@ export interface TsCompilerProcess {
 /** Own the API server so its optimization policy never changes Pi's environment. */
 export async function startTsCompiler(
 	runtime: TsRuntime,
-	options: { cwd: string; tsserverPath?: string },
+	options: { cwd: string },
 ): Promise<TsCompilerProcess> {
 	const windows = process.platform === "win32";
 	const id = `pi-ts-${randomUUID()}`;
@@ -26,8 +26,8 @@ export async function startTsCompiler(
 	if (windows) args.push("--useCaseSensitiveFileNames=false");
 	else args.push("--pipe", directory);
 	// Keep the notebook's optimized compiler policy; an explicit user environment wins.
-	const command = options.tsserverPath ?? process.execPath;
-	const commandArgs = options.tsserverPath ? args : [runtime.launcher, ...args];
+	const command = process.execPath;
+	const commandArgs = [runtime.launcher, ...args];
 	const processOptions = {
 		cwd: options.cwd,
 		env: { ...process.env, TSRS_FAST: process.env["TSRS_FAST"] ?? "1" },

@@ -19,12 +19,6 @@ import type {
 	TsDiagnostic,
 	TsImportReference,
 } from "./compiler-contract.js";
-export type {
-	TsBinding,
-	TsCompileInput,
-	TsCompileResult,
-	TsImportReference,
-} from "./compiler-contract.js";
 
 function diagnostic(
 	value: Diagnostic,
@@ -70,10 +64,7 @@ export class TsCompiler {
 	private queue: Promise<void> = Promise.resolve();
 	private closed = false;
 
-	constructor(
-		runtime: TsRuntime,
-		options: { cwd: string; tsserverPath?: string },
-	) {
+	constructor(runtime: TsRuntime, options: { cwd: string }) {
 		this.runtime = runtime;
 		this.syntax = compilerAst(runtime);
 		this.process = startTsCompiler(runtime, options);
@@ -183,7 +174,7 @@ export class TsCompiler {
 			try {
 				await this.resolver?.moduleResolver.dispose();
 			} finally {
-				await (await this.process).close();
+				await (await this.process.catch(() => undefined))?.close();
 			}
 		}
 	}
@@ -731,7 +722,7 @@ export class TsCompiler {
 					...registrations,
 				].join("\n") +
 				"\n" +
-				applyEdits(source, edits).replace(/^\/\/# sourceMappingURL=.*$/m, "")
+				applyEdits(source, edits)
 			);
 		} finally {
 			await lease.dispose();

@@ -30,7 +30,7 @@ export async function describeAgentsActions(
 ): Promise<Record<string, unknown>> {
 	const profiles = await loadAgentProfiles();
 	return {
-		request: "action:<name>; {}→actions+args",
+		call: 'Pass { action: "<name>", ...args } (or {} for actions and args)',
 		commands:
 			"commands:true lists slash commands+descriptions; target with optional machine→another session",
 		actions: {
@@ -79,7 +79,7 @@ export async function describeAgentsActions(
 			slash:
 				"Leading / runs a target command without waiting for task completion. Close a finished worker with send /quit",
 			reuse:
-				"Keep each agent until task verified complete; corrections→same agent; then close. Unrelated task→new agent; reviews independent",
+				"Keep each agent until task verified complete; corrections→same agent; next phase (e.g. exploration→implementation)→MAY ask same worker to switch roles via new_context({role}) in place to keep its notes/history instead of /quit+respawn. Unrelated task→new agent; reviews independent",
 			...(profiles.has("general")
 				? { general: "Only when requested or orchestrating" }
 				: {}),

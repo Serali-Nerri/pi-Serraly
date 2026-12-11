@@ -26,7 +26,18 @@ export class CodeModeHostCellOperations {
 		context: ToolExecutionContext,
 		signal?: AbortSignal,
 	): Promise<RuntimeResponse> {
-		return this.run(
+		return this.attachResponse(
+			await this.waitRaw(cellId, yieldTimeMs, context, signal),
+		);
+	}
+
+	async waitRaw(
+		cellId: string,
+		yieldTimeMs: number,
+		context: ToolExecutionContext,
+		signal?: AbortSignal,
+	): Promise<RuntimeResponse> {
+		return this.runRaw(
 			cellId,
 			context,
 			signal,
@@ -44,20 +55,38 @@ export class CodeModeHostCellOperations {
 		context: ToolExecutionContext,
 		signal?: AbortSignal,
 	): Promise<RuntimeResponse> {
-		return this.run(
-			cellId,
-			context,
-			signal,
-			{
-				method: "session/terminate",
-				sessionId: this.session.id,
+		if (!this.session.running) {
+			return {
+				kind: "terminated",
 				cellId,
-			},
-			"Code-mode host returned an invalid termination outcome",
+				contentItems: [],
+				missingCell: true,
+			};
+		}
+		return this.attachResponse(
+			await this.runRaw(
+				cellId,
+				context,
+				signal,
+				{
+					method: "session/terminate",
+					sessionId: this.session.id,
+					cellId,
+				},
+				"Code-mode host returned an invalid termination outcome",
+			),
 		);
 	}
 
-	private async run(
+	private attachResponse(response: RuntimeResponse): RuntimeResponse {
+		const { missingCell, ...raw } = response;
+		return {
+			...this.delegation.attach(raw),
+			...(missingCell ? { missingCell: true as const } : {}),
+		};
+	}
+
+	private async runRaw(
 		cellId: string,
 		context: ToolExecutionContext,
 		signal: AbortSignal | undefined,
@@ -72,13 +101,11 @@ export class CodeModeHostCellOperations {
 		const abort = operationAbort(this.session, id);
 		signal?.addEventListener("abort", abort, { once: true });
 		try {
-			const value = await this.session.requestWithId(id, request, (response) =>
-				this.delegation.bindResponse(response, context),
-			);
+			const value = await this.session.requestWithId(id, request);
 			const wrapped = runtimeOutcome(value);
 			if (!wrapped) throw new Error(invalidOutcomeMessage);
 			return {
-				...this.delegation.attach(parseRuntimeResponse(wrapped)),
+				...parseRuntimeResponse(wrapped),
 				...(isMissingRuntimeOutcome(value)
 					? { missingCell: true as const }
 					: {}),

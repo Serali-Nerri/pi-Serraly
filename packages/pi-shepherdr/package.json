@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-shepherdr",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "description": "Persistent blocking and asynchronous Pi agents through Herdr.",
   "type": "module",
   "license": "MIT",
@@ -47,8 +47,8 @@
     "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'"
   },
   "peerDependencies": {
-    "@thelya/pi-agent-comms": ">=0.0.9",
-    "@thelya/pi-codex-conversion": ">=5.2.0",
+    "@thelya/pi-agent-comms": ">=0.1.0",
+    "@thelya/pi-codex-conversion": ">=5.3.0",
     "@earendil-works/pi-ai": ">=1.9.0",
     "@earendil-works/pi-coding-agent": ">=1.9.0",
     "@earendil-works/pi-tui": ">=1.9.0"
@@ -62,8 +62,8 @@
     }
   },
   "devDependencies": {
-    "@thelya/pi-agent-comms": "0.0.11",
-    "@thelya/pi-codex-conversion": "5.2.3",
+    "@thelya/pi-agent-comms": "0.1.0",
+    "@thelya/pi-codex-conversion": "5.3.0",
     "@earendil-works/pi-ai": "1.9.0",
     "@earendil-works/pi-coding-agent": "1.9.0",
     "@earendil-works/pi-tui": "1.9.0",
@@ -86,6 +86,6 @@
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.9.0",
-    "@howaboua/pi-codex-wire": "0.0.1"
+    "@howaboua/pi-codex-wire": "0.0.2"
   }
 }

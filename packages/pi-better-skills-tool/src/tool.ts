@@ -35,7 +35,7 @@ export function createSkillsTool(options: SkillsToolOptions = {}) {
 		label: "Skills",
 		description: "Load skill instructions and references",
 		promptGuidelines: [
-			"skills: Empty call once/session start; before work read always-applicable+task-relevant skills",
+			"skills: Empty call once/session start; SHOULD read always-applicable and task-relevant skills before work",
 		],
 		parameters: SkillsParameters,
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {

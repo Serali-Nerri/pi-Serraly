@@ -10,11 +10,11 @@ import type { CoreConnection } from "./core/backend.js";
 import { startCoreAgent } from "./core/spawn.js";
 import {
 	requiredStartField,
+	rollbackCreatedLocation,
 	type StartAgentParams,
 	type StartedAgent,
 	UnstartedAgentLaunchError,
 } from "./launch-contract.js";
-import { rollbackCreatedLocation } from "./launch-location.js";
 import { WORKER_FLAG } from "./worker-role.js";
 
 export {
@@ -67,7 +67,6 @@ export function resumeAgentArgs(args: readonly string[]): string[] {
 		"--thinking",
 		"--name",
 		"-n",
-		"--shepherdr-profile-prompt",
 	]);
 	const result: string[] = [];
 	for (let index = 0; index < args.length; index += 1) {

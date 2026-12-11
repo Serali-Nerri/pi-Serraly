@@ -41,7 +41,7 @@ export async function openCodexSettingsScreen(
 				renderSettingsScreen(width, theme, options, settings),
 			invalidate: () => settings.list.invalidate(),
 			handleInput: (data: string) => {
-				if (matchesKey(data, Key.shift(Key.tab))) {
+				if (!settings.submenuOpen && matchesKey(data, Key.shift(Key.tab))) {
 					const currentIndex = SETTINGS_TABS.findIndex(
 						({ id }) => id === settings.activeTab,
 					);
@@ -52,7 +52,7 @@ export async function openCodexSettingsScreen(
 					);
 					return;
 				}
-				if (matchesKey(data, Key.tab)) {
+				if (!settings.submenuOpen && matchesKey(data, Key.tab)) {
 					const currentIndex = SETTINGS_TABS.findIndex(
 						({ id }) => id === settings.activeTab,
 					);

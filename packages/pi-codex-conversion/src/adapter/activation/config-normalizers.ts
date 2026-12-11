@@ -1,8 +1,6 @@
 import type { ToolDetailsMode } from "./config-contract.ts";
 import { normalizeOptionalString } from "./config-values.ts";
 
-export { isObject } from "./config-values.ts";
-
 export function normalizeToolDetailsMode(
 	value: unknown,
 ): ToolDetailsMode | undefined {

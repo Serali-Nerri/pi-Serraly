@@ -5,8 +5,10 @@ import type {
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { readEffectiveCodexConversionConfig } from "../adapter/activation/config-store.ts";
 import type { AdapterState } from "../adapter/activation/state.ts";
-import { projectCodexDeveloperHistory } from "../adapter/developer-history.ts";
-import { isProviderContextExcludedMessage } from "../adapter/prompt/context-filter.ts";
+import {
+	isProviderContextExcludedMessage,
+	projectCodexDeveloperHistory,
+} from "../adapter/developer-history.ts";
 import { createAutoReasoning } from "../adapter/auto-reasoning.ts";
 import { createExecCommandTracker } from "../tools/exec/command-state.ts";
 import { createExecSessionManager } from "../tools/exec/session-manager.ts";

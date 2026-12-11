@@ -1,4 +1,5 @@
 import { resolve as resolveNativePath } from "node:path";
+import { parsePatchActions } from "../../patch/parser.ts";
 import {
 	arr,
 	bool,
@@ -12,9 +13,10 @@ import {
 } from "@earendil-works/pi-schema";
 import {
 	ExecutePatchError,
+	type ExecutePatchFailure,
 	type ExecutePatchResult,
 } from "../../patch/types.ts";
-import { getBundledApplyPatchBinaryPath } from "./binary.ts";
+import { getBundledToolBinaryPath } from "../native/binary.ts";
 import { parseSingleJsonLine, runBundledTool } from "../native/runner.ts";
 
 const rustApplyPatchValidator = compile(
@@ -37,6 +39,46 @@ const rustApplyPatchValidator = compile(
 		{ open: true },
 	),
 );
+
+function inferPatchFailures(
+	cwd: string,
+	patchText: string,
+	result: ExecutePatchResult,
+	errorMessage: string,
+): ExecutePatchFailure[] {
+	let actions;
+	try {
+		actions = parsePatchActions({ text: patchText });
+	} catch {
+		return [];
+	}
+	const applied = new Set([
+		...result.changedFiles,
+		...result.createdFiles,
+		...result.deletedFiles,
+		...result.movedFiles,
+	]);
+	const remaining = actions.filter((action) => {
+		const resolved = resolveNativePath(cwd, action.path);
+		const resolvedMove = action.movePath
+			? resolveNativePath(cwd, action.movePath)
+			: undefined;
+		return (
+			!applied.has(action.path) &&
+			!applied.has(resolved) &&
+			(!action.movePath || !applied.has(action.movePath)) &&
+			(!resolvedMove || !applied.has(resolvedMove))
+		);
+	});
+	const mentioned = remaining.find(
+		(action) =>
+			errorMessage.includes(action.path) ||
+			errorMessage.includes(resolveNativePath(cwd, action.path)) ||
+			(action.movePath && errorMessage.includes(action.movePath)),
+	);
+	const target = mentioned ?? remaining[0];
+	return target ? [{ action: target, message: errorMessage }] : [];
+}
 
 function collapseDuplicatedError(message: string): string {
 	const separator = ": ";
@@ -194,7 +236,11 @@ export async function executePatchWithRust({
 	signal?: AbortSignal | undefined;
 	customRustBinariesDir?: string | undefined;
 }): Promise<ExecutePatchResult> {
-	const binary = getBundledApplyPatchBinaryPath(customRustBinariesDir);
+	const binary = getBundledToolBinaryPath(
+		"apply_patch",
+		{},
+		customRustBinariesDir,
+	);
 	if (!binary) {
 		throw new Error(
 			`apply_patch is unavailable on ${process.platform}-${process.arch}. Ask the user to repair the installation.`,
@@ -210,7 +256,7 @@ export async function executePatchWithRust({
 		signal,
 		label: "apply_patch",
 	});
-	const parsed = parseSingleJsonLine(child.stdout, "apply_patch");
+	const parsed = parseSingleJsonLine(child.stdout, "apply_patch", child.stderr);
 	if (!rustApplyPatchValidator.check(parsed)) {
 		throw new Error("apply_patch failed due to an internal tool error");
 	}
@@ -221,5 +267,11 @@ export async function executePatchWithRust({
 	const errorMessage = collapseDuplicatedError(
 		parsed.error ?? child.stderr ?? "apply_patch failed",
 	);
-	throw new ExecutePatchError(errorMessage, parsed.result, []);
+	const failures = inferPatchFailures(
+		cwd,
+		patchText,
+		parsed.result,
+		errorMessage,
+	);
+	throw new ExecutePatchError(errorMessage, parsed.result, failures);
 }

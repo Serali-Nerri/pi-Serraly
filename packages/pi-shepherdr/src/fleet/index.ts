@@ -4,16 +4,15 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { CORE_REQUIRED, CoreConnection } from "../core/backend.js";
-import { CoreClient } from "../core/client.js";
-import { type CoreMachine, coreMachines } from "../core/machines.js";
+import type { CoreMachine } from "../core/machines.js";
 import { AgentMonitor } from "../monitor.js";
+import { compactMonitoredAgent } from "../monitor-record.js";
 import type {
 	MachineStatus,
 	MonitoredAgent,
 	ScopedMonitoredAgent,
 } from "../types.js";
 import { renderAgentWidget } from "../widget.js";
-import { reloadCoreCatalog } from "./catalog.js";
 import { attachRemoteMachine } from "./connection.js";
 import {
 	connectedMachine,
@@ -27,6 +26,7 @@ import {
 	LOCAL_MACHINE,
 	type MachineRuntime,
 	type MachineSnapshot,
+	reloadCoreCatalog,
 	resolveMachine,
 } from "./machine.js";
 import { createMachineMonitor } from "./monitor.js";
@@ -84,10 +84,12 @@ export class AgentFleet {
 	private readonly runtimes = new Map<string, MachineRuntime>();
 	private localCoreId: string | undefined;
 	private lastPersistedState: string | undefined;
+	private persistTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(pi: ExtensionAPI) {
 		this.pi = pi;
 		pi.on("session_tree", () => {
+			this.clearPersistTimer();
 			this.lastPersistedState = undefined;
 		});
 	}
@@ -96,11 +98,20 @@ export class AgentFleet {
 		this.deactivate();
 		const generation = this.generation;
 		this.context = ctx;
-		const identityClient = new CoreConnection();
+		const localClient = new CoreConnection();
 		let identity: Awaited<ReturnType<CoreConnection["coreIdentity"]>>;
+		let coreCatalog: CoreMachine[];
 		try {
-			identity = await identityClient.coreIdentity();
+			identity = await localClient.coreIdentity();
+			if (!this.isCurrent(generation, ctx)) {
+				localClient.close();
+				return;
+			}
+			coreCatalog = (await localClient.machines()).filter(
+				(machine) => machine.id !== identity.id,
+			);
 		} catch (error) {
+			localClient.close();
 			const reason =
 				error instanceof Error &&
 				"code" in error &&
@@ -111,14 +122,15 @@ export class AgentFleet {
 				`Shepherdr could not connect to Core: ${reason}. Start Core if needed. ${PI_RECONNECT_HINT}`,
 				{ cause: error },
 			);
-		} finally {
-			identityClient.close();
 		}
-		if (!this.isCurrent(generation, ctx)) return;
+		if (!this.isCurrent(generation, ctx)) {
+			localClient.close();
+			return;
+		}
 		this.localCoreId = identity.id;
-		const grouped = groupSaved(savedAgents(ctx, this.localCoreId));
-		const coreCatalog = await this.coreCatalog();
-		if (!this.isCurrent(generation, ctx)) return;
+		const saved = savedAgents(ctx, this.localCoreId);
+		this.lastPersistedState = saved.serialized;
+		const grouped = groupSaved(saved.agents);
 		const known = new Set([
 			LOCAL_MACHINE,
 			...coreCatalog.map((machine) => machine.id),
@@ -150,11 +162,6 @@ export class AgentFleet {
 				status: "connecting",
 			});
 
-		const localClient = new CoreConnection();
-		if (!this.isCurrent(generation, ctx)) {
-			localClient.close();
-			return;
-		}
 		const localMonitor = this.createMonitor(
 			LOCAL_MACHINE,
 			localRuntime,
@@ -181,6 +188,7 @@ export class AgentFleet {
 	}
 
 	deactivate(activationFailure?: Error): void {
+		if (this.persistTimer) this.flushPersist();
 		this.generation += 1;
 		this.activationFailure = activationFailure;
 		this.localCoreId = undefined;
@@ -420,9 +428,16 @@ export class AgentFleet {
 		);
 	}
 
-	private changed(): void {
+	private clearPersistTimer(): void {
+		if (!this.persistTimer) return;
+		clearTimeout(this.persistTimer);
+		this.persistTimer = undefined;
+	}
+
+	private flushPersist(): void {
+		this.clearPersistTimer();
 		if (!this.context) return;
-		const agents = this.persistedAgents();
+		const agents = this.persistedAgents().map(compactMonitoredAgent);
 		const data = {
 			version: 2,
 			agents,
@@ -433,15 +448,26 @@ export class AgentFleet {
 			this.pi.appendEntry(MONITOR_STATE_TYPE, data);
 			this.lastPersistedState = serialized;
 		}
+	}
+
+	private changed(): void {
+		if (!this.context) return;
 		this.refresh();
+		if (!this.persistTimer) {
+			this.persistTimer = setTimeout(() => this.flushPersist(), 50);
+			this.persistTimer.unref();
+		}
 	}
 	private async coreCatalog(): Promise<CoreMachine[]> {
-		const socket = process.env["HC_TERMINAL_SOCKET"];
-		if (!socket)
-			throw new Error("Run Pi inside a Core terminal to connect Shepherdr");
-		const client = new CoreClient(socket);
+		const localClient = this.runtimes.get(LOCAL_MACHINE)?.client;
+		if (localClient) {
+			return (await localClient.machines()).filter(
+				(machine) => machine.id !== this.localCoreId,
+			);
+		}
+		const client = new CoreConnection();
 		try {
-			return (await coreMachines(client)).filter(
+			return (await client.machines()).filter(
 				(machine) => machine.id !== this.localCoreId,
 			);
 		} finally {

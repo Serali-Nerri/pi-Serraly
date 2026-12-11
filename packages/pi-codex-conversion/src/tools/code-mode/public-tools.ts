@@ -14,14 +14,12 @@ import {
 import { getExperimentalToolSampling } from "../tool-sampling.ts";
 import {
 	DEFAULT_EXEC_OUTPUT_TOKENS,
-	MAX_EXEC_OUTPUT_TOKENS,
-} from "./exec-contract.ts";
-import {
 	EXEC_DESCRIPTION,
 	ISOLATED_EXEC_GUIDANCE,
+	MAX_EXEC_OUTPUT_TOKENS,
 	VM_EXEC_DESCRIPTION,
 	WAIT_DESCRIPTION,
-} from "./exec-descriptions.js";
+} from "./exec-contract.ts";
 import { createCodeModeRenderTracker } from "./render-tracker.js";
 import { renderExecCall, renderWaitCall } from "./call-rendering.js";
 import { renderTrackedCodeModeResult } from "./result-rendering.js";
@@ -90,33 +88,41 @@ export function registerPublicCodeModeTools(
 	pi.registerTool(wait);
 	registerNotebookTool(pi, runtime);
 	let currentExec = exec;
-	return (context: ExtensionContext, toolSnippets: Record<string, string>) => {
-		const kind = runtime.executionKind(context);
-		const vm = kind === "vm";
-		const notebook = kind === "ts";
-		const language = notebook ? "TypeScript" : "JavaScript";
-		const description = vm
-			? VM_EXEC_DESCRIPTION
-			: EXEC_DESCRIPTION.replace("JavaScript", language) +
-				(notebook ? `\n${ISOLATED_EXEC_GUIDANCE}` : "");
-		const executionMode = notebook ? "parallel" : "sequential";
-		const promptSnippet = `Run ${language} cells`;
-		if (
-			currentExec.description !== description ||
-			currentExec.executionMode !== executionMode
-		) {
-			if (currentExec.executionMode !== executionMode)
-				pi.registerTool({ ...wait, executionMode });
-			currentExec = {
-				...exec,
-				description,
-				executionMode,
-				promptSnippet,
-			};
-			pi.registerTool(currentExec);
-		}
-		// Pi has already cloned prompt options for this kickoff.
-		toolSnippets["exec"] = promptSnippet;
+	return {
+		prepare: (
+			context: ExtensionContext,
+			toolSnippets: Record<string, string>,
+		) => {
+			const kind = runtime.executionKind(context);
+			const vm = kind === "vm";
+			const notebook = kind === "ts";
+			const language = notebook ? "TypeScript" : "JavaScript";
+			const description = vm
+				? VM_EXEC_DESCRIPTION
+				: EXEC_DESCRIPTION.replace("JavaScript", language) +
+					(notebook ? `\n${ISOLATED_EXEC_GUIDANCE}` : "");
+			const executionMode = notebook ? "parallel" : "sequential";
+			const promptSnippet = `Run ${language} cells`;
+			if (
+				currentExec.description !== description ||
+				currentExec.executionMode !== executionMode
+			) {
+				if (currentExec.executionMode !== executionMode)
+					pi.registerTool({ ...wait, executionMode });
+				currentExec = {
+					...exec,
+					description,
+					executionMode,
+					promptSnippet,
+				};
+				pi.registerTool(currentExec);
+			}
+			// Pi has already cloned prompt options for this kickoff.
+			toolSnippets["exec"] = promptSnippet;
+		},
+		clearWaitAttempts: () => {
+			waitAttempts.clear();
+		},
 	};
 }
 
@@ -185,6 +191,7 @@ function createExecTool(
 						"Remote context changed after execution; check completed results before retrying",
 					);
 				const visible = runtime.deliverOpaqueResponse(response, id, guard);
+				await piToolScope.close();
 				tracker.finish(id, visible.kind === "yielded" ? "yielded" : "done");
 				return toCodeModeToolResult(visible);
 			} catch (error) {
@@ -299,12 +306,14 @@ function createWaitTool(
 						: undefined;
 				if (recovered) {
 					waitAttempts.delete(params.cell_id);
+					await piToolScope.close();
 					tracker.finish(id, recovered.running ? "yielded" : "done");
 					return recovered.result;
 				}
 				if (response.kind === "yielded")
 					waitAttempts.set(params.cell_id, attempt + 1);
 				else waitAttempts.delete(params.cell_id);
+				await piToolScope.close();
 				tracker.finish(id, response.kind === "yielded" ? "yielded" : "done");
 				return toCodeModeToolResult(response, params.max_tokens);
 			} catch (error) {
