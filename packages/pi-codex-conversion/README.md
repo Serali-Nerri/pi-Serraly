@@ -28,7 +28,7 @@ pi install npm:@thelya/pi-codex-conversion
 
 For a local install, register `packages/pi-codex-conversion` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
-Requires Pi 1.9.0 or newer and Node.js 24.0 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
+Requires Pi 1.10.0 or newer and Node.js 24.0 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
 
 Open `/codex` after installation. Scoped models use **VM Code** by default.
 

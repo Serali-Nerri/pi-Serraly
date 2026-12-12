@@ -49,9 +49,9 @@
   "peerDependencies": {
     "@thelya/pi-agent-comms": ">=0.1.0",
     "@thelya/pi-codex-conversion": ">=5.3.0",
-    "@earendil-works/pi-ai": ">=1.9.0",
-    "@earendil-works/pi-coding-agent": ">=1.9.0",
-    "@earendil-works/pi-tui": ">=1.9.0"
+    "@earendil-works/pi-ai": ">=1.10.0",
+    "@earendil-works/pi-coding-agent": ">=1.10.0",
+    "@earendil-works/pi-tui": ">=1.10.0"
   },
   "peerDependenciesMeta": {
     "@thelya/pi-agent-comms": {
@@ -64,9 +64,9 @@
   "devDependencies": {
     "@thelya/pi-agent-comms": "0.1.0",
     "@thelya/pi-codex-conversion": "5.3.0",
-    "@earendil-works/pi-ai": "1.9.0",
-    "@earendil-works/pi-coding-agent": "1.9.0",
-    "@earendil-works/pi-tui": "1.9.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-tui": "1.10.0",
     "@types/node": "26.6.11",
     "typescript": "7.0.2",
     "oxfmt": "0.79.0"
@@ -85,7 +85,7 @@
     "./worker-api": "./worker-api.ts"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.9.0",
+    "@earendil-works/pi-schema": "1.10.0",
     "@howaboua/pi-codex-wire": "0.0.2"
   }
 }

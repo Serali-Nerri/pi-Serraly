@@ -16,7 +16,7 @@ pi install npm:@thelya/pi-shepherdr
 
 For a local install, register `packages/pi-shepherdr` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
-Requires Pi 1.9.0 or newer, Node.js 24.0 or newer and Herdr Core 0.1.21 or newer on the controller and every target. Run Pi in a Core terminal, through `hc` or a Herdr app connected to that Core. Shepherdr reports Pi status to Core and discovers other Pi sessions with Shepherdr installed. No separate Pi integration is needed. If you use Pi Codex Conversion, install 5.3.0 or newer.
+Requires Pi 1.10.0 or newer, Node.js 24.0 or newer and Herdr Core 0.1.21 or newer on the controller and every target. Run Pi in a Core terminal, through `hc` or a Herdr app connected to that Core. Shepherdr reports Pi status to Core and discovers other Pi sessions with Shepherdr installed. No separate Pi integration is needed. If you use Pi Codex Conversion, install 5.3.0 or newer.
 
 Do not load Pi Codex's example `agents.toml` custom tool alongside Shepherdr; they own the same agent surface.
 

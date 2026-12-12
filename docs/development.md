@@ -2,7 +2,7 @@
 
 ## 工具链与命令
 
-Node ≥24.0、Bun 1.4.2、Pi 1.9.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。build/check/test 不访问 registry；安装依赖和 npm 发布是独立步骤：
+Node ≥24.0、Bun 1.4.2、Pi 1.10.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。build/check/test 不访问 registry；安装依赖和 npm 发布是独立步骤：
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts

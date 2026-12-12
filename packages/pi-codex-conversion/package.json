@@ -105,22 +105,22 @@
     "lint": "bun run format:check && oxlint --type-aware"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.9.0",
-    "@earendil-works/pi-coding-agent": ">=1.9.0",
-    "@earendil-works/pi-tui": ">=1.9.0"
+    "@earendil-works/pi-ai": ">=1.10.0",
+    "@earendil-works/pi-coding-agent": ">=1.10.0",
+    "@earendil-works/pi-tui": ">=1.10.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-agent-core": "1.9.0",
-    "@earendil-works/pi-ai": "1.9.0",
-    "@earendil-works/pi-coding-agent": "1.9.0",
-    "@earendil-works/pi-tui": "1.9.0",
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-tui": "1.10.0",
     "@types/node": "26.6.11",
-    "tsrs": "7.1.0-beta.tsrs7",
+    "tsrs": "7.1.0-rc.3",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.9.0",
+    "@earendil-works/pi-schema": "1.10.0",
     "@howaboua/pi-codex-wire": "0.0.2",
     "acorn": "8.19.0",
     "proxy-from-env": "2.1.0",
