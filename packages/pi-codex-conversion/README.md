@@ -142,6 +142,8 @@ Run Pi under Node on Linux or macOS with x64 or arm64, or Windows x64.
 
 Variables, closures, class instances and module state survive between cells. Checkpoints save supported data and helpers, reporting anything that remains live-only. Custom snapshot and restore helpers can preserve additional objects. Restart restores the checkpoint, not arbitrary live-only state.
 
+If an older checkpoint saved a value named `audio`, that value takes precedence over the `audio()` output helper in both normal and isolated cells. The helper becomes available again when you release the binding.
+
 Concurrent isolated cells start from the last checkpoint and save separate candidates. Loading one replaces the live notebook rather than automatically merging changes. Releasing bindings also rebuilds the kernel and clears live-only values.
 
 ### VM Code

@@ -51,12 +51,17 @@ export interface TsWorkerReply {
 	error?: string;
 }
 
-export function tsGlobalDeclarations(contentOccupied = false): string {
+export function tsGlobalDeclarations(
+	bindings: PortableState["bindings"],
+): string {
+	const audioOccupied =
+		Object.hasOwn(bindings, "audio") && bindings["audio"]?.kind !== "type";
+	const contentOccupied = Object.hasOwn(bindings, "content");
 	return `
 declare const ALL_TOOLS: ReadonlyArray<{name:keyof typeof tools;description:string}>;
 declare function text(value: unknown): void;
 declare function image(value: unknown, detail?: "auto" | "low" | "high" | "original" | null): void;
-declare function audio(value: unknown): void;
+${audioOccupied ? "" : "declare function audio(value: unknown): void;"}
 ${contentOccupied ? "" : "declare function content(value: unknown): void;"}
 declare function generatedImage(value: unknown): void;
 declare function notify(value: unknown): void;

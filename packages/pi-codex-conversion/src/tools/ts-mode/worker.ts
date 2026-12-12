@@ -625,7 +625,9 @@ async function run(input: TsWorkerInput): Promise<void> {
 		"ALL_TOOLS",
 		"text",
 		"image",
-		"audio",
+		retained.some((binding) => binding.name === "audio")
+			? "__tsAudio"
+			: "audio",
 		"__tsContent",
 		"generatedImage",
 		"notify",
