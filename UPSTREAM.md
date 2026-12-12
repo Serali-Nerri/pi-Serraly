@@ -1,6 +1,6 @@
 # 上游来源索引
 
-开发和集成验证使用 Pi `1.9.0`。工作区包的版本来自各包清单；只有标为「跟踪上游」的包继续按[同步流程](docs/development.md#手动同步上游)更新基线。
+开发和集成验证使用 Pi `1.10.0`。工作区包的版本来自各包清单；只有标为「跟踪上游」的包继续按[同步流程](docs/development.md#手动同步上游)更新基线。
 
 ## 工作区包
 
@@ -16,7 +16,7 @@
 | `@thelya/pi-codex-imagegen` | 0.0.22 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
 | `@thelya/pi-ui` | 0.3.2 | 本地原创 | 本仓 UI 抽取；[第三方归属](#第三方归属) |
 | `@thelya/pi-session-recap` | 0.1.2 | 本地原创 | 独立 Pi 扩展；[Codex 参考与归属](#第三方归属) |
-| `@thelya/pi-schedule` | 0.1.2 | 本地原创 | 独立 TypeScript 实现；日历解析使用 [Croner](https://github.com/Hexagon/croner) 11.0.1 (MIT)，参数校验使用 `@earendil-works/pi-schema` 1.9.0 (MIT) |
+| `@thelya/pi-schedule` | 0.1.2 | 本地原创 | 独立 TypeScript 实现；日历解析使用 [Croner](https://github.com/Hexagon/croner) 11.0.1 (MIT)，参数校验使用 `@earendil-works/pi-schema` 1.10.0 (MIT) |
 | `@thelya/pi-extensions` | 0.4.4 | 本地原创 | [整合包模式参考](#第三方归属)，成员和转发入口由本仓维护 |
 
 ### 源码基线

@@ -4,7 +4,7 @@ Keep checkpoints and searchable session history across fresh context windows, an
 
 ## Install
 
-Requires Pi 1.9.0 or newer and Node.js 24.0 or newer. The package depends on the pinned `@howaboua/agent-comms-core`; no separate Core source build is needed.
+Requires Pi 1.10.0 or newer and Node.js 24.0 or newer. The package depends on the pinned `@howaboua/agent-comms-core`; no separate Core source build is needed.
 
 ```sh
 pi install npm:@thelya/pi-agent-comms

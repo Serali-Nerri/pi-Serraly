@@ -4,7 +4,7 @@ Suggested next steps in Pi's terminal editor, phrased as requests you can send. 
 
 ## Install
 
-Requires Pi 1.9.0 or later.
+Requires Pi 1.10.0 or later.
 
 ```sh
 pi install npm:@thelya/pi-suggestions
