@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-extensions",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Optional aggregate for every Pi extension in this workspace",
   "type": "module",
   "license": "MIT",

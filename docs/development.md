@@ -134,6 +134,8 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 
 ## Agent Comms 迁移
 
+升级到 Agent Comms 0.2.0 时，在 Code Mode 和 Notebook 中直接读取 `await tools.board(args)` 返回的对象，移除外层 `JSON.parse()`。原生 `board` 仍返回 JSON 文本。见 [Board 调用说明](../packages/pi-agent-comms/docs/BOARD.md#board-settings)。
+
 Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与使用共享上下文的 worker 应一起更新并完整重启，不能混用旧协议。使用方式、配置迁移与功能说明见 [Agent Comms README](../packages/pi-agent-comms/README.md) 和 [Notes guide](../packages/pi-agent-comms/docs/NOTES.md)。
 
 安装和同步不得替用户开启会话裁剪保留策略（详见 [Session pruning](../packages/pi-agent-comms/docs/NOTES.md#session-pruning)），也不得替用户创建 `notes-compaction/model-roles.json` 角色或选择账号和模型。

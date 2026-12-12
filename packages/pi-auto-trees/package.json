@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-auto-trees",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "description": "A Pi package that adds /marker and /end commands for incremental long-running coding sessions.",
   "type": "module",
   "license": "MIT",

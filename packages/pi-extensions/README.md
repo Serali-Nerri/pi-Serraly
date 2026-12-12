@@ -9,7 +9,7 @@ The aggregate depends on ten `@thelya/*` extensions and five pinned `@howaboua/*
 - Pi 1.10.0 or newer.
 - Node.js 24.0 or newer.
 - Agent orchestration also needs the runtime prerequisites listed in `packages/pi-shepherdr/README.md` (Install).
-- GitHub watches need an authenticated `gh` CLI; see the Install section of the [GitHub Watch README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11).
+- GitHub watches need an authenticated `gh` CLI; see the Install section of the [GitHub Watch README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.12).
 
 ## Included packages
 

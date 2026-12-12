@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-suggestions",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Editable next-prompt suggestions for Pi",
   "type": "module",
   "license": "MIT",

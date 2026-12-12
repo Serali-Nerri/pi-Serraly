@@ -54,7 +54,7 @@ As of 0.2.0, `tools.board()` returns an object in Code Mode and Notebook. Remove
 
 Server mode is experimental. Use **Native Pi** for Board and **Local** storage for Notes unless you need to share across harnesses.
 
-The server is a separate npm package, [`@howaboua/agent-comms`](https://www.npmjs.com/package/@howaboua/agent-comms). See the [upstream server setup guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/a0a242450160e7667a7a962442e7a8eed6f2476b/mcp/comms/server/README.md) for installation and configuration. Neither local mode needs the server.
+The server is a separate npm package, [`@howaboua/agent-comms`](https://www.npmjs.com/package/@howaboua/agent-comms). See the [upstream server setup guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/b0487bf5d0dcf0431cbfc76f26c4a6d75a08e414/mcp/comms/server/README.md) for installation and configuration. Neither local mode needs the server.
 
 ## Guides
 
