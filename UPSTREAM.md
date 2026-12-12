@@ -1,30 +1,30 @@
 # 上游来源索引
 
-开发和集成验证使用 Pi `1.9.0`。工作区包的版本来自各包清单；只有标为「跟踪上游」的包继续按[同步流程](docs/development.md#手动同步上游)更新基线。
+开发和集成验证使用 Pi `1.10.0`。工作区包的版本来自各包清单；只有标为「跟踪上游」的包继续按[同步流程](docs/development.md#手动同步上游)更新基线。
 
 ## 工作区包
 
 | 包 | 版本 | 维护方式 | 来源与差异 |
 | --- | --- | --- | --- |
-| `@thelya/pi-codex-conversion` | 5.3.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-conversion/CHANGELOG.local.md) |
-| `@thelya/pi-agent-comms` | 0.1.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-agent-comms/CHANGELOG.local.md) |
-| `@thelya/pi-shepherdr` | 1.1.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-shepherdr/CHANGELOG.local.md) |
-| `@thelya/pi-better-skills-tool` | 0.0.19；上游 0.0.18 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-better-skills-tool/CHANGELOG.local.md) |
+| `@thelya/pi-codex-conversion` | 5.4.1 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-conversion/CHANGELOG.local.md) |
+| `@thelya/pi-agent-comms` | 0.2.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-agent-comms/CHANGELOG.local.md) |
+| `@thelya/pi-shepherdr` | 1.1.1 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-shepherdr/CHANGELOG.local.md) |
+| `@thelya/pi-better-skills-tool` | 0.0.20；上游 0.0.18 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-better-skills-tool/CHANGELOG.local.md) |
 | `@thelya/pi-pstack` | 0.15.52；上游 0.15.51；配套技能 1.2.0 | 跟踪上游 | Cursor Plugins；[Pi 移植差异](packages/pi-pstack/CHANGELOG.local.md) |
-| `@thelya/pi-auto-trees` | 0.1.21 | 自有分叉 | Howaboua Pi Stuff；[本地差异](packages/pi-auto-trees/CHANGELOG.local.md) |
-| `@thelya/pi-suggestions` | 0.0.7 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-suggestions/CHANGELOG.local.md) |
-| `@thelya/pi-codex-imagegen` | 0.0.22 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
-| `@thelya/pi-ui` | 0.3.2 | 本地原创 | 本仓 UI 抽取；[第三方归属](#第三方归属) |
-| `@thelya/pi-session-recap` | 0.1.2 | 本地原创 | 独立 Pi 扩展；[Codex 参考与归属](#第三方归属) |
-| `@thelya/pi-schedule` | 0.1.2 | 本地原创 | 独立 TypeScript 实现；日历解析使用 [Croner](https://github.com/Hexagon/croner) 11.0.1 (MIT)，参数校验使用 `@earendil-works/pi-schema` 1.9.0 (MIT) |
-| `@thelya/pi-extensions` | 0.4.4 | 本地原创 | [整合包模式参考](#第三方归属)，成员和转发入口由本仓维护 |
+| `@thelya/pi-auto-trees` | 0.1.22 | 自有分叉 | Howaboua Pi Stuff；[本地差异](packages/pi-auto-trees/CHANGELOG.local.md) |
+| `@thelya/pi-suggestions` | 0.0.8 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-suggestions/CHANGELOG.local.md) |
+| `@thelya/pi-codex-imagegen` | 0.0.23 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
+| `@thelya/pi-ui` | 0.3.3 | 本地原创 | 本仓 UI 抽取；[第三方归属](#第三方归属) |
+| `@thelya/pi-session-recap` | 0.1.3 | 本地原创 | 独立 Pi 扩展；[Codex 参考与归属](#第三方归属) |
+| `@thelya/pi-schedule` | 0.1.3 | 本地原创 | 独立 TypeScript 实现；日历解析使用 [Croner](https://github.com/Hexagon/croner) 11.0.1 (MIT)，参数校验使用 `@earendil-works/pi-schema` 1.10.0 (MIT) |
+| `@thelya/pi-extensions` | 0.4.5 | 本地原创 | [整合包模式参考](#第三方归属)，成员和转发入口由本仓维护 |
 
 ### 源码基线
 
-- **Howaboua Agent Stuff**：[IgorWarzocha/howaboua-agent-stuff @ `a0a242450160e7667a7a962442e7a8eed6f2476b`](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/a0a242450160e7667a7a962442e7a8eed6f2476b)。根目录的 `.oxfmtrc.json` 和 `.oxlintrc.json` 也改编自该基线，MIT 许可见 [Conversion LICENSE](packages/pi-codex-conversion/LICENSE)。
+- **Howaboua Agent Stuff**：[IgorWarzocha/howaboua-agent-stuff @ `b0487bf5d0dcf0431cbfc76f26c4a6d75a08e414`](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/b0487bf5d0dcf0431cbfc76f26c4a6d75a08e414)。根目录的 `.oxfmtrc.json` 和 `.oxlintrc.json` 也改编自该基线，MIT 许可见 [Conversion LICENSE](packages/pi-codex-conversion/LICENSE)。
 - **Howaboua Pi Stuff**：[IgorWarzocha/howaboua-pi-stuff @ `4006488d10e01b7da55c3ebac5b0a7913005ba00`](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/4006488d10e01b7da55c3ebac5b0a7913005ba00/packages/pi-auto-trees)。当前 Agent Stuff 不再提供 Auto Trees，本仓保留为独立扩展。
 - **Cursor Plugins**：[cursor/plugins @ `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb)。Lauren Tan 的 `pstack` 和 Cursor 的 `cursor-team-kit`（`control-ui`、`control-cli`、`deslop`）分别保留 [MIT](packages/pi-pstack/LICENSE) 和[配套技能 MIT](packages/pi-pstack/LICENSE.cursor-team-kit)。
-- **配套依赖**：Conversion 和 Shepherdr 的共享 Codex 协议使用 `@howaboua/pi-codex-wire@0.0.2`；Agent Comms 的 Board 归档使用 `@howaboua/agent-comms-core@0.0.2`。Conversion 的 Code Mode、原生工具和 vendor 保留各自的来源记录与许可证；工具卡片归属见 [CARD-LICENSE.md](packages/pi-codex-conversion/src/tools/code-mode/CARD-LICENSE.md)。
+- **配套依赖**：Conversion 和 Shepherdr 使用 `@howaboua/pi-codex-wire@0.1.0`；Agent Comms 的 Board 归档使用 `@howaboua/agent-comms-core@0.0.3`。Conversion 的 Code Mode、原生工具和 vendor 保留各自的来源记录与许可证；工具卡片归属见 [CARD-LICENSE.md](packages/pi-codex-conversion/src/tools/code-mode/CARD-LICENSE.md)。
 
 自有分叉保留上游 MIT 归属，不再同步上游。各包保留原有许可证和第三方声明；包的 MIT 许可不替代所含 Apache-2.0 等第三方条款。
 
@@ -43,7 +43,7 @@
 | 包 | 锁定版本 | 发布来源 |
 | --- | --- | --- |
 | `@howaboua/pi-ask` | 0.0.25 | [npm](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.25) |
-| `@howaboua/pi-codex-provider` | 0.0.2 | [npm](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.2) |
+| `@howaboua/pi-codex-provider` | 0.1.1 | [npm](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1) |
 | `@howaboua/pi-github-watch` | 0.0.12 | [npm](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.12) |
 | `@howaboua/pi-live-voice` | 0.1.2 | [npm](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.2) |
 | `@howaboua/pi-reactions` | 0.0.3 | [npm](https://www.npmjs.com/package/@howaboua/pi-reactions/v/0.0.3) |

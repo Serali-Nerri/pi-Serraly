@@ -1,22 +1,22 @@
 # pi-Serraly
 
-Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到公共 npm。开发环境使用 Pi 1.9.0、Node ≥24.0 和 Bun 1.4.2。
+Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到公共 npm。开发环境使用 Pi 1.10.0、Node ≥24.0 和 Bun 1.4.2。
 
 ## 扩展
 
 | 包 | 职责 |
 | --- | --- |
 | [@thelya/pi-codex-conversion](packages/pi-codex-conversion/README.md) | Codex 工具执行、Code Mode、TS Notebook 与默认工具卡 |
-| [@howaboua/pi-codex-provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) | Codex 传输、缓存、原生压缩、用量与 OpenAI 设置 |
-| [@howaboua/pi-live-voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) | OpenAI、Grok 和 Gemini 实时语音、听写与 LAN 遥控 |
-| [@howaboua/pi-ask](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.24) | 交互式提问、steer/handoff/review |
+| [@howaboua/pi-codex-provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1) | Codex 传输、缓存、原生压缩、用量与 OpenAI 设置 |
+| [@howaboua/pi-live-voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.2) | OpenAI、Grok 和 Gemini 实时语音、听写与 LAN 遥控 |
+| [@howaboua/pi-ask](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.25) | 交互式提问、steer/handoff/review |
 | [@thelya/pi-codex-imagegen](packages/pi-codex-imagegen/README.md) | 图像生成与编辑 |
 | [@thelya/pi-agent-comms](packages/pi-agent-comms/README.md) | Notes、历史检索、上下文窗口、共享任务板与只读查看器 |
 | [@thelya/pi-better-skills-tool](packages/pi-better-skills-tool/README.md) | 按需发现和读取技能，以 `$skill` 显式调用 |
 | [@thelya/pi-shepherdr](packages/pi-shepherdr/README.md) | Herdr 多代理编排 |
 | [@thelya/pi-auto-trees](packages/pi-auto-trees/README.md) | 会话 marker、prime 与 end |
 | [@thelya/pi-suggestions](packages/pi-suggestions/README.md) | 空输入框中的下一步请求草稿；独立模型，默认关闭 |
-| [@howaboua/pi-github-watch](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.11) | 按需监控 GitHub Issue、PR 反馈和 Actions 运行，通知当前会话 |
+| [@howaboua/pi-github-watch](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.12) | 按需监控 GitHub Issue、PR 反馈和 Actions 运行，通知当前会话 |
 | [@howaboua/pi-reactions](https://www.npmjs.com/package/@howaboua/pi-reactions/v/0.0.3) | 给已完成的回复点选反馈，默认随下一条普通输入交给代理 |
 | [@thelya/pi-ui](packages/pi-ui/README.md) | Thinking、Footer、活动完成提示、置顶用户消息和可配置模型的自动会话命名 |
 | [@thelya/pi-session-recap](packages/pi-session-recap/README.md) | TUI 的 `/recap` 与默认开启的空闲任务摘要；临时展示，不写入模型上下文 |

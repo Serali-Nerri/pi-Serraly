@@ -2,7 +2,7 @@
 
 ## 工具链与命令
 
-Node ≥24.0、Bun 1.4.2、Pi 1.9.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。build/check/test 不访问 registry；安装依赖和 npm 发布是独立步骤：
+Node ≥24.0、Bun 1.4.2、Pi 1.10.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。build/check/test 不访问 registry；安装依赖和 npm 发布是独立步骤：
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -133,6 +133,8 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 真实设置切换必须验证备份可原样恢复。若五个 npm 扩展仍登记在旧 workspace 路径，改为上述 `node_modules/@howaboua/` 下的对应路径，保留资源启停过滤及无关配置。若改用可选整合包（成员与限制见 [@thelya/pi-extensions README](../packages/pi-extensions/README.md)），先备份设置并移除成员单包登记，再执行 `pi install ~/.pi/pi-Serraly/packages/pi-extensions`，在 `pi config` 恢复所需资源过滤并完整重启。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
 
 ## Agent Comms 迁移
+
+升级到 Agent Comms 0.2.0 时，在 Code Mode 和 Notebook 中直接读取 `await tools.board(args)` 返回的对象，移除外层 `JSON.parse()`。原生 `board` 仍返回 JSON 文本。见 [Board 调用说明](../packages/pi-agent-comms/docs/BOARD.md#board-settings)。
 
 Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与使用共享上下文的 worker 应一起更新并完整重启，不能混用旧协议。使用方式、配置迁移与功能说明见 [Agent Comms README](../packages/pi-agent-comms/README.md) 和 [Notes guide](../packages/pi-agent-comms/docs/NOTES.md)。
 

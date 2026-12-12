@@ -1,4 +1,6 @@
+import type { JsonObject } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { obj } from "@earendil-works/pi-schema";
 import { serializeBoardToolResult } from "@howaboua/agent-comms-core/response";
 import {
 	BoardNestedParameters,
@@ -13,6 +15,7 @@ function createBoardTool(board: BoardRuntime) {
 		label: "Message board",
 		description: "Shared discussions and saved board history; {}→actions+args",
 		parameters: BoardParameters,
+		outputSchema: { ...obj({}, { open: true }), additionalProperties: true },
 		prepareArguments: parseBoardRequest,
 		executionMode: "sequential",
 		async execute(
@@ -24,13 +27,16 @@ function createBoardTool(board: BoardRuntime) {
 		) {
 			signal?.throwIfAborted();
 			const value = await board.execute(ctx, params, id);
+			if (!value || typeof value !== "object" || Array.isArray(value))
+				throw new Error(
+					"Invalid Board result. Reread before retrying a write.",
+				);
+			const text = serializeBoardToolResult(value, params.action);
+			// Only the bounded public projection may reach scripts, not the raw acknowledgement.
+			const structuredContent: JsonObject = JSON.parse(text);
 			return {
-				content: [
-					{
-						type: "text",
-						text: serializeBoardToolResult(value, params.action),
-					},
-				],
+				content: [{ type: "text", text }],
+				structuredContent,
 				details: {},
 			};
 		},

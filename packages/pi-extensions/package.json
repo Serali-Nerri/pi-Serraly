@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-extensions",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Optional aggregate for every Pi extension in this workspace",
   "type": "module",
   "license": "MIT",
@@ -55,7 +55,7 @@
   },
   "dependencies": {
     "@howaboua/pi-ask": "0.0.25",
-    "@howaboua/pi-codex-provider": "0.0.2",
+    "@howaboua/pi-codex-provider": "0.1.1",
     "@howaboua/pi-github-watch": "0.0.12",
     "@howaboua/pi-live-voice": "0.1.2",
     "@howaboua/pi-reactions": "0.0.3",
@@ -71,15 +71,15 @@
     "@thelya/pi-ui": "workspace:*"
   },
   "optionalDependencies": {
-    "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.3.0"
+    "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@5.4.1"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.9.0",
-    "@earendil-works/pi-coding-agent": ">=1.9.0",
-    "@earendil-works/pi-tui": ">=1.9.0"
+    "@earendil-works/pi-ai": ">=1.10.0",
+    "@earendil-works/pi-coding-agent": ">=1.10.0",
+    "@earendil-works/pi-tui": ">=1.10.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.9.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
     "@types/ws": "8.18.2"
   }
 }

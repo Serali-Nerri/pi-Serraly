@@ -37,7 +37,7 @@ const scriptLexical = new Set<string>();
 let cells = 0;
 const IDENTIFIER = /^[$_\p{ID_Start}][$_\u200C\u200D\p{ID_Continue}]*$/u;
 runInContext(
-	`Object.defineProperty(globalThis, "content", { value: (${contentOutputFactorySource})(globalThis.text, globalThis.image), configurable: false, writable: false })`,
+	`Object.defineProperty(globalThis, "content", { value: (${contentOutputFactorySource})(globalThis.text, globalThis.image, globalThis.audio), configurable: false, writable: false })`,
 	context,
 	{ filename: "vm-code-content.js" },
 );
@@ -143,6 +143,7 @@ function bridge(kind: string, value: string): void {
 		}
 		case "text":
 		case "image":
+		case "audio":
 			emit(kind, value);
 			break;
 		case "notify":
@@ -153,9 +154,9 @@ function bridge(kind: string, value: string): void {
 	}
 }
 
-function emit(kind: "text" | "image", value: string): void {
+function emit(kind: "text" | "image" | "audio", value: string): void {
 	if (truncated || active === undefined) return;
-	outputChars += value.length;
+	if (kind !== "audio") outputChars += value.length;
 	outputItems++;
 	if (outputChars > 32 * 1024 * 1024 || outputItems > 10000) {
 		truncated = true;
@@ -171,6 +172,14 @@ function emit(kind: "text" | "image", value: string): void {
 			run: active,
 			kind: "output",
 			items: [{ type: "input_text", text: value }],
+		});
+		return;
+	}
+	if (kind === "audio") {
+		send({
+			run: active,
+			kind: "output",
+			items: [{ type: "input_audio", audio_url: value }],
 		});
 		return;
 	}

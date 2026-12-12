@@ -269,7 +269,9 @@ function assertMessage(value: unknown): asserts value is TsWorkerMessage {
 						((item["type"] === "input_text" &&
 							typeof item["text"] === "string") ||
 							(item["type"] === "input_image" &&
-								typeof item["image_url"] === "string")),
+								typeof item["image_url"] === "string") ||
+							(item["type"] === "input_audio" &&
+								typeof item["audio_url"] === "string")),
 				)
 			)
 				return;

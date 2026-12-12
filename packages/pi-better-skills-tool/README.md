@@ -8,7 +8,7 @@ Progressive skill discovery for Pi. The model uses the `skills` tool to find and
 pi install npm:@thelya/pi-better-skills-tool
 ```
 
-Requires Pi 1.9.0 and Node.js 24 or newer. For Code Mode and Notebook Mode, also install `@thelya/pi-codex-conversion` 5.3.0 or newer. If you use the [aggregate](../pi-extensions/README.md), do not register this package separately. Remove any legacy `codex-conversion-custom-tools/skills.toml` to avoid a duplicate `skills` tool.
+Requires Pi 1.10.0 and Node.js 24 or newer. For Code Mode and Notebook Mode, also install `@thelya/pi-codex-conversion` 5.4.1 or newer. If you use the [aggregate](../pi-extensions/README.md), do not register this package separately. Remove any legacy `codex-conversion-custom-tools/skills.toml` to avoid a duplicate `skills` tool.
 
 ## Mention skills
 

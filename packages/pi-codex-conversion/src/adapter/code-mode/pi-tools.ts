@@ -6,6 +6,7 @@ import type {
 import { compile } from "@earendil-works/pi-schema";
 import { missingMcpToolMessage } from "../../tools/code-mode/mcp-tool-recovery.ts";
 import type { ProgrammaticCodeModeToolDefinition } from "../../tools/code-mode/types.ts";
+import { nestedAudioContent } from "./nested-tool-adapter.ts";
 import { ALL_CODEX_ADAPTER_TOOL_NAMES } from "../activation/runtime-plan.ts";
 
 /** Pi owns callable admission; explicit integrations reserve their native names. */
@@ -109,6 +110,8 @@ export function createPiCodeModeBridge(pi: ExtensionAPI): {
 							}
 							if (outcome.isError)
 								throw new Error(text || `Tool ${tool.name} failed`);
+							const audioResult = nestedAudioContent(result);
+							if (audioResult) return audioResult;
 							return result.content.some((block) => block.type !== "text")
 								? { content: result.content }
 								: text;

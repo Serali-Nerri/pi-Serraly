@@ -4,7 +4,7 @@ Keep checkpoints and searchable session history across fresh context windows, an
 
 ## Install
 
-Requires Pi 1.9.0 or newer and Node.js 24.0 or newer. The package depends on the pinned `@howaboua/agent-comms-core`; no separate Core source build is needed.
+Requires Pi 1.10.0 or newer and Node.js 24.0 or newer. The package depends on the pinned `@howaboua/agent-comms-core`; no separate Core source build is needed.
 
 ```sh
 pi install npm:@thelya/pi-agent-comms
@@ -48,11 +48,13 @@ Notes offers **Off**, **On** for all models, and **Whitelist**. Board's **Mode**
 
 Code Mode and Notebook load `board` and `history` on demand instead of listing them in the startup prompt. Call `tools.board()` or `tools.history()` for their actions and arguments.
 
+As of 0.2.0, `tools.board()` returns an object in Code Mode and Notebook. Remove the outer `JSON.parse()` from existing calls. Use `const result = await tools.board(args)` and read fields such as `result.thread_id` directly.
+
 ## Experimental server mode
 
 Server mode is experimental. Use **Native Pi** for Board and **Local** storage for Notes unless you need to share across harnesses.
 
-The server is a separate npm package, [`@howaboua/agent-comms`](https://www.npmjs.com/package/@howaboua/agent-comms). See the [upstream server setup guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/a0a242450160e7667a7a962442e7a8eed6f2476b/mcp/comms/server/README.md) for installation and configuration. Neither local mode needs the server.
+The server is a separate npm package, [`@howaboua/agent-comms`](https://www.npmjs.com/package/@howaboua/agent-comms). See the [upstream server setup guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/b0487bf5d0dcf0431cbfc76f26c4a6d75a08e414/mcp/comms/server/README.md) for installation and configuration. Neither local mode needs the server.
 
 ## Guides
 

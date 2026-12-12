@@ -1,5 +1,9 @@
 # @howaboua/pi-shepherdr
 
+## 1.1.1
+
+- New reviewer profiles use the fetched upstream when the local base branch is strictly behind it, so reviews skip changes that have already landed. Explicit base choices still take precedence.
+
 ## 1.1.0
 
 - **Breaking**: Dropped retired compatibility shims for very old pre-Agent-Comms sessions. Current Notes and Board sharing between agents is unaffected.

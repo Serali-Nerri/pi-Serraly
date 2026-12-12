@@ -16,7 +16,11 @@ For the argument and token numbers, read [How I gave Pi 17 tools without loading
 
 Pi keeps its sessions, project context, skills and UI. The model gets the dialect it already knows.
 
-Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
+Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
+
+With both extensions installed, select **GPT-6.3 Astra** and ask it to listen to a local file. For example, "Where does the guitar come in on `demo.wav`?" Pi sends the recording to the model and keeps it in the session history.
+
+`read_audio` is available when the current model and provider accept audio tool results. It reads WAV, MP3, M4A, WebM and Ogg files. Keep clips under 46.5 MiB, or under 24 MiB if you run VM Code on Bun. Split recordings longer than 20 minutes first.
 
 Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) for realtime voice, dictation and remote browser control, or `@thelya/pi-codex-imagegen` for image generation. Web search is an external extension.
 
@@ -28,17 +32,17 @@ pi install npm:@thelya/pi-codex-conversion
 
 For a local install, register `packages/pi-codex-conversion` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
-Requires Pi 1.9.0 or newer and Node.js 24.0 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
+Requires Pi 1.10.0 or newer and Node.js 24.0 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
 
 Open `/codex` after installation. Scoped models use **VM Code** by default.
 
-**My recommended setup:** select **TS Notebook** under **General** and enable **Compact system prompt**. With [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1) installed, I also choose **Codex V2** compaction.
+**My recommended setup:** select **TS Notebook** under **General** and enable **Compact system prompt**. With [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1) installed, I also choose **Codex V2** compaction.
 
 ## Upgrading
 
 In 5.3.0, integrations using `@thelya/pi-codex-conversion/code-mode` must replace `discovery: "help"` with `discovery: "empty"`. See [Building an integration](#extension-apis).
 
-Provider features that previously lived in this package now require [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/codex-provider` for those settings. The tools and prompts stay here.
+Provider features that previously lived in this package now require [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/codex-provider` for those settings. The tools and prompts stay here.
 
 Built-in voice and dictation have moved to [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1). Use `/live-voice` there.
 
@@ -117,7 +121,7 @@ Press **Ctrl+O** to expand tool output and see the available source, output and 
 <a name="context-management"></a>
 <a name="cache-diagnostics"></a>
 
-For compaction, cache diagnostics and usage, see [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.0.1). For notes, history, context-window rollover and shared agent context, install Agent Comms and use `/notes`; see its `docs/NOTES.md` guide.
+For compaction, cache diagnostics and usage, see [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1). For notes, history, context-window rollover and shared agent context, install Agent Comms and use `/notes`; see its `docs/NOTES.md` guide.
 
 <a name="code-mode-and-custom-tools"></a>
 
@@ -137,6 +141,8 @@ Select **TS Notebook** for strict TypeScript checking, retained type declaration
 Run Pi under Node on Linux or macOS with x64 or arm64, or Windows x64.
 
 Variables, closures, class instances and module state survive between cells. Checkpoints save supported data and helpers, reporting anything that remains live-only. Custom snapshot and restore helpers can preserve additional objects. Restart restores the checkpoint, not arbitrary live-only state.
+
+If an older checkpoint saved a value named `audio`, that value takes precedence over the `audio()` output helper in both normal and isolated cells. The helper becomes available again when you release the binding.
 
 Concurrent isolated cells start from the last checkpoint and save separate candidates. Loading one replaces the live notebook rather than automatically merging changes. Releasing bindings also rebuilds the kernel and clears live-only values.
 
@@ -171,7 +177,7 @@ Each MCP server has one binding. For a server named `github`, `tools.mcp__github
 
 Call `tools.models({})` in `exec` to see the arguments and available model IDs for `classify` and `generate_images`. The selected provider handles the request using your Pi credentials. Your chat model stays the same.
 
-Use `content(result.content)` to emit mixed MCP text and images in their original order. The helper accepts a single content block or a string; strings are emitted as text. Resource blocks remain JSON text; audio and encrypted text are not supported.
+Use `content(result.content)` to emit mixed MCP text, images and supported audio in their original order. The helper accepts a single content block or a string. It emits strings as text and resource blocks as JSON text. Encrypted text is not supported.
 
 `exec` and `wait` wait for their active Pi tool calls to return before yielding, even when the cell's yield timeout has elapsed.
 

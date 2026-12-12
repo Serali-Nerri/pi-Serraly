@@ -16,7 +16,7 @@ Try it for one session:
 pi --no-extensions --no-skills -e ~/.pi/pi-Serraly/packages/pi-auto-trees
 ```
 
-Requires Pi 1.9.0 or newer. The commands work without Pi Codex Conversion; the optional context integration requires Conversion 5.2.0 or newer. Conversion 5.2.0 moved voice into `pi-live-voice`. With an active `pi-live-voice` session (0.1.1 or newer), Auto Trees can announce the start and completion of `/end`.
+Requires Pi 1.10.0 or newer. The commands work without Pi Codex Conversion; the optional context integration requires Conversion 5.2.0 or newer. Conversion 5.2.0 moved voice into `pi-live-voice`. With an active `pi-live-voice` session (0.1.1 or newer), Auto Trees can announce the start and completion of `/end`.
 
 ## Usage
 

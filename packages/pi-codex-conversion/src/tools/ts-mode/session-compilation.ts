@@ -106,7 +106,7 @@ export class TsSessionCompilation {
 				source,
 				mode: isolated ? "isolated" : "live",
 				baselineDeclarations,
-				globalsDeclaration: `${tsGlobalDeclarations(Object.hasOwn(start.bindings, "content"))}\n${buildTsToolDeclarations(tools)}`,
+				globalsDeclaration: `${tsGlobalDeclarations(start.bindings)}\n${buildTsToolDeclarations(tools)}`,
 				...imports,
 			})
 			.catch((error) => {
@@ -130,6 +130,7 @@ export class TsSessionCompilation {
 					"tools",
 					"text",
 					"image",
+					"audio",
 					"content",
 					"generatedImage",
 					"notify",
@@ -267,7 +268,7 @@ export class TsSessionCompilation {
 			source: `const __checkpointData = await ${checkpoint.snapshot}(${name}); const __checkpointValue: typeof ${name} = await ${checkpoint.restore}(__checkpointData);`,
 			baselineDeclarations,
 			globalsDeclaration:
-				tsGlobalDeclarations(Object.hasOwn(state.bindings, "content")) +
+				tsGlobalDeclarations(state.bindings) +
 				"\ndeclare const tools: Record<string, unknown>;",
 			...imports,
 		});
@@ -290,7 +291,7 @@ export class TsSessionCompilation {
 			source: "",
 			baselineDeclarations,
 			globalsDeclaration:
-				tsGlobalDeclarations(Object.hasOwn(state.bindings, "content")) +
+				tsGlobalDeclarations(state.bindings) +
 				"\ndeclare const tools: Record<string, unknown>;",
 			...imports,
 		});

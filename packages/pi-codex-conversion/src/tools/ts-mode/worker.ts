@@ -7,7 +7,10 @@ import {
 	PortableGraph,
 } from "./portable-state.ts";
 import { LiveEvaluator } from "./live-evaluator.ts";
-import { createContentOutput } from "../code-mode/content-output.ts";
+import {
+	createAudioOutput,
+	createContentOutput,
+} from "../code-mode/content-output.ts";
 import type {
 	TsWorkerCommand,
 	TsWorkerEnvelope,
@@ -236,6 +239,10 @@ async function run(input: TsWorkerInput): Promise<void> {
 			throw new Error("image detail must be auto, low, high or original");
 		emit([{ type: "input_image", image_url: url, detail: requested }]);
 	};
+	const audio = createAudioOutput(
+		(url) => emit([{ type: "input_audio", audio_url: url }]),
+		text,
+	);
 	const generatedImage = (value: unknown): void => {
 		if (
 			!record(value) ||
@@ -249,7 +256,7 @@ async function run(input: TsWorkerInput): Promise<void> {
 		image(value);
 		if (value["output_hint"] !== undefined) text(value["output_hint"]);
 	};
-	const content = createContentOutput(text, image);
+	const content = createContentOutput(text, image, audio);
 	const hooks: LiveHook[] = [];
 	if (live) liveHooks = hooks;
 	const dispatchHooks = async (
@@ -465,6 +472,7 @@ async function run(input: TsWorkerInput): Promise<void> {
 			ALL_TOOLS: evaluator.values.clone(input.toolMetadata),
 			text,
 			image,
+			audio,
 			content,
 			generatedImage,
 			notify: (value: unknown) =>
@@ -617,6 +625,9 @@ async function run(input: TsWorkerInput): Promise<void> {
 		"ALL_TOOLS",
 		"text",
 		"image",
+		retained.some((binding) => binding.name === "audio")
+			? "__tsAudio"
+			: "audio",
 		"__tsContent",
 		"generatedImage",
 		"notify",
@@ -683,6 +694,7 @@ async function run(input: TsWorkerInput): Promise<void> {
 		input.toolMetadata,
 		text,
 		image,
+		audio,
 		content,
 		generatedImage,
 		(value: unknown) => send({ kind: "notify", text: stringify(value) }),
