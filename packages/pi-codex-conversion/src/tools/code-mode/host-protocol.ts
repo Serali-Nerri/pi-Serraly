@@ -96,8 +96,11 @@ function parseContentItems(value: unknown): RuntimeContentItem[] {
 				image_url: item["image_url"],
 				...(item["detail"] === undefined ? {} : { detail: item["detail"] }),
 			};
-		if (item["type"] === "input_audio")
-			throw new Error("Code-mode audio output is not supported by Pi");
+		if (item["type"] === "input_audio" && typeof item["audio_url"] === "string")
+			return {
+				type: "input_audio",
+				audio_url: item["audio_url"],
+			};
 		throw new Error("Code-mode host returned an invalid content item");
 	});
 }

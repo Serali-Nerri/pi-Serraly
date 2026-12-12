@@ -18,6 +18,7 @@ export interface AdapterState {
 	suspendedNestedToolNames?: string[] | undefined;
 	hiddenCodeModeToolNames?: readonly string[] | undefined;
 	viewImageDeferredForViewMedia?: boolean | undefined;
+	readAudioDeferred?: boolean | undefined;
 	config: CodexConversionConfig;
 	executionMode: ExecutionMode;
 	bindingStatus?: { kind: BindingStatusKind; id: string } | undefined;

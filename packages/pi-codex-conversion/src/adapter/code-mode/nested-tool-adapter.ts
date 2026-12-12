@@ -1,9 +1,14 @@
+import {
+	orderedToolBlocks,
+	toolAudioFromDetails,
+} from "@howaboua/pi-codex-wire/audio";
 import type {
 	AgentToolResult,
 	ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { compile } from "@earendil-works/pi-schema";
 import { type JsonObject, validateToolArguments } from "@earendil-works/pi-ai";
+import { MAX_AUDIO_URL_BYTES } from "../../tools/code-mode/content-output.ts";
 import { runCodeModeToolWithHooks } from "../../tools/code-mode/nested-tool-completion.ts";
 import { opaqueToolOutputsFromDetails } from "../../tools/code-mode/protected-output.ts";
 import type {
@@ -188,6 +193,8 @@ export function toNestedTool<
 			if (value !== undefined && value !== null) return value;
 			if (tool.outputSchema && result.structuredContent !== undefined)
 				return result.structuredContent;
+			const audioResult = nestedAudioContent(result);
+			if (audioResult) return audioResult;
 			return contract.modelVisibleResult
 				? modelVisibleNestedResult(result)
 				: compactNestedResult(result);
@@ -270,6 +277,46 @@ export function codeModeImageResult(
 		detail,
 		...(outputHint ? { output_hint: outputHint } : {}),
 	};
+}
+
+export function codeModeAudioResult(result: AgentToolResult<unknown>): unknown {
+	const audio = toolAudioFromDetails(result.details).find(
+		(item): item is Extract<typeof item, { audio_url: string }> =>
+			"audio_url" in item,
+	);
+	if (!audio) return compactNestedResult(result);
+	if (audio.audio_url.length > MAX_AUDIO_URL_BYTES)
+		throw new Error("Audio exceeds the cell limit; use a smaller clip");
+	return {
+		audio_url: audio.audio_url,
+		...(audio.durationSeconds !== undefined
+			? { duration_seconds: audio.durationSeconds }
+			: {}),
+	};
+}
+
+// Reconstruct the same inline blocks a native MCP invocation supplies to
+// content(). Never expose unrelated Pi details or duplicate audio bytes in JS.
+export function nestedAudioContent(result: AgentToolResult<unknown>) {
+	const clips = toolAudioFromDetails(result.details);
+	if (!clips.length) return undefined;
+	let remaining = MAX_AUDIO_URL_BYTES;
+	const content = orderedToolBlocks(result.content, clips).map((item) => {
+		if (item.type !== "input_audio") return item;
+		if (!("audio_url" in item) || !/^data:/i.test(item.audio_url))
+			return {
+				type: "text",
+				text: "[Audio omitted: content requires inline audio data]",
+			};
+		if (item.audio_url.length > remaining)
+			return {
+				type: "text",
+				text: "[Audio exceeds the cell limit; use a smaller clip]",
+			};
+		remaining -= item.audio_url.length;
+		return { type: "audio", data: item.audio_url };
+	});
+	return { content };
 }
 
 function compactNestedResult(result: AgentToolResult<unknown>): unknown {

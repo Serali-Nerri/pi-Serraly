@@ -1,3 +1,4 @@
+import { omitAudioUrls } from "./content-output.ts";
 import type { RuntimeContentItem, ToolExecutionContext } from "./types.ts";
 
 const MAX_CELL_OUTPUT_CHARS = 32 * 1024 * 1024;
@@ -91,6 +92,7 @@ export class RuntimeCell {
 		const accepted: RuntimeContentItem[] = [];
 		for (const item of items) {
 			if (this.outputTruncated) break;
+			// Audio URLs have a separate encoded budget before worker IPC.
 			const size =
 				item.type === "input_text"
 					? (item.text?.length ?? 0)
@@ -119,7 +121,7 @@ export class RuntimeCell {
 		> = [];
 		for (const item of accepted) {
 			if (item.type === "input_text" && item.text) {
-				content.push({ type: "text", text: item.text });
+				content.push({ type: "text", text: omitAudioUrls(item.text) });
 				continue;
 			}
 			const match =

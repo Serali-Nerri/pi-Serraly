@@ -1,3 +1,4 @@
+import { hasToolAudioHost } from "@howaboua/pi-codex-wire/audio";
 import {
 	getAgentDir,
 	type AgentToolResult,
@@ -16,6 +17,7 @@ import { createApplyPatchTool } from "../tools/apply-patch/tool.ts";
 import { createExecCommandTool } from "../tools/exec/command-tool.ts";
 import { createWriteStdinTool } from "../tools/exec/write-stdin-tool.ts";
 import { createViewImageTool } from "../tools/view-image/tool.ts";
+import { createReadAudioTool } from "../tools/read-audio/tool.ts";
 import { createImageDescription } from "../tools/view-image/description.ts";
 import { supportsViewImageInputs } from "./prompt/model-support.ts";
 import { resolveAdapterRuntimePlanForState } from "./activation/runtime-plan.ts";
@@ -23,9 +25,11 @@ import {
 	EDIT_REPLACED_PI_TOOL_NAMES,
 	hasActiveExecTools,
 	NESTED_ADAPTER_TOOL_NAMES,
+	READ_AUDIO_TOOL_NAME,
 	SHELL_REPLACED_PI_TOOL_NAMES,
 } from "./activation/tool-set.ts";
 import {
+	codeModeAudioResult,
 	codeModeImageResult,
 	toNestedTool,
 } from "./code-mode/nested-tool-adapter.ts";
@@ -147,19 +151,17 @@ export async function registerCodexCodeMode(
 	pi.on("message_end", ({ message }, ctx) => {
 		// Pi has already saved the system loadout, but not this new tree node.
 		if ((message.role === "user" || message.role === "custom") && isActive(ctx))
-			recordNativeNestedSelection(pi, ctx);
+			recordNativeNestedSelection(pi, ctx, runtime.state.readAudioDeferred);
 	});
 	pi.on("session_shutdown", ({ reason }, ctx) => {
-		// Reload keeps live edits. Only an empty selection is ambiguous before
-		// its next saved turn. Marking an unsaved nonempty one would not save it.
+		// Reload keeps live edits, including a deliberate read_audio deselection
+		// before the next saved turn. Leave unsaved additions to Pi.
 		if (
 			reason === "reload" &&
 			isActive(ctx) &&
-			!pi
-				.getActiveTools()
-				.some((name) => NESTED_ADAPTER_TOOL_NAMES.includes(name))
+			!pi.getActiveTools().includes(READ_AUDIO_TOOL_NAME)
 		)
-			recordNativeNestedSelection(pi, ctx);
+			recordNativeNestedSelection(pi, ctx, runtime.state.readAudioDeferred);
 	});
 	return {
 		prepare: programmaticRuntime.prepare,
@@ -312,6 +314,23 @@ function createNestedTools(
 								resultValue: codeModeImageResult,
 							}
 						: {}),
+				},
+			),
+		);
+	}
+	// Renderer discovery has no live context; restored audio rows still need their renderer.
+	if (!ctx || hasToolAudioHost(pi, ctx)) {
+		tools.push(
+			toNestedTool(
+				createReadAudioTool(pi, {
+					promptSnippet: false,
+					customRendering: runtime.state.config.ui.toolRenaming,
+				}),
+				"tools.read_audio({ path: string })",
+				{
+					pccHooks: true,
+					promptGuidelines: ["Pass the result to audio()"],
+					resultValue: codeModeAudioResult,
 				},
 			),
 		);

@@ -1,7 +1,10 @@
+import { withToolAudioDetails } from "@howaboua/pi-codex-wire/audio";
 import {
 	DEFAULT_EXEC_OUTPUT_TOKENS,
 	MAX_EXEC_OUTPUT_TOKENS,
 } from "./exec-contract.ts";
+import { omitAudioUrls } from "./content-output.ts";
+import { budgetOutput } from "./output-budget.ts";
 import { referenceEmittedTraceImages } from "./trace-images.js";
 import type {
 	RuntimeContentItem,
@@ -15,11 +18,14 @@ const MAX_OUTPUT_IMAGE_CHARS = 16 * 1024 * 1024;
 
 export function toCodeModeToolResult(
 	response: RuntimeResponse,
+	audioAvailable: boolean,
 	maxTokens?: number,
 ) {
 	const scriptError =
 		response.kind === "result"
-			? withScriptErrorRecovery(response.errorText)
+			? withScriptErrorRecovery(
+					response.errorText && omitAudioUrls(response.errorText),
+				)
 			: undefined;
 	const status = scriptError
 		? `Script error: ${scriptError}`
@@ -28,7 +34,6 @@ export function toCodeModeToolResult(
 			: response.kind === "terminated"
 				? "Script terminated"
 				: undefined;
-	const output = boundedCodeModeContent(response.contentItems);
 	const failures = response.nestedFailures ?? [];
 	const omittedFailures = response.omittedNestedFailures ?? 0;
 	const nestedFailures = summarizeNestedFailures(failures, omittedFailures);
@@ -42,7 +47,7 @@ export function toCodeModeToolResult(
 			maxTokens ?? response.maxOutputTokens ?? DEFAULT_EXEC_OUTPUT_TOKENS,
 		),
 	);
-	const content = [
+	const prefix = [
 		...(status ? [{ type: "text" as const, text: status }] : []),
 		...(nestedFailures
 			? [{ type: "text" as const, text: nestedFailures }]
@@ -51,15 +56,26 @@ export function toCodeModeToolResult(
 			type: "text" as const,
 			text: formatRunningShellGuidance(sessionId, true),
 		})),
-		...truncateTextContent(output, outputTokens * 4),
 	];
-	const empty = !content.some(
+	const { content, audioItems } = budgetOutput(
+		boundedCodeModeContent(response.contentItems),
+		outputTokens,
+		audioAvailable,
+		prefix,
+	);
+	const hasOutput = content.some(
 		(item) => item.type !== "text" || item.text.length > 0,
 	);
+	const empty = audioItems.length === 0 && !hasOutput;
 	if (empty)
 		content.unshift({
 			type: "text",
-			text: output.length > 0 ? "(empty output)" : "OK",
+			text: response.contentItems.length > 0 ? "(empty output)" : "OK",
+		});
+	else if (!hasOutput)
+		content.push({
+			type: "text",
+			text: `[${audioItems.length} audio clip${audioItems.length === 1 ? "" : "s"} attached]`,
 		});
 	return {
 		...(scriptError ? { isError: true } : {}),
@@ -67,38 +83,41 @@ export function toCodeModeToolResult(
 			? { terminate: true }
 			: {}),
 		content,
-		details: {
-			codeMode: true,
-			cellId: response.cellId,
-			...(response.opaqueOutputs?.length
-				? {
-						opaqueOutputs: response.opaqueOutputs,
-						opaqueScope: response.opaqueScope,
-					}
-				: {}),
-			status: response.kind,
-			...(response.vmReset ? { vmReset: true } : {}),
-			...(nestedFailures ? { nestedFailureSummary: true } : {}),
-			...(untracedFailures !== undefined
-				? { untracedNestedFailureSummary: untracedFailures }
-				: {}),
-			...(response.opaqueDeliveryId
-				? { opaqueDeliveryId: response.opaqueDeliveryId }
-				: {}),
-			statusPrefix: Boolean(status) || empty,
-			...(response.traces
-				? {
-						traces: referenceEmittedTraceImages(
-							response.traces,
-							content.filter((item) => item.type === "image"),
-						),
-					}
-				: {}),
-			...(response.droppedTraceCount
-				? { droppedTraceCount: response.droppedTraceCount }
-				: {}),
-			...(scriptError ? { scriptError } : {}),
-		},
+		details: withToolAudioDetails(
+			{
+				codeMode: true,
+				cellId: response.cellId,
+				...(response.opaqueOutputs?.length
+					? {
+							opaqueOutputs: response.opaqueOutputs,
+							opaqueScope: response.opaqueScope,
+						}
+					: {}),
+				status: response.kind,
+				...(response.vmReset ? { vmReset: true } : {}),
+				...(nestedFailures ? { nestedFailureSummary: true } : {}),
+				...(untracedFailures !== undefined
+					? { untracedNestedFailureSummary: untracedFailures }
+					: {}),
+				...(response.opaqueDeliveryId
+					? { opaqueDeliveryId: response.opaqueDeliveryId }
+					: {}),
+				statusPrefix: Boolean(status) || empty,
+				...(response.traces
+					? {
+							traces: referenceEmittedTraceImages(
+								response.traces,
+								content.filter((item) => item.type === "image"),
+							),
+						}
+					: {}),
+				...(response.droppedTraceCount
+					? { droppedTraceCount: response.droppedTraceCount }
+					: {}),
+				...(scriptError ? { scriptError } : {}),
+			},
+			audioItems,
+		),
 	};
 }
 
@@ -129,6 +148,8 @@ export function boundedCodeModeContent(items: RuntimeContentItem[]) {
 	let omittedImages = 0;
 	const output = items
 		.map((item) => {
+			if (item.type === "input_audio" && typeof item.audio_url === "string")
+				return { type: "input_audio" as const, audio_url: item.audio_url };
 			const content = toPiContent(item);
 			if (content?.type !== "image") return content;
 			if (
@@ -174,7 +195,7 @@ function toPiContent(item: RuntimeContentItem):
 	  }
 	| undefined {
 	if (item.type === "input_text" && typeof item.text === "string")
-		return { type: "text", text: item.text };
+		return { type: "text", text: omitAudioUrls(item.text) };
 	if (item.type === "input_image" && typeof item.image_url === "string") {
 		const match = item.image_url.match(/^data:([^;,]+);base64,(.+)$/s);
 		if (match)
@@ -188,36 +209,4 @@ function toPiContent(item: RuntimeContentItem):
 			};
 	}
 	return undefined;
-}
-
-function truncateTextContent<T extends { type: string; text?: string }>(
-	content: T[],
-	maxChars: number,
-): T[] {
-	const notice =
-		"[Output truncated; later results may be missing. Narrow reads; retry discovery in its own cell. NEVER repeat side effects for output]";
-	let remaining = maxChars;
-	let truncated = false;
-	const output: T[] = [];
-	for (const item of content) {
-		if (item.type !== "text" || typeof item.text !== "string") {
-			output.push(item);
-			continue;
-		}
-		if (remaining <= 0) {
-			if (!truncated) output.push({ ...item, text: notice });
-			truncated = true;
-			continue;
-		}
-		if (item.text.length <= remaining) {
-			remaining -= item.text.length;
-			output.push(item);
-			continue;
-		}
-		const text = `${item.text.slice(0, remaining)}\n${notice}`;
-		remaining = 0;
-		truncated = true;
-		output.push({ ...item, text });
-	}
-	return output;
 }

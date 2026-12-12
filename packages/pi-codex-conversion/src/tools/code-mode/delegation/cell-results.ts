@@ -6,6 +6,7 @@ import type {
 	RuntimeToolTrace,
 	ToolExecutionContext,
 } from "../types.ts";
+import { omitAudioUrls } from "../content-output.ts";
 import type { CodeModeTraceStore } from "../trace-store.ts";
 
 const MAX_NOTIFICATION_CHARS = 16_384;
@@ -101,7 +102,7 @@ export class DelegateCellResults {
 	): void {
 		if (!context) throw new Error("Code-mode notification cell is unavailable");
 		const notifications = this.notifications.get(cellId) ?? [];
-		const text = value.slice(0, MAX_NOTIFICATION_CHARS);
+		const text = omitAudioUrls(value).slice(0, MAX_NOTIFICATION_CHARS);
 		notifications.push(text);
 		if (notifications.length > MAX_NOTIFICATIONS_PER_CELL)
 			notifications.splice(
@@ -122,7 +123,9 @@ export class DelegateCellResults {
 		trace?: RuntimeToolTrace,
 	): void {
 		const failure = this.failures.get(cellId) ?? { groups: [], omitted: 0 };
-		const message = cause instanceof Error ? cause.message : String(cause);
+		const message = omitAudioUrls(
+			cause instanceof Error ? cause.message : String(cause),
+		);
 		const error =
 			message.length > MAX_FAILURE_MESSAGE_CHARS
 				? `${message.slice(0, MAX_FAILURE_MESSAGE_CHARS / 2)}\n[Error truncated; check effects before retry]\n${message.slice(-MAX_FAILURE_MESSAGE_CHARS / 2)}`

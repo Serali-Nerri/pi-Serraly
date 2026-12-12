@@ -56,6 +56,7 @@ export function tsGlobalDeclarations(contentOccupied = false): string {
 declare const ALL_TOOLS: ReadonlyArray<{name:keyof typeof tools;description:string}>;
 declare function text(value: unknown): void;
 declare function image(value: unknown, detail?: "auto" | "low" | "high" | "original" | null): void;
+declare function audio(value: unknown): void;
 ${contentOccupied ? "" : "declare function content(value: unknown): void;"}
 declare function generatedImage(value: unknown): void;
 declare function notify(value: unknown): void;

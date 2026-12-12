@@ -205,6 +205,7 @@ export function buildCodeModeToolsPrompt(
 				"write_stdin",
 				"apply_patch",
 				"view_image",
+				"read_audio",
 				"view_media",
 				"change_reasoning",
 				"get_context_remaining",

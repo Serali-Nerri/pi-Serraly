@@ -156,9 +156,10 @@ export interface RuntimeToolTrace {
 }
 
 export interface RuntimeContentItem {
-	type: "input_text" | "input_image";
+	type: "input_text" | "input_image" | "input_audio";
 	text?: string;
 	image_url?: string;
+	audio_url?: string;
 	detail?: "auto" | "low" | "high" | "original" | null;
 }
 
