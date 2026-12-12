@@ -31,10 +31,10 @@
     },
     "packages/pi-agent-comms": {
       "name": "@thelya/pi-agent-comms",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@earendil-works/pi-schema": "1.10.0",
-        "@howaboua/agent-comms-core": "0.0.2",
+        "@howaboua/agent-comms-core": "0.0.3",
         "better-sqlite3": "13.2.0",
         "dompurify": "3.5.0",
         "marked": "18.2.1",
@@ -49,7 +49,7 @@
         "@earendil-works/pi-ai": ">=1.10.0",
         "@earendil-works/pi-coding-agent": ">=1.10.0",
         "@earendil-works/pi-tui": ">=1.10.0",
-        "@thelya/pi-codex-conversion": ">=5.3.0",
+        "@thelya/pi-codex-conversion": ">=5.4.1",
       },
       "optionalPeers": [
         "@thelya/pi-codex-conversion",
@@ -78,7 +78,7 @@
     },
     "packages/pi-better-skills-tool": {
       "name": "@thelya/pi-better-skills-tool",
-      "version": "0.0.19",
+      "version": "0.0.20",
       "dependencies": {
         "@earendil-works/pi-schema": "1.10.0",
       },
@@ -90,7 +90,7 @@
       "peerDependencies": {
         "@earendil-works/pi-coding-agent": ">=1.10.0",
         "@earendil-works/pi-tui": ">=1.10.0",
-        "@thelya/pi-codex-conversion": ">=5.3.0",
+        "@thelya/pi-codex-conversion": ">=5.4.1",
       },
       "optionalPeers": [
         "@thelya/pi-codex-conversion",
@@ -221,16 +221,16 @@
     },
     "packages/pi-shepherdr": {
       "name": "@thelya/pi-shepherdr",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": {
         "@earendil-works/pi-schema": "1.10.0",
-        "@howaboua/pi-codex-wire": "0.0.2",
+        "@howaboua/pi-codex-wire": "0.1.0",
       },
       "devDependencies": {
         "@earendil-works/pi-ai": "1.10.0",
         "@earendil-works/pi-coding-agent": "1.10.0",
         "@earendil-works/pi-tui": "1.10.0",
-        "@thelya/pi-agent-comms": "0.1.0",
+        "@thelya/pi-agent-comms": "0.2.0",
         "@thelya/pi-codex-conversion": "5.4.1",
         "@types/node": "26.6.11",
         "oxfmt": "0.79.0",
@@ -241,7 +241,7 @@
         "@earendil-works/pi-coding-agent": ">=1.10.0",
         "@earendil-works/pi-tui": ">=1.10.0",
         "@thelya/pi-agent-comms": ">=0.1.0",
-        "@thelya/pi-codex-conversion": ">=5.3.0",
+        "@thelya/pi-codex-conversion": ">=5.4.1",
       },
       "optionalPeers": [
         "@thelya/pi-agent-comms",
@@ -385,7 +385,7 @@
 
     "@google/genai": ["@google/genai@3.6.1", "", { "dependencies": { "google-auth-library": "^10.3.0", "p-retry": "^4.6.2", "protobufjs": "^7.6.5", "ws": "^8.21.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.25.2" }, "optionalPeers": ["@modelcontextprotocol/sdk"] }, "sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg=="],
 
-    "@howaboua/agent-comms-core": ["@howaboua/agent-comms-core@0.0.2", "", { "dependencies": { "@earendil-works/pi-schema": "1.8.0", "unicode-case-folding": "1.1.2" } }, "sha512-8XMTQjVauFIb5h7Een69KixbH3IbKqLtnzPiAHI5U41gl2heRMMkqnRSQT2VIAA5yO4R/VxIEs0hxt3y8c9cTA=="],
+    "@howaboua/agent-comms-core": ["@howaboua/agent-comms-core@0.0.3", "", { "dependencies": { "@earendil-works/pi-schema": "1.9.1", "unicode-case-folding": "1.1.2" } }, "sha512-+quQN9k/C+7sNChH9+ZwSjNiuScPbLrryCMNiUfOEyUVc0GLbUsCC5zk6J2A9FVBlhz8dy+Trvw8OLxuKTJFIQ=="],
 
     "@howaboua/pi-ask": ["@howaboua/pi-ask@0.0.25", "", { "dependencies": { "@earendil-works/pi-schema": "1.9.0" }, "peerDependencies": { "@earendil-works/pi-ai": ">=1.9.0", "@earendil-works/pi-coding-agent": ">=1.9.0", "@earendil-works/pi-tui": ">=1.9.0", "@howaboua/pi-codex-conversion": ">=5.3.0" }, "optionalPeers": ["@howaboua/pi-codex-conversion"] }, "sha512-kx/Vs/oNXCIluUVdNGYNLVYCpxa9U1WfdT0jQQ+FUrVtdoUjjL/3QLfX+KjgnPjt/+ZpubjrJP8J5qbNR98hKA=="],
 
@@ -831,7 +831,7 @@
 
     "@google/genai/ws": ["ws@8.23.0", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ=="],
 
-    "@howaboua/agent-comms-core/@earendil-works/pi-schema": ["@earendil-works/pi-schema@1.8.0", "", {}, "sha512-RMqRvlbCUIhTDBd9Jlqpyr2Yn07cDncq0CGGeworZP3Ic/MvEspEnK6zbu+KtCzIO5jfVJ3JJqDFICUXOi7QYg=="],
+    "@howaboua/agent-comms-core/@earendil-works/pi-schema": ["@earendil-works/pi-schema@1.9.1", "", {}, "sha512-ytlBmE+JpuitEl0Hx41mMIt1h5T9yqBd89uF8Q4KLpvibXOa58VSGEBV6X6b3WNQ2lcLZ9fENT7Yt0upiTpzCg=="],
 
     "@howaboua/pi-ask/@earendil-works/pi-schema": ["@earendil-works/pi-schema@1.9.0", "", {}, "sha512-KKYboNWHuV0X47B5vSI+/L5Z00xvw+Qv/GEMX+LwzDhPyZSA2uViW5Up8w9iNn6qysmcPkvsSF9owNOWMNpojw=="],
 
@@ -848,8 +848,6 @@
     "@howaboua/pi-live-voice/ws": ["ws@8.23.0", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ=="],
 
     "@howaboua/pi-reactions/@earendil-works/pi-schema": ["@earendil-works/pi-schema@1.7.0", "", {}, "sha512-skji4McLg9jum3NFWzFa/4QRGEZhMGnSi3QL8b9VljJkc/QopH2/BFuGKI+VcEwYzKGwsd0I8RzvXGnZGfGltQ=="],
-
-    "@thelya/pi-shepherdr/@howaboua/pi-codex-wire": ["@howaboua/pi-codex-wire@0.0.2", "", { "peerDependencies": { "@earendil-works/pi-agent-core": ">=1.9.0", "@earendil-works/pi-ai": ">=1.9.0", "@earendil-works/pi-coding-agent": ">=1.9.0" } }, "sha512-rAVXaG1cBjKIbXKJX6odb950hYgzbtO8lE48bBRUuKy/M6wKi40CuN2usBb9DXGfBgeTNNy+/44c6IsQG15D4Q=="],
 
     "gaxios/https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
 
