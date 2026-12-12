@@ -1,3 +1,4 @@
+import { hasToolAudioHost } from "@howaboua/pi-codex-wire/audio";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -12,10 +13,11 @@ import {
 	type ActiveRuntimePlan,
 } from "./runtime-plan.ts";
 import type { AdapterState } from "./state.ts";
-import { isLegacyCodeSelection } from "./native-nested-selection.ts";
+import { nestedSelectionMigration } from "./native-nested-selection.ts";
 import {
 	EXEC_TOOL_NAMES,
 	NESTED_ADAPTER_TOOL_NAMES,
+	READ_AUDIO_TOOL_NAME,
 	REPLACED_PI_TOOL_NAMES,
 	STATUS_KEY,
 	VIEW_IMAGE_TOOL_NAME,
@@ -81,11 +83,11 @@ function enableAdapter(
 		].some((selection) =>
 			EXEC_TOOL_NAMES.every((name) => selection.includes(name)),
 		);
-		const migrateLegacySelection =
+		const migration =
 			!state.appliedRuntimeKind &&
-			EXEC_TOOL_NAMES.every((name) => projectedTools.includes(name)) &&
-			!plan.nestedToolNames.some((name) => projectedTools.includes(name)) &&
-			isLegacyCodeSelection(ctx);
+			EXEC_TOOL_NAMES.every((name) => projectedTools.includes(name))
+				? nestedSelectionMigration(ctx, projectedTools)
+				: undefined;
 		// Pi persists the admitted selection. Hide replaced declarations at request time.
 		tools = mergeToolNames(
 			plan.toolNames,
@@ -93,7 +95,8 @@ function enableAdapter(
 				(name) =>
 					!(viewMediaActive && name === VIEW_IMAGE_TOOL_NAME) &&
 					state.availableToolNames?.includes(name) &&
-					(migrateLegacySelection ||
+					(migration === "all" ||
+						(migration === "audio" && name === READ_AUDIO_TOOL_NAME) ||
 						(hadExecLoadout
 							? projectedTools.includes(name)
 							: !restoredNestedToolNames ||
@@ -112,6 +115,14 @@ function enableAdapter(
 			!tools.includes(VIEW_IMAGE_TOOL_NAME)
 		)
 			tools = mergeToolNames(tools, [VIEW_IMAGE_TOOL_NAME]);
+	}
+	if (!hasToolAudioHost(pi, ctx)) {
+		if (tools.includes(READ_AUDIO_TOOL_NAME)) state.readAudioDeferred = true;
+		tools = tools.filter((name) => name !== READ_AUDIO_TOOL_NAME);
+	} else if (state.readAudioDeferred) {
+		delete state.readAudioDeferred;
+		if (state.availableToolNames?.includes(READ_AUDIO_TOOL_NAME))
+			tools = mergeToolNames(tools, [READ_AUDIO_TOOL_NAME]);
 	}
 	state.adapterOwnedToolNames = plan.ownedToolNames;
 	state.appliedRuntimeKind = plan.kind;
@@ -141,8 +152,9 @@ function disableAdapter(
 			state.appliedRuntimeKind ||
 			EXEC_TOOL_NAMES.every((name) => activeTools.includes(name))
 		)
-			state.suspendedNestedToolNames = activeTools.filter((name) =>
-				NESTED_ADAPTER_TOOL_NAMES.includes(name),
+			state.suspendedNestedToolNames = mergeToolNames(
+				activeTools.filter((name) => NESTED_ADAPTER_TOOL_NAMES.includes(name)),
+				state.readAudioDeferred ? [READ_AUDIO_TOOL_NAME] : [],
 			);
 		const currentTools = state.enabled
 			? reconcileExtensionToolProjection(state, activeTools, extensionTools)
@@ -158,6 +170,7 @@ function disableAdapter(
 	delete state.appliedRuntimeKind;
 	delete state.appliedRuntimeToolNames;
 	delete state.appliedActiveToolNames;
+	delete state.readAudioDeferred;
 	delete state.hiddenCodeModeToolNames;
 	delete state.viewImageDeferredForViewMedia;
 	if (ctx.hasUI)

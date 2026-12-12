@@ -11,13 +11,12 @@ import {
 	str,
 	type Static,
 } from "@earendil-works/pi-schema";
+import { hasToolAudioHost } from "@howaboua/pi-codex-wire/audio";
 import { getExperimentalToolSampling } from "../tool-sampling.ts";
 import {
 	DEFAULT_EXEC_OUTPUT_TOKENS,
-	EXEC_DESCRIPTION,
-	ISOLATED_EXEC_GUIDANCE,
+	execDescription,
 	MAX_EXEC_OUTPUT_TOKENS,
-	VM_EXEC_DESCRIPTION,
 	WAIT_DESCRIPTION,
 } from "./exec-contract.ts";
 import { createCodeModeRenderTracker } from "./render-tracker.js";
@@ -76,8 +75,9 @@ export function registerPublicCodeModeTools(
 	const renderResult = createResultRenderer(runtime, tracker);
 	const broker = registerCodeModePreflightBroker(pi);
 	const hooks = { preflight: broker.run, completion: broker.complete };
-	const exec = createExecTool(runtime, tracker, renderResult, hooks);
+	const exec = createExecTool(pi, runtime, tracker, renderResult, hooks);
 	const wait = createWaitTool(
+		pi,
 		runtime,
 		tracker,
 		renderResult,
@@ -94,13 +94,9 @@ export function registerPublicCodeModeTools(
 			toolSnippets: Record<string, string>,
 		) => {
 			const kind = runtime.executionKind(context);
-			const vm = kind === "vm";
 			const notebook = kind === "ts";
 			const language = notebook ? "TypeScript" : "JavaScript";
-			const description = vm
-				? VM_EXEC_DESCRIPTION
-				: EXEC_DESCRIPTION.replace("JavaScript", language) +
-					(notebook ? `\n${ISOLATED_EXEC_GUIDANCE}` : "");
+			const description = execDescription(kind, hasToolAudioHost(pi, context));
 			const executionMode = notebook ? "parallel" : "sequential";
 			const promptSnippet = `Run ${language} cells`;
 			if (
@@ -127,6 +123,7 @@ export function registerPublicCodeModeTools(
 }
 
 function createExecTool(
+	pi: ExtensionAPI,
 	runtime: SharedCodeModeRuntime,
 	tracker: RenderTracker,
 	renderResult: ReturnType<typeof createResultRenderer>,
@@ -138,7 +135,7 @@ function createExecTool(
 		exposure: "model-only",
 		executionMode: "sequential",
 		label: "Exec",
-		description: EXEC_DESCRIPTION,
+		description: execDescription("code", false),
 		promptSnippet: "Run JavaScript cells",
 		parameters: EXEC_PARAMETERS,
 		constrainedSampling: CODE_MODE_EXEC_CONSTRAINED_SAMPLING,
@@ -193,7 +190,7 @@ function createExecTool(
 				const visible = runtime.deliverOpaqueResponse(response, id, guard);
 				await piToolScope.close();
 				tracker.finish(id, visible.kind === "yielded" ? "yielded" : "done");
-				return toCodeModeToolResult(visible);
+				return toCodeModeToolResult(visible, hasToolAudioHost(pi, ctx));
 			} catch (error) {
 				tracker.finish(id);
 				throw error;
@@ -218,6 +215,7 @@ function createExecTool(
 }
 
 function createWaitTool(
+	pi: ExtensionAPI,
 	runtime: SharedCodeModeRuntime,
 	tracker: RenderTracker,
 	renderResult: ReturnType<typeof createResultRenderer>,
@@ -250,7 +248,11 @@ function createWaitTool(
 				if (completed) {
 					waitAttempts.delete(params.cell_id);
 					tracker.finish(id, "done");
-					return toCodeModeToolResult(completed, params.max_tokens);
+					return toCodeModeToolResult(
+						completed,
+						hasToolAudioHost(pi, ctx),
+						params.max_tokens,
+					);
 				}
 				const client = await runtime.getClient(ctx);
 				const guard = runtime
@@ -315,7 +317,11 @@ function createWaitTool(
 				else waitAttempts.delete(params.cell_id);
 				await piToolScope.close();
 				tracker.finish(id, response.kind === "yielded" ? "yielded" : "done");
-				return toCodeModeToolResult(response, params.max_tokens);
+				return toCodeModeToolResult(
+					response,
+					hasToolAudioHost(pi, ctx),
+					params.max_tokens,
+				);
 			} catch (error) {
 				waitAttempts.delete(params.cell_id);
 				tracker.finish(id);

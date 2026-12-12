@@ -1,3 +1,4 @@
+import { audioOutputFactorySource } from "../code-mode/content-output.ts";
 import { commandOutputFormatterSource } from "../code-mode/command-output.ts";
 import { VM_STORE_TOTAL_MAX, VM_STORE_VALUE_MAX } from "./limits.ts";
 
@@ -59,8 +60,11 @@ export const VM_PRELUDE = String.raw`(hostBridge => {
     if (!['auto','low','high','original'].includes(detail)) throw new TypeError('Invalid image detail');
     bridge('image', stringify({ type: 'input_image', image_url: url, detail }));
   };
+  const makeAudio = ${audioOutputFactorySource};
+  let emitAudio;
+  const audio = value => emitAudio(value);
   const helpers = {
-    text, image,
+    text, image, audio,
     generatedImage: value => { image(value); if (value?.output_hint !== undefined) text(value.output_hint); },
     notify: value => bridge('notify', format(value)),
     exit: () => { const error = new Error('exit'); error.name = 'VmExit'; throw error; },
@@ -83,6 +87,7 @@ export const VM_PRELUDE = String.raw`(hostBridge => {
   Object.defineProperty(globalThis, 'ALL_TOOLS', { get: () => metadata });
   return Object.freeze({
     configure(json, state) {
+      emitAudio = makeAudio(url => bridge("audio", url), text);
       stored.clear();
       unawaited.clear();
       for (const [key, value] of Object.entries(parse(state))) stored.set(key, value);

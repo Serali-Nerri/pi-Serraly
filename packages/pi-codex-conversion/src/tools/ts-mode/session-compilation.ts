@@ -130,6 +130,7 @@ export class TsSessionCompilation {
 					"tools",
 					"text",
 					"image",
+					"audio",
 					"content",
 					"generatedImage",
 					"notify",

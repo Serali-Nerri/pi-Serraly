@@ -53,7 +53,14 @@ export class CodeModeNestedRenderStore {
 		result: NonNullable<RuntimeToolTrace["result"]>,
 	): void {
 		const state = this.get(traceId);
-		state.result = result;
+		// The bounded trace already holds the summary for an audio result.
+		// Do not retain a second, full-size copy for custom renderers.
+		state.result =
+			result.details &&
+			typeof result.details === "object" &&
+			"codexAudio" in result.details
+				? undefined
+				: result;
 		this.rebalance(traceId);
 	}
 

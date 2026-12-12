@@ -3,8 +3,50 @@ type ContentImage = {
 	detail: "auto" | "low" | "high" | "original";
 };
 
+// Keep encoded audio out of the text/image allowance and bound it before
+// crossing worker IPC or the official host's 64 MiB frame boundary.
+export const MAX_AUDIO_URL_BYTES = 62 * 1024 * 1024;
+// A printed tool result is ordinary text, not a request to attach the clip.
+export function omitAudioUrls(value: string): string {
+	return value.replace(
+		/data:audio\/[a-z0-9.+-]+;base64,[a-z0-9+/]+={0,2}/gi,
+		"[Audio data omitted from text; pass the result to audio()]",
+	);
+}
+
+export const audioOutputFactorySource = String.raw`(emit, text) => {
+	let remaining = ${MAX_AUDIO_URL_BYTES};
+	return function audio(value) {
+		const object = value && typeof value === "object" && !Array.isArray(value);
+		let url = typeof value === "string" ? value : object ? value.audio_url : undefined;
+		if (url === undefined && object && value.type === "audio") {
+			const data = value.data;
+			if (typeof data !== "string" || !data) throw new TypeError("audio expected MCP audio data");
+			const mime = value.mimeType === undefined ? value.mime_type : value.mimeType;
+			url = /^data:/i.test(data) ? data : "data:" + (typeof mime === "string" && mime || "application/octet-stream") + ";base64," + data;
+		}
+		if (typeof url !== "string" || !url) throw new TypeError("audio expects a non-empty audio URL string, an object with audio_url, or a raw MCP audio block");
+		if (!/^data:/i.test(url)) throw new TypeError("Tool call failed: invalid audio output. Pass a base64 data URI instead");
+		if (url.length > remaining) {
+			text("[Audio output omitted: cell audio limit reached. Use a smaller clip.]");
+			return;
+		}
+		if (/[^\x20-\x7e]/.test(url)) throw new TypeError("audio expects a base64 data URI");
+		remaining -= url.length;
+		emit(url);
+	};
+}`;
+
+// oxlint-disable-next-line typescript/no-implied-eval -- Trusted helper shared with the guest runtimes.
+export const createAudioOutput = new Function(
+	"return (" + audioOutputFactorySource + ")",
+)() as (
+	emit: (url: string) => void,
+	text: (value: string) => void,
+) => (value: unknown) => void;
+
 // Literal source keeps all three runtimes independent of host transpiler helpers.
-export const contentOutputFactorySource = String.raw`(text, image) => {
+export const contentOutputFactorySource = String.raw`(text, image, audio) => {
 	const record = value => typeof value === "object" && value !== null && !Array.isArray(value);
 	const invalid = () => { throw new TypeError("content expects {type} content blocks or strings; use text(value) for other values"); };
 	const emit = block => {
@@ -27,7 +69,11 @@ export const contentOutputFactorySource = String.raw`(text, image) => {
 				image({ image_url: url, detail: detail === "auto" || detail === "low" || detail === "original" ? detail : "high" });
 				return;
 			}
-			case "audio": throw new TypeError("content cannot emit audio in Pi; return text or images instead");
+			case "audio": {
+				if (typeof block.data !== "string") return invalid();
+				audio({ type: "audio", data: block.data, mimeType: block.mimeType, mime_type: block.mime_type });
+				return;
+			}
 			case "resource":
 			case "resource_link": {
 				const encoded = JSON.stringify(block);
@@ -53,13 +99,16 @@ export const createContentOutput = new Function(
 )() as (
 	text: (value: unknown) => unknown,
 	image: (value: ContentImage) => unknown,
+	audio: (value: unknown) => unknown,
 ) => (value: unknown) => void;
 
 export function withContentOutput(source: string): string {
 	return (
-		"(() => { globalThis.content = (" +
+		"(() => { globalThis.audio = (" +
+		audioOutputFactorySource.replaceAll("\n", "") +
+		")(globalThis.audio, globalThis.text); globalThis.content = (" +
 		contentOutputFactorySource.replaceAll("\n", "") +
-		")(globalThis.text, globalThis.image); })();" +
+		")(globalThis.text, globalThis.image, globalThis.audio); })();" +
 		source
 	);
 }
