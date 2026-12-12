@@ -7,9 +7,9 @@
 | 包 | 版本 | 维护方式 | 来源与差异 |
 | --- | --- | --- | --- |
 | `@thelya/pi-codex-conversion` | 5.4.1 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-conversion/CHANGELOG.local.md) |
-| `@thelya/pi-agent-comms` | 0.1.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-agent-comms/CHANGELOG.local.md) |
-| `@thelya/pi-shepherdr` | 1.1.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-shepherdr/CHANGELOG.local.md) |
-| `@thelya/pi-better-skills-tool` | 0.0.19；上游 0.0.18 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-better-skills-tool/CHANGELOG.local.md) |
+| `@thelya/pi-agent-comms` | 0.2.0 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-agent-comms/CHANGELOG.local.md) |
+| `@thelya/pi-shepherdr` | 1.1.1 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-shepherdr/CHANGELOG.local.md) |
+| `@thelya/pi-better-skills-tool` | 0.0.20；上游 0.0.18 | 跟踪上游 | Howaboua Agent Stuff；[本地差异](packages/pi-better-skills-tool/CHANGELOG.local.md) |
 | `@thelya/pi-pstack` | 0.15.52；上游 0.15.51；配套技能 1.2.0 | 跟踪上游 | Cursor Plugins；[Pi 移植差异](packages/pi-pstack/CHANGELOG.local.md) |
 | `@thelya/pi-auto-trees` | 0.1.21 | 自有分叉 | Howaboua Pi Stuff；[本地差异](packages/pi-auto-trees/CHANGELOG.local.md) |
 | `@thelya/pi-suggestions` | 0.0.7 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-suggestions/CHANGELOG.local.md) |
@@ -24,7 +24,7 @@
 - **Howaboua Agent Stuff**：[IgorWarzocha/howaboua-agent-stuff @ `a0a242450160e7667a7a962442e7a8eed6f2476b`](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/a0a242450160e7667a7a962442e7a8eed6f2476b)。根目录的 `.oxfmtrc.json` 和 `.oxlintrc.json` 也改编自该基线，MIT 许可见 [Conversion LICENSE](packages/pi-codex-conversion/LICENSE)。
 - **Howaboua Pi Stuff**：[IgorWarzocha/howaboua-pi-stuff @ `4006488d10e01b7da55c3ebac5b0a7913005ba00`](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/4006488d10e01b7da55c3ebac5b0a7913005ba00/packages/pi-auto-trees)。当前 Agent Stuff 不再提供 Auto Trees，本仓保留为独立扩展。
 - **Cursor Plugins**：[cursor/plugins @ `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb)。Lauren Tan 的 `pstack` 和 Cursor 的 `cursor-team-kit`（`control-ui`、`control-cli`、`deslop`）分别保留 [MIT](packages/pi-pstack/LICENSE) 和[配套技能 MIT](packages/pi-pstack/LICENSE.cursor-team-kit)。
-- **配套依赖**：Conversion 使用 `@howaboua/pi-codex-wire@0.1.0`，Shepherdr 使用 `@howaboua/pi-codex-wire@0.0.2`；Agent Comms 的 Board 归档使用 `@howaboua/agent-comms-core@0.0.2`。Conversion 的 Code Mode、原生工具和 vendor 保留各自的来源记录与许可证；工具卡片归属见 [CARD-LICENSE.md](packages/pi-codex-conversion/src/tools/code-mode/CARD-LICENSE.md)。
+- **配套依赖**：Conversion 和 Shepherdr 使用 `@howaboua/pi-codex-wire@0.1.0`；Agent Comms 的 Board 归档使用 `@howaboua/agent-comms-core@0.0.3`。Conversion 的 Code Mode、原生工具和 vendor 保留各自的来源记录与许可证；工具卡片归属见 [CARD-LICENSE.md](packages/pi-codex-conversion/src/tools/code-mode/CARD-LICENSE.md)。
 
 自有分叉保留上游 MIT 归属，不再同步上游。各包保留原有许可证和第三方声明；包的 MIT 许可不替代所含 Apache-2.0 等第三方条款。
 

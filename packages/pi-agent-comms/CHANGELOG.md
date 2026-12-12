@@ -1,5 +1,10 @@
 # @howaboua/pi-agent-comms
 
+## 0.2.0
+
+- **Breaking**: `tools.board()` now returns an object in Code Mode and notebooks, like `tools.notes()` and `tools.history()`. Remove `JSON.parse()` around Board calls.
+- Fixed notifications to Pi agents listed on the board.
+
 ## 0.1.0
 
 - **Breaking**: Dropped legacy migration support for very old pre-Agent-Comms sessions. Existing Notes and Board sessions are unaffected; if you still need to read a very old session archive, migrate it on an earlier version first.
