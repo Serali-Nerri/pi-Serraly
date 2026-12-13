@@ -2,14 +2,14 @@
 
 An optional aggregate with fifteen independently switchable Pi extensions. Installing packages individually remains the default. Install the skills-only `@thelya/pi-pstack` separately.
 
-The aggregate depends on ten `@thelya/*` extensions and five pinned `@howaboua/*` extensions. Its member set differs from the upstream `@howaboua/pi-extensions` bundle; see the repository root `UPSTREAM.md`.
+The aggregate depends on eleven `@thelya/*` extensions and four pinned `@howaboua/*` extensions. Its member set differs from the upstream `@howaboua/pi-extensions` bundle; see the repository root `UPSTREAM.md`.
 
 ## Requirements
 
 - Pi 1.10.0 or newer.
 - Node.js 24.0 or newer.
 - Agent orchestration also needs the runtime prerequisites listed in `packages/pi-shepherdr/README.md` (Install).
-- GitHub watches need an authenticated `gh` CLI; see the Install section of the [GitHub Watch README](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.12).
+- GitHub watches need an authenticated `gh` CLI. See [GitHub Watch installation](../pi-github-watch/README.md#install).
 
 ## Included packages
 
@@ -25,7 +25,7 @@ The aggregate depends on ten `@thelya/*` extensions and five pinned `@howaboua/*
 | `@thelya/pi-auto-trees` | The `/marker`, prime and `/end` session workflow. |
 | `@thelya/pi-shepherdr` | Herdr multi-agent orchestration, including its Agent Comms Board integration. |
 | `@thelya/pi-suggestions` | Next-prompt drafts in the empty editor and the `/suggestions` settings command. |
-| `@howaboua/pi-github-watch` | The `github_watch` tool for opt-in issue/PR feedback and Actions run notifications in the current session. |
+| `@thelya/pi-github-watch` | The `github_watch` tool for opt-in issue/PR feedback and Actions run notifications in the current session. |
 | `@howaboua/pi-reactions` | Feedback buttons below finished replies. The first load creates `reactions.json`; no shortcuts are bound by default. |
 | `@thelya/pi-ui` | Thinking, footer, activity-completion hints, sticky user messages and opt-in session naming. |
 | `@thelya/pi-session-recap` | Manual and idle session recap cards. |
@@ -51,9 +51,9 @@ Extensions
 
 ## Dependency versus activation
 
-Ask, Codex Provider, GitHub Watch, Live Voice and Reactions use exact npm versions. The other ten members use `workspace:*` in source and exact versions in the published package. Each file listed in `pi.extensions` forwards one public member export; Pi loads only enabled entries. Dependencies alone do not register extensions. Shepherdr discovers active Notes and Board integrations optionally; neither entry is required for agent orchestration.
+Ask, Codex Provider, Live Voice, and Reactions use exact npm versions. The other eleven members use `workspace:*` in source and exact versions in the published package. Each file listed in `pi.extensions` forwards one public member export; Pi loads only enabled entries. Dependencies alone do not register extensions. Shepherdr discovers active Notes and Board integrations optionally; neither entry is required for agent orchestration.
 
-An optional npm alias lets the pinned Ask and GitHub Watch packages resolve Conversion's Code Mode API by its upstream name. The alias does not add another Pi entry.
+Only Ask uses the optional npm alias to resolve Conversion's Code Mode API by its upstream name. The alias does not add another Pi entry.
 
 ## Install
 

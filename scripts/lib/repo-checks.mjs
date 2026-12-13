@@ -192,15 +192,15 @@ export async function checkManifestAlignment({
 	const skills = workspacePackages.find(({ name }) => name === "pi-pstack")
 		?.manifest.pi;
 	if (
-		workspacePackages.length !== 12 ||
-		standalone.length !== 10 ||
+		workspacePackages.length !== 13 ||
+		standalone.length !== 11 ||
 		!workspacePackages.some(({ name }) => name === "pi-extensions") ||
 		!Array.isArray(skills?.skills) ||
 		!skills.skills.length ||
 		["extensions", "prompts", "themes"].some((key) => skills[key]?.length)
 	) {
 		throw new Error(
-			"Expected 12 workspace packages: pi-extensions, skills-only pi-pstack, and ten standalone extensions",
+			"Expected 13 workspace packages: pi-extensions, skills-only pi-pstack, and eleven standalone extensions",
 		);
 	}
 
@@ -208,7 +208,7 @@ export async function checkManifestAlignment({
 	const aggregate = await readJson(join(aggregateDir, "package.json"));
 	const pinned = Object.entries(rootManifest.dependencies ?? {});
 	if (
-		pinned.length !== 5 ||
+		pinned.length !== 4 ||
 		pinned.some(
 			([name, version]) =>
 				!/^@howaboua\/pi-[a-z0-9-]+$/.test(name) ||
@@ -217,7 +217,7 @@ export async function checkManifestAlignment({
 		)
 	)
 		throw new Error(
-			"package.json: expected five exact @howaboua npm extension pins",
+			"package.json: expected four exact @howaboua npm extension pins",
 		);
 	assertExact(
 		Object.entries(aggregate.dependencies ?? {}).map(

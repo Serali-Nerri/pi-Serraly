@@ -16,13 +16,13 @@ Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到�
 | [@thelya/pi-shepherdr](packages/pi-shepherdr/README.md) | Herdr 多代理编排 |
 | [@thelya/pi-auto-trees](packages/pi-auto-trees/README.md) | 会话 marker、prime 与 end |
 | [@thelya/pi-suggestions](packages/pi-suggestions/README.md) | 空输入框中的下一步请求草稿；独立模型，默认关闭 |
-| [@howaboua/pi-github-watch](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.12) | 按需监控 GitHub Issue、PR 反馈和 Actions 运行，通知当前会话 |
+| [@thelya/pi-github-watch](packages/pi-github-watch/README.md) | 按需监控 GitHub Issue、PR 反馈和 Actions 运行，通知当前会话 |
 | [@howaboua/pi-reactions](https://www.npmjs.com/package/@howaboua/pi-reactions/v/0.0.3) | 给已完成的回复点选反馈，默认随下一条普通输入交给代理 |
 | [@thelya/pi-ui](packages/pi-ui/README.md) | Thinking、Footer、活动完成提示、置顶用户消息和可配置模型的自动会话命名 |
 | [@thelya/pi-session-recap](packages/pi-session-recap/README.md) | TUI 的 `/recap` 与默认开启的空闲任务摘要；临时展示，不写入模型上下文 |
 | [@thelya/pi-schedule](packages/pi-schedule/README.md) | 当前会话的计时器、cron 通知与 `/tasks` 管理 |
 
-默认逐包登记，例如 `pi install npm:@thelya/pi-codex-conversion`。可选的 [@thelya/pi-extensions](packages/pi-extensions/README.md) 集中提供表中十五个扩展；用 `pi install npm:@thelya/pi-extensions` 登记后可分别启停，不要与成员重复登记。
+默认逐包登记，例如 `pi install npm:@thelya/pi-codex-conversion`。可选的 [@thelya/pi-extensions](packages/pi-extensions/README.md) 集中提供表中的十一个工作区扩展和四个锁定的 npm 扩展；用 `pi install npm:@thelya/pi-extensions` 登记后可分别启停，不要与成员重复登记。
 
 各扩展均可独立启用，跨包协作仅通过公开导出与可选协议衔接。Codex Provider 和 Live Voice 不依赖 Conversion，Codex Provider 可直接与 Agent Comms 协调压缩和开发者消息，Shepherdr 可选接入 Agent Comms。共享运行库 `@howaboua/pi-codex-wire` 和 `@howaboua/agent-comms-core` 不作为独立入口登记。
 

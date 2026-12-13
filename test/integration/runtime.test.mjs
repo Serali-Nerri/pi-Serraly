@@ -10,7 +10,6 @@ import {
 const extensionEntries = [
 	"node_modules/@howaboua/pi-ask/index.ts",
 	"node_modules/@howaboua/pi-codex-provider/dist/index.js",
-	"node_modules/@howaboua/pi-github-watch/index.ts",
 	"node_modules/@howaboua/pi-live-voice/index.ts",
 	"node_modules/@howaboua/pi-reactions/src/index.ts",
 	"packages/pi-agent-comms/index.ts",
@@ -18,6 +17,7 @@ const extensionEntries = [
 	"packages/pi-better-skills-tool/index.ts",
 	"packages/pi-codex-conversion/dist/index.js",
 	"packages/pi-codex-imagegen/index.ts",
+	"packages/pi-github-watch/index.ts",
 	"packages/pi-schedule/index.ts",
 	"packages/pi-session-recap/index.ts",
 	"packages/pi-shepherdr/index.ts",
@@ -43,7 +43,6 @@ test(
 		assert.deepEqual(report.packageDirectories, [
 			"node_modules/@howaboua/pi-ask",
 			"node_modules/@howaboua/pi-codex-provider",
-			"node_modules/@howaboua/pi-github-watch",
 			"node_modules/@howaboua/pi-live-voice",
 			"node_modules/@howaboua/pi-reactions",
 			"packages/pi-agent-comms",
@@ -51,6 +50,7 @@ test(
 			"packages/pi-better-skills-tool",
 			"packages/pi-codex-conversion",
 			"packages/pi-codex-imagegen",
+			"packages/pi-github-watch",
 			"packages/pi-pstack",
 			"packages/pi-schedule",
 			"packages/pi-session-recap",
@@ -65,7 +65,6 @@ test(
 			[
 				"@howaboua/pi-ask",
 				"@howaboua/pi-codex-provider",
-				"@howaboua/pi-github-watch",
 				"@howaboua/pi-live-voice",
 				"@howaboua/pi-reactions",
 				"@thelya/pi-agent-comms",
@@ -73,6 +72,7 @@ test(
 				"@thelya/pi-better-skills-tool",
 				"@thelya/pi-codex-conversion",
 				"@thelya/pi-codex-imagegen",
+				"@thelya/pi-github-watch",
 				"@thelya/pi-schedule",
 				"@thelya/pi-session-recap",
 				"@thelya/pi-shepherdr",

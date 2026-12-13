@@ -14,6 +14,7 @@
 | `@thelya/pi-auto-trees` | 0.1.22 | 自有分叉 | Howaboua Pi Stuff；[本地差异](packages/pi-auto-trees/CHANGELOG.local.md) |
 | `@thelya/pi-suggestions` | 0.0.8 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-suggestions/CHANGELOG.local.md) |
 | `@thelya/pi-codex-imagegen` | 0.0.23 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-codex-imagegen/CHANGELOG.local.md) |
+| `@thelya/pi-github-watch` | 0.0.13 | 自有分叉 | Howaboua Agent Stuff；[本地差异](packages/pi-github-watch/CHANGELOG.local.md) |
 | `@thelya/pi-ui` | 0.3.3 | 本地原创 | 本仓 UI 抽取；[第三方归属](#第三方归属) |
 | `@thelya/pi-session-recap` | 0.1.3 | 本地原创 | 独立 Pi 扩展；[Codex 参考与归属](#第三方归属) |
 | `@thelya/pi-schedule` | 0.1.3 | 本地原创 | 独立 TypeScript 实现；日历解析使用 [Croner](https://github.com/Hexagon/croner) 11.0.1 (MIT)，参数校验使用 `@earendil-works/pi-schema` 1.10.0 (MIT) |
@@ -44,6 +45,5 @@
 | --- | --- | --- |
 | `@howaboua/pi-ask` | 0.0.25 | [npm](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.25) |
 | `@howaboua/pi-codex-provider` | 0.1.1 | [npm](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1) |
-| `@howaboua/pi-github-watch` | 0.0.12 | [npm](https://www.npmjs.com/package/@howaboua/pi-github-watch/v/0.0.12) |
 | `@howaboua/pi-live-voice` | 0.1.2 | [npm](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.2) |
 | `@howaboua/pi-reactions` | 0.0.3 | [npm](https://www.npmjs.com/package/@howaboua/pi-reactions/v/0.0.3) |

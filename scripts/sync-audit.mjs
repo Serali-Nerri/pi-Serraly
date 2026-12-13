@@ -17,6 +17,7 @@ const maintenanceByName = {
 	"@thelya/pi-auto-trees": "自有分叉",
 	"@thelya/pi-suggestions": "自有分叉",
 	"@thelya/pi-codex-imagegen": "自有分叉",
+	"@thelya/pi-github-watch": "自有分叉",
 	"@thelya/pi-ui": "本地原创",
 	"@thelya/pi-session-recap": "本地原创",
 	"@thelya/pi-schedule": "本地原创",

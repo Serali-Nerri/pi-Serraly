@@ -1,1 +1,1 @@
-export { default } from "@howaboua/pi-github-watch";
+export { default } from "@thelya/pi-github-watch";

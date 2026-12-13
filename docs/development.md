@@ -51,11 +51,11 @@ pi-session-recap 无需构建，运行 `bun run check -- --package pi-session-re
 
 ## npm 发布
 
-公共 npm 只发布 `packages/*` 下的 12 个 `@thelya/*` 包，根包保持私有。不使用 Changesets 或自动改版本的工具。发布仅含本仓改动的新版本时，按 SemVer 递增补丁号。更新包清单和 [UPSTREAM.md](../UPSTREAM.md#工作区包) 中的版本，并重新同步 `bun.lock`；跟踪上游的包若版本高于上游基线，在版本栏追加 `；上游 x.y.z`。
+公共 npm 只发布 `packages/*` 下的 13 个 `@thelya/*` 包，根包保持私有。不使用 Changesets 或自动改版本的工具。发布仅含本仓改动的新版本时，按 SemVer 递增补丁号。更新包清单和 [UPSTREAM.md](../UPSTREAM.md#工作区包) 中的版本，并重新同步 `bun.lock`；跟踪上游的包若版本高于上游基线，在版本栏追加 `；上游 x.y.z`。
 
-整合包在发布时将十个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。五个上游扩展和两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
+整合包在发布时将十一个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。四个上游扩展和两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
 
-上游 Ask 和 GitHub Watch 的可选 Code Mode 集成仍导入 `@howaboua/pi-codex-conversion`。根工作区和整合包用 npm 别名将该导入指向 `@thelya/pi-codex-conversion`，不额外登记扩展。更新工作区包版本时，同步内部 `devDependencies` 中的精确版本；更新 Conversion 时也同步两份清单的 `optionalDependencies` 别名。
+只有上游 Ask 的可选 Code Mode 集成仍导入 `@howaboua/pi-codex-conversion`。根工作区和整合包用 npm 别名将该导入指向 `@thelya/pi-codex-conversion`，不额外登记扩展。更新工作区包版本时，同步内部 `devDependencies` 中的精确版本；更新 Conversion 时也同步两份清单的 `optionalDependencies` 别名。
 
 先运行 `npm run verify` 和 `bun run sync:audit`。在本地离线试打包（需要 `tar`）：
 
@@ -80,7 +80,7 @@ npm run publish:npm -- --dry-run --skip-registry-check
   package.json
   bun.lock
   scripts/、docs/、test/  完整仓库源码
-  packages/             12 个 workspace 包
+  packages/             13 个 workspace 包
   node_modules/         锁定的 npm 扩展及其他 Bun 依赖
 ```
 
@@ -100,12 +100,12 @@ rm -rf node_modules
 bun install --production --omit peer --frozen-lockfile --ignore-scripts --linker hoisted
 # 获得真实设置变更授权、验证备份和恢复后，按需登记 workspace 包：
 pi install ~/.pi/pi-Serraly/packages/pi-codex-conversion
+pi install ~/.pi/pi-Serraly/packages/pi-github-watch
 pi install ~/.pi/pi-Serraly/packages/pi-ui
 pi install ~/.pi/pi-Serraly/packages/pi-session-recap
 # 锁定的 npm 扩展从同一安装工作区的 node_modules 按需登记：
 pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-ask
 pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-codex-provider
-pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-github-watch
 pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-live-voice
 pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-reactions
 pi list
@@ -130,7 +130,7 @@ Pi 原地加载已登记的本地包，不替它安装依赖或构建。用 `pi 
 
 Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。目录改名后，在最终安装目录重新执行上述生产依赖安装命令，让 Bun 重建链接；不要手工改包导入或保留指回暂存目录的链接。所有平台都必须在最终路径按实际登记的入口及资源过滤做离线加载验证；逐包直接加载通过，不能代替整合包入口的验证。
 
-真实设置切换必须验证备份可原样恢复。若五个 npm 扩展仍登记在旧 workspace 路径，改为上述 `node_modules/@howaboua/` 下的对应路径，保留资源启停过滤及无关配置。若改用可选整合包（成员与限制见 [@thelya/pi-extensions README](../packages/pi-extensions/README.md)），先备份设置并移除成员单包登记，再执行 `pi install ~/.pi/pi-Serraly/packages/pi-extensions`，在 `pi config` 恢复所需资源过滤并完整重启。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
+真实设置切换必须验证备份可原样恢复。若四个 npm 扩展仍登记在旧 workspace 路径，改为上述 `node_modules/@howaboua/` 下的对应路径，保留资源启停过滤及无关配置。若本地安装仍登记 `node_modules/@howaboua/pi-github-watch`，改为 `packages/pi-github-watch` 并保留原有资源过滤。若改用可选整合包（成员与限制见 [@thelya/pi-extensions README](../packages/pi-extensions/README.md)），先备份设置并移除成员单包登记，再执行 `pi install ~/.pi/pi-Serraly/packages/pi-extensions`，在 `pi config` 恢复所需资源过滤并完整重启。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
 
 ## Agent Comms 迁移
 

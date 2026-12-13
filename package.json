@@ -29,7 +29,6 @@
   "dependencies": {
     "@howaboua/pi-ask": "0.0.25",
     "@howaboua/pi-codex-provider": "0.1.1",
-    "@howaboua/pi-github-watch": "0.0.12",
     "@howaboua/pi-live-voice": "0.1.2",
     "@howaboua/pi-reactions": "0.0.3"
   },
