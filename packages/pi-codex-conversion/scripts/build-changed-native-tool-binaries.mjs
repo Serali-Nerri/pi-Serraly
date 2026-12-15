@@ -85,6 +85,33 @@ function isAncestor(base, head) {
 	return result.status === 0;
 }
 
+// A branch can restore the exact inputs shipped with the existing binaries.
+// Compare tree entries, not file contents: the planner uses a blobless checkout.
+function restoresBundledTools(base, head) {
+	const bins = tools.map(({ key }) => `src/tools/${key}/bin/`);
+	const revisions = bins.map(
+		(bin) =>
+			git(["log", "-1", "--format=%H", "--no-renames", base, "--", bin])[0],
+	);
+	const [bundle] = revisions;
+	if (!bundle || revisions.some((revision) => revision !== bundle))
+		return false;
+	return (
+		git([
+			"diff",
+			"--name-only",
+			"--no-renames",
+			bundle,
+			head,
+			"--",
+			...bins,
+			...allRoots,
+			...tools.flatMap(({ roots }) => roots),
+			"../../.github/workflows/codex-tool-binaries.yml",
+		]).length === 0
+	);
+}
+
 function changedFiles() {
 	const explicit = process.env.CHANGED_FILES?.split(/\r?\n|,/)
 		.map((line) => line.trim())
@@ -109,7 +136,14 @@ function changedFiles() {
 	// Plan the whole unshipped branch: a superseded build may have been cancelled.
 	// Resetting onto main then naturally selects nothing.
 	if (hasCommit(fallbackBase)) {
-		return git(["diff", "--name-only", `${fallbackBase}...${head}`]);
+		const changed = git([
+			"diff",
+			"--name-only",
+			"--no-renames",
+			`${fallbackBase}...${head}`,
+		]);
+		if (changed.length && restoresBundledTools(fallbackBase, head)) return [];
+		return changed;
 	}
 	if (process.env.GITHUB_ACTIONS === "true")
 		throw new Error("Cannot resolve native build base in CI");

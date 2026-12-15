@@ -155,6 +155,8 @@ function createExecTool(
 			tracker.start(id);
 			const piToolScope = new PiToolCallScope(ctx, signal);
 			try {
+				if (runtime.executionKind(ctx) === "code")
+					piToolScope.observeSteering(pi);
 				const tools = runtime.collectTools(ctx);
 				const guard = tools.some(
 					(tool) => "invoke" in tool && tool.opaqueResult,
@@ -243,6 +245,8 @@ function createWaitTool(
 			tracker.start(id);
 			const piToolScope = new PiToolCallScope(ctx, signal);
 			try {
+				if (!params.terminate && runtime.executionKind(ctx) === "code")
+					piToolScope.observeSteering(pi);
 				signal?.throwIfAborted();
 				const completed = await runtime.completedCell(params.cell_id, ctx);
 				if (completed) {

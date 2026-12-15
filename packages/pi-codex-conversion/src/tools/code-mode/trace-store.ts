@@ -13,6 +13,67 @@ import {
 const MAX_TRACE_COUNT = 50;
 const MAX_TRACE_INPUT_CHARS = 16_384;
 const MAX_TRACE_IMAGE_CHARS = 16 * 1024 * 1024;
+const MAX_SAVED_FIELD_BYTES = 1024;
+const MAX_SAVED_TEXT_BYTES = 2048;
+
+// Pi hands the same details to tool_result, live renderers and SessionManager.
+// Only project at JSON encoding, never in the live array or a cell's wait state.
+export function serializableTraces(
+	traces: RuntimeToolTrace[],
+): RuntimeToolTrace[] {
+	return Object.defineProperty([...traces], "toJSON", {
+		value(this: RuntimeToolTrace[]) {
+			return this.map(savedTrace);
+		},
+	});
+}
+
+function savedTrace(trace: RuntimeToolTrace): RuntimeToolTrace {
+	const saved = { ...trace };
+	if (
+		Buffer.byteLength(JSON.stringify(trace.input) ?? "") > MAX_SAVED_FIELD_BYTES
+	) {
+		saved.input = undefined;
+		saved.preview = true;
+	}
+	const result = trace.result;
+	if (!Array.isArray(result?.content)) return saved;
+	if (
+		Buffer.byteLength(JSON.stringify(result.details) ?? "") >
+		MAX_SAVED_FIELD_BYTES
+	) {
+		saved.result = { ...result, details: undefined };
+		saved.preview = true;
+	}
+	// Emitted images already live in the outer result. Remaining images
+	// were only inspected inside the cell and need no saved copy.
+	const content = result.content.filter((item) => item.type === "text");
+	const first = content[0];
+	if (
+		first &&
+		Buffer.byteLength(JSON.stringify(content)) > MAX_SAVED_TEXT_BYTES
+	) {
+		content.splice(0, content.length, {
+			type: "text",
+			text: `${first.text.slice(0, 256).replace(/[\uD800-\uDBFF]$/, "")}\n[Trace output truncated]`,
+		});
+	} else if (content.length === result.content.length) return saved;
+	if (trace.emittedImages) {
+		saved.emittedImages = trace.emittedImages.map(
+			({ contentIndex, imageIndex }, index) => {
+				const before = result.content.slice(0, contentIndex - index);
+				const kept = before.filter((item) => item.type === "text").length;
+				return {
+					contentIndex: index + Math.min(kept, content.length),
+					imageIndex,
+				};
+			},
+		);
+	}
+	saved.result = { ...saved.result, content };
+	saved.preview = true;
+	return saved;
+}
 
 export class CodeModeTraceStore {
 	private readonly traces = new Map<string, RuntimeToolTrace[]>();

@@ -60,7 +60,7 @@ export class CodeModeHostConnection {
 		this.send({
 			type: "connection/hello",
 			supportedVersions: [1],
-			requiredCapabilities: [],
+			requiredCapabilities: ["yield-observation"],
 			optionalCapabilities: [],
 		});
 		await handshake;

@@ -119,7 +119,8 @@ function renderTrace(
 ): Component[] {
 	// Pi owns script-emitted images; nested view_image calls are title/path only.
 	const showResult = trace.name !== "view_image";
-	const programmatic = isProgrammaticTool(tool) ? tool : undefined;
+	const programmatic =
+		!trace.preview && isProgrammaticTool(tool) ? tool : undefined;
 	const captured = renderStore.get(trace.id);
 	const renderState = traceStates.get(trace.id) ?? { state: {} };
 	traceStates.set(trace.id, renderState);
@@ -160,7 +161,10 @@ function renderTrace(
 	}
 	const components = [call];
 	const fullResult =
-		options.expanded && !options.isPartial && trace.status === "done";
+		!trace.preview &&
+		options.expanded &&
+		!options.isPartial &&
+		trace.status === "done";
 	let customResultRendered = false;
 	if (trace.status === "error") {
 		// A custom result renderer may omit the error or show a success summary.

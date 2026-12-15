@@ -23,6 +23,23 @@ export function operationAbort(
 	};
 }
 
+export function observeYield(
+	session: CodeModeHostSession,
+	id: number,
+	signal?: AbortSignal,
+): () => void {
+	const yieldObservation = () => {
+		try {
+			session.send({ type: "operation/yield", id });
+		} catch {
+			// Teardown settles the original operation.
+		}
+	};
+	if (signal?.aborted) yieldObservation();
+	else signal?.addEventListener("abort", yieldObservation, { once: true });
+	return () => signal?.removeEventListener("abort", yieldObservation);
+}
+
 export function abortError(): Error {
 	const error = new Error("Code-mode operation aborted");
 	error.name = "AbortError";

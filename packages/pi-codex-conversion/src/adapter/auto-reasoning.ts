@@ -34,9 +34,9 @@ const PARAMETERS = obj(
 	{ open: true },
 );
 const NORMAL_GUIDANCE =
-	"You should adjust reasoning effort when the work enters a new phase or turns out harder or easier than expected. Use low for routine work, medium for a quick survey, high for tracing a cause across systems, and extra high when several causes interact.";
+	"Raise effort when stuck, assumptions fail, or results contradict predictions. Use low for execution and reconnaissance, medium for planning and investigation, and high for difficult problems that resist multiple approaches. Return to the user's minimum once the path is clear.";
 const GPT_GUIDANCE =
-	"SHOULD adapt effort when phases change or work turns out harder or easier than expected. Routine→low; quick survey→medium; cross-system cause→high; interacting causes→xhigh";
+	"Raise effort when stuck, assumptions fail, or results contradict predictions. Execution and reconnaissance→low; planning and investigation→medium; problems resisting multiple approaches→high. Return to the user's minimum once the path is clear.";
 
 interface AutoReasoning {
 	begin(ctx: ExtensionContext): void;

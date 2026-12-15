@@ -1,8 +1,12 @@
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import manifest from "../../../package.json" with { type: "json" };
 import { runtimePackage } from "./runtime-package.ts";
+
+const manifest: typeof import("../../../package.json") = createRequire(
+	import.meta.url,
+)("../../../package.json");
 
 export interface TsRuntime {
 	api: typeof import("tsrs/async");

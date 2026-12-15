@@ -146,6 +146,8 @@ export interface RuntimeToolTrace {
 	id: string;
 	name: string;
 	input: unknown;
+	/** Serialized preview; not a complete payload for tool-specific renderers. */
+	preview?: true;
 	status: "running" | "blocked" | "done" | "error";
 	/** Completed Pi nested-call identities; may stay empty until in-flight calls return. */
 	nativeCallIds?: string[] | undefined;

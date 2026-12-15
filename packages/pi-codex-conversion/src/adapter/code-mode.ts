@@ -1,4 +1,5 @@
 import { hasToolAudioHost } from "@howaboua/pi-codex-wire/audio";
+import { validateToolArguments } from "@earendil-works/pi-ai";
 import {
 	getAgentDir,
 	type AgentToolResult,
@@ -40,6 +41,8 @@ import { modelsTool } from "./code-mode/models-tool.ts";
 import { recordNativeNestedSelection } from "./activation/native-nested-selection.ts";
 
 const LONG_RUNNING_TOOL_OUTER_YIELD_MS = 1_800_000;
+// Only the Pi-loaded entry can resolve SDK aliases, not native imports of /code-mode.
+const pccHooks = { validateToolArguments };
 
 export async function registerCodexCodeMode(
 	pi: ExtensionAPI,
@@ -200,7 +203,7 @@ function createNestedTools(
 	const tools: ProgrammaticCodeModeToolDefinition[] = [
 		{
 			...toNestedTool(modelsTool, "tools.models({})", {
-				pccHooks: true,
+				pccHooks,
 				deferLoading: true,
 				discoverWhenDeferred: true,
 				resultValue: (result) => result.structuredContent,
@@ -216,7 +219,7 @@ function createNestedTools(
 			}),
 			"tools.apply_patch(patch)",
 			{
-				pccHooks: true,
+				pccHooks,
 				kind: "freeform",
 				promptGuidelines: [
 					"Wrap in *** Begin Patch / *** End Patch. Actions: *** Add File: path (+ on every line) | *** Update File: path | *** Delete File: path",
@@ -239,7 +242,7 @@ function createNestedTools(
 			createExecCommandTool(runtime.tracker, runtime.sessions, options),
 			"tools.exec_command({ cmd: string, workdir?: string, shell?: string, tty?: boolean, yield_time_ms?: number, max_output_tokens?: number, login?: boolean })",
 			{
-				pccHooks: true,
+				pccHooks,
 				yieldTimeMs: LONG_RUNNING_TOOL_OUTER_YIELD_MS,
 				promptGuidelines: [
 					"Filter large output at the source",
@@ -275,7 +278,7 @@ function createNestedTools(
 			createWriteStdinTool(runtime.sessions, options),
 			"tools.write_stdin({ session_id: number, chars?: string, yield_time_ms?: number, max_output_tokens?: number, terminate?: boolean })",
 			{
-				pccHooks: true,
+				pccHooks,
 				yieldTimeMs: LONG_RUNNING_TOOL_OUTER_YIELD_MS,
 				promptGuidelines: [
 					"To stop your process, pass only session_id and terminate: true",
@@ -307,7 +310,7 @@ function createNestedTools(
 					? 'tools.view_image({ path: string, detail?: "original" })'
 					: "tools.view_image({ path: string })",
 				{
-					pccHooks: true,
+					pccHooks,
 					...(imageCapable
 						? {
 								promptGuidelines: ["Pass the result to image()"],
@@ -328,7 +331,7 @@ function createNestedTools(
 				}),
 				"tools.read_audio({ path: string })",
 				{
-					pccHooks: true,
+					pccHooks,
 					promptGuidelines: ["Pass the result to audio()"],
 					resultValue: codeModeAudioResult,
 				},
@@ -347,7 +350,7 @@ function createNestedTools(
 				},
 				'tools.change_reasoning({ level: "low" | "medium" | "high" | "xhigh" | "max" })',
 				{
-					pccHooks: true,
+					pccHooks,
 					promptGuidelines: [runtime.autoReasoning.guidance()],
 				},
 			),

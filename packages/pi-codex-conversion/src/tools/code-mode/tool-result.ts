@@ -6,6 +6,7 @@ import {
 import { omitAudioUrls } from "./content-output.ts";
 import { budgetOutput } from "./output-budget.ts";
 import { referenceEmittedTraceImages } from "./trace-images.js";
+import { serializableTraces } from "./trace-store.js";
 import type {
 	RuntimeContentItem,
 	RuntimeNestedFailure,
@@ -105,9 +106,11 @@ export function toCodeModeToolResult(
 				statusPrefix: Boolean(status) || empty,
 				...(response.traces
 					? {
-							traces: referenceEmittedTraceImages(
-								response.traces,
-								content.filter((item) => item.type === "image"),
+							traces: serializableTraces(
+								referenceEmittedTraceImages(
+									response.traces,
+									content.filter((item) => item.type === "image"),
+								),
 							),
 						}
 					: {}),

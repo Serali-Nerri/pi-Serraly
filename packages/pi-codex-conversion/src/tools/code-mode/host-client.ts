@@ -11,6 +11,7 @@ import { CodeModeHostDelegation } from "./host-delegation.js";
 import {
 	abortError,
 	cancelOperation,
+	observeYield,
 	throwIfAborted,
 	toError,
 } from "./host-operation.js";
@@ -102,6 +103,11 @@ export class CodeModeHostClient {
 			},
 			(value) => this.delegation.bindResponse(value, context, toolSet),
 		);
+		const stopObserving = observeYield(
+			this.session,
+			id,
+			context.piToolScope?.yieldSignal,
+		);
 		let cellId: string | undefined;
 		const abort = () => {
 			if (cellId) {
@@ -143,6 +149,7 @@ export class CodeModeHostClient {
 			throwIfAborted(signal);
 			throw error;
 		} finally {
+			stopObserving();
 			signal?.removeEventListener("abort", abort);
 		}
 	}
@@ -160,6 +167,7 @@ export class CodeModeHostClient {
 			this.delegation.isBlocked(current.cellId)
 		) {
 			await this.delegation.waitUntilUnblocked(current.cellId, signal);
+			if (context.piToolScope?.yieldSignal.aborted) break;
 			current = await this.cells.waitRaw(
 				current.cellId,
 				yieldTimeMs,

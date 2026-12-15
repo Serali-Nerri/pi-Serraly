@@ -7,7 +7,7 @@ import type {
 	ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { compile } from "@earendil-works/pi-schema";
-import { type JsonObject, validateToolArguments } from "@earendil-works/pi-ai";
+import type { JsonObject, validateToolArguments } from "@earendil-works/pi-ai";
 import { MAX_AUDIO_URL_BYTES } from "../../tools/code-mode/content-output.ts";
 import { runCodeModeToolWithHooks } from "../../tools/code-mode/nested-tool-completion.ts";
 import { opaqueToolOutputsFromDetails } from "../../tools/code-mode/protected-output.ts";
@@ -19,7 +19,7 @@ import type {
 
 interface NestedToolContract {
 	piName?: string;
-	pccHooks?: boolean;
+	pccHooks?: { validateToolArguments: typeof validateToolArguments };
 	kind?: "function" | "freeform";
 	textOutput?: "command" | "plain-command";
 	blocking?: boolean;
@@ -83,7 +83,7 @@ export function toNestedTool<
 		// PCC's hooks receive canonical input. The owned Pi tools use
 		// idempotent argument preparation, and Pi validates again at dispatch.
 		const prepared = contract.pccHooks
-			? validateToolArguments(tool, {
+			? contract.pccHooks.validateToolArguments(tool, {
 					type: "toolCall",
 					id: context.toolCallId ?? `code-mode-${tool.name}`,
 					name: tool.name,

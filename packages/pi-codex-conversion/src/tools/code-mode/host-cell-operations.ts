@@ -1,5 +1,9 @@
 import type { CodeModeHostDelegation } from "./host-delegation.js";
-import { operationAbort, throwIfAborted } from "./host-operation.js";
+import {
+	observeYield,
+	operationAbort,
+	throwIfAborted,
+} from "./host-operation.js";
 import {
 	isMissingRuntimeOutcome,
 	parseRuntimeResponse,
@@ -101,7 +105,13 @@ export class CodeModeHostCellOperations {
 		const abort = operationAbort(this.session, id);
 		signal?.addEventListener("abort", abort, { once: true });
 		try {
-			const value = await this.session.requestWithId(id, request);
+			const pending = this.session.requestWithId(id, request);
+			const value =
+				request["method"] === "session/wait"
+					? await pending.finally(
+							observeYield(this.session, id, context.piToolScope?.yieldSignal),
+						)
+					: await pending;
 			const wrapped = runtimeOutcome(value);
 			if (!wrapped) throw new Error(invalidOutcomeMessage);
 			return {
