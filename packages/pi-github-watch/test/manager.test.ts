@@ -364,7 +364,7 @@ test("tool discovery and Code Mode registration follow the session lifetime", as
 	assert.match(await call(ctx, { action: "status" }), /No active/);
 	assert.equal(nested()[0]?.topLevelName, "github_watch");
 	assert.equal(nested()[0]?.discovery, "empty");
-	assert.equal(nested()[0]?.deferLoading, true);
+	assert.equal(nested()[0]?.deferLoading, false);
 	fire("session_shutdown", ctx);
 	assert.deepEqual(nested(), []);
 });

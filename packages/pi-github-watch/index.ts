@@ -9,7 +9,7 @@ const parameters = obj({
 });
 const checkParameters = compile(parameters).check;
 const USAGE =
-	"Actions: watch, status, cancel. thread: issue/PR or Actions run URL, owner/repo#123, or issue/PR number in this repo. Cancel without thread cancels all. Automatic updates: PR commits, others' feedback, unresolved review threads and run completion. First PR check takes seven minutes. Fetch bodies and logs separately. Stops on PR close, run completion or session exit. Temporary errors retry silently. Watch again to resume a paused watch.";
+	"Actions: watch, status, cancel. thread: issue/PR or Actions run URL, owner/repo#123, or issue/PR number in this repo. Watch a PR and each relevant Actions run URL separately. Cancel without thread cancels all. Automatic updates: PR commits, others' feedback, unresolved review threads and run completion. First PR check takes seven minutes. Fetch bodies and logs separately. Stops on PR close, run completion or session exit. Temporary errors retry silently. Watch again to resume a paused watch.";
 
 export default async function githubWatch(pi: ExtensionAPI) {
 	const manager = new WatchManager(pi, new GitHubGateway(pi));
@@ -24,7 +24,7 @@ export default async function githubWatch(pi: ExtensionAPI) {
 		name: "github_watch",
 		label: "GitHub watch",
 		description:
-			"Watch GitHub feedback, PR commits or Actions completion in this session",
+			"Watch GitHub feedback, PR commits or Actions completion in this session instead of polling gh",
 		parameters,
 		async execute(_id, args, signal, _update, ctx) {
 			if (!checkParameters(args))
@@ -56,7 +56,7 @@ export default async function githubWatch(pi: ExtensionAPI) {
 		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
 			await import("@thelya/pi-codex-conversion/code-mode");
 		const registration = registerCodeModeExtensionTools(pi, () => [
-			adaptToolForCodeMode(tool, { discovery: "empty", deferLoading: true }),
+			adaptToolForCodeMode(tool, { discovery: "empty" }),
 		]);
 		pi.on("session_shutdown", () => registration.unregister());
 	} catch (error) {
