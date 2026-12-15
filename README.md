@@ -7,8 +7,8 @@ Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到�
 | 包 | 职责 |
 | --- | --- |
 | [@thelya/pi-codex-conversion](packages/pi-codex-conversion/README.md) | Codex 工具执行、Code Mode、TS Notebook 与默认工具卡 |
-| [@howaboua/pi-codex-provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1) | Codex 传输、缓存、原生压缩、用量与 OpenAI 设置 |
-| [@howaboua/pi-live-voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.2) | OpenAI、Grok 和 Gemini 实时语音、听写与 LAN 遥控 |
+| [@howaboua/pi-codex-provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.3) | Codex 传输、缓存、原生压缩、用量与 OpenAI 设置 |
+| [@howaboua/pi-live-voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.3) | OpenAI、Grok 和 Gemini 实时语音、听写与 LAN 遥控 |
 | [@howaboua/pi-ask](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.25) | 交互式提问、steer/handoff/review |
 | [@thelya/pi-codex-imagegen](packages/pi-codex-imagegen/README.md) | 图像生成与编辑 |
 | [@thelya/pi-agent-comms](packages/pi-agent-comms/README.md) | Notes、历史检索、上下文窗口、共享任务板与只读查看器 |

@@ -1,6 +1,6 @@
 - Codex prompts and tools in Pi. Provider transport and native compaction → `@howaboua/pi-codex-provider`. Both stand alone. Optional collaboration over Pi events only; no provider imports.
 - Nested adapters preserve declared `structuredContent` after protected-output checks. Protected results: opaque receipts, never JS data.
-- Heavy system prompt overwrite off: preserve Pi's scaffold, add PCC guidance in plain prose. On: replace the stock scaffold, use telegraphic PCC prose. Keep behaviour separate from runtime mechanics. Preserve foreign prompts and contributions.
+- Compact system prompt (`prompt.heavySystemPromptOverwrite`) governs PCC's own tool descriptions and guidance, independent of model scope and execution mode. Off → keep Pi's scaffold, plain prose. On → replace stock scaffold, telegraphic prose. Preserve other extensions' wording. Keep behaviour separate from runtime mechanics.
 - README: foldable, user-facing, no duplicate APIs/developer setup.
 - Display execution modes from `EXECUTION_MODE_LABELS`.
 - Use the package's scoped Oxfmt glob so Cargo manifests and pinned vendor resources stay untouched. Session startup is offline; never poll npm for updates.

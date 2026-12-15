@@ -1,5 +1,9 @@
 # @howaboua/pi-shepherdr
 
+## 1.1.3
+
+- Updated package dependencies.
+
 ## 1.1.2
 
 - Pi now loads precompiled, minified JavaScript from npm instead of transpiling TypeScript at startup.

@@ -5,7 +5,7 @@
 - Pi-admitted MCP members surface as one binding per server. Keep member discovery on the server binding, separate from toolkit announcements.
 - Only explicit `discovery: "empty"` omits signatures; empty call returns usage without execution. Never infer from optional args or apply to arbitrary third-party tools.
 - `src/code-mode-preflight.ts`: lightweight public guard. Shared protocol dependency stays outside extension graph.
-- Shared Code turn hook can precede PCC. Capture Heavy system prompt overwrite from the active provider, not PCC's later hook.
+- Shared Code turn hook can precede PCC. Capture Compact system prompt (`heavySystemPromptOverwrite`) from active provider, not PCC's later hook.
 - Delegation: retire admission before delayed cleanup; keep buffers/exec-session routing through yields; abort controllers before clearing cell stores. Opaque capture: reserve capacity, validate context, then append.
 - Pi-dispatched calls drain before exec/wait returns. Pi records against that parent result; calls reached after yield use the next wait scope. PCC-owned native calls retain canonical PCC preflight/completion around Pi dispatch.
 - Steering belongs to one exec/wait observation, never the cell. Keep it live through Pi's drain. Only shorten shell output waits; never pass the yield signal as tool or process cancellation.
