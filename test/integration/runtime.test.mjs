@@ -10,7 +10,7 @@ import {
 const extensionEntries = [
 	"node_modules/@howaboua/pi-ask/index.ts",
 	"node_modules/@howaboua/pi-codex-provider/dist/index.js",
-	"node_modules/@howaboua/pi-live-voice/index.ts",
+	"node_modules/@howaboua/pi-live-voice/index.js",
 	"node_modules/@howaboua/pi-reactions/src/index.ts",
 	"packages/pi-agent-comms/index.ts",
 	"packages/pi-auto-trees/index.ts",
