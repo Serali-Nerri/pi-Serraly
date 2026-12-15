@@ -328,7 +328,7 @@ function deduplicateSelections(selections: ReadSelection[]): ReadSelection[] {
 	});
 }
 
-interface SkillRead {
+export interface SkillRead {
 	name: string;
 	skillPath: string;
 	path: string;

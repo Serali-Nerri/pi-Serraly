@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-shepherdr",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Persistent blocking and asynchronous Pi agents through Herdr.",
   "type": "module",
   "license": "MIT",
@@ -48,7 +48,7 @@
   },
   "peerDependencies": {
     "@thelya/pi-agent-comms": ">=0.1.0",
-    "@thelya/pi-codex-conversion": ">=5.4.1",
+    "@thelya/pi-codex-conversion": ">=5.4.2",
     "@earendil-works/pi-ai": ">=1.10.0",
     "@earendil-works/pi-coding-agent": ">=1.10.0",
     "@earendil-works/pi-tui": ">=1.10.0"
@@ -62,8 +62,8 @@
     }
   },
   "devDependencies": {
-    "@thelya/pi-agent-comms": "0.2.0",
-    "@thelya/pi-codex-conversion": "5.4.1",
+    "@thelya/pi-agent-comms": "0.2.1",
+    "@thelya/pi-codex-conversion": "5.4.2",
     "@earendil-works/pi-ai": "1.10.0",
     "@earendil-works/pi-coding-agent": "1.10.0",
     "@earendil-works/pi-tui": "1.10.0",

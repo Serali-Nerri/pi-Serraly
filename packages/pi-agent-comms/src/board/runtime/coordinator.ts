@@ -13,6 +13,7 @@ import {
 	writeBoardModeConfig,
 	writeBoardSummaryAutomatic,
 } from "../config.js";
+import { registerContextBriefing } from "../context-briefing.js";
 import { parseBoardRequest } from "../contract.js";
 import { preparePolicyMessage } from "../delivery.js";
 import {
@@ -24,10 +25,10 @@ import {
 } from "../identity.js";
 import type { BoardAdapter } from "../integration.js";
 import { type BoardEnvelope } from "../protocol.js";
-import type { BoardEngine } from "./engine.js";
+import { type BoardEngine, createBoardEngine } from "./engine.js";
 import { BoardOwner } from "./owner.js";
 import { BoardRouting } from "./routing.js";
-import type { PiServerBoardClient } from "./server-client.js";
+import { PiServerBoardClient } from "./server-client.js";
 
 export class BoardRuntime {
 	private readonly pi: ExtensionAPI;
@@ -35,8 +36,8 @@ export class BoardRuntime {
 	private readonly owner: BoardOwner;
 	private engine: BoardEngine | undefined;
 	private engineReady: Promise<BoardEngine> | undefined;
-	private briefingReady: Promise<void> | undefined;
-	private serverClientReady: Promise<PiServerBoardClient> | undefined;
+	private briefingRegistered = false;
+	private serverClient: PiServerBoardClient | undefined;
 	private refreshTools: (() => void) | undefined;
 	private lastSetting: { sessionId: string; enabled: boolean } | undefined;
 	private configError: string | undefined;
@@ -166,7 +167,7 @@ export class BoardRuntime {
 		if (mode === "off") return { content: "", accepted() {} };
 		if (mode === "server") {
 			await this.ensureEngine();
-			return (await this.ensureServerClient()).catchup(this.pi, ctx, (c, e) =>
+			return this.ensureServerClient().catchup(this.pi, ctx, (c, e) =>
 				this.reportAvailability(c, e),
 			);
 		}
@@ -188,7 +189,7 @@ export class BoardRuntime {
 						entry.customType === "codex-context-briefing",
 				)
 		)
-			await this.ensureBriefing();
+			this.ensureBriefing();
 		this.engine?.awareness.refresh(ctx);
 		const setting = own.upstream ? undefined : rootBoardSetting(ctx);
 		if (setting?.error && setting.error !== this.configError)
@@ -257,9 +258,12 @@ export class BoardRuntime {
 			);
 		const value =
 			mode === "server"
-				? await (
-						await this.ensureServerClient()
-					).execute(ctx, params, requestId, ctx.signal)
+				? await this.ensureServerClient().execute(
+						ctx,
+						params,
+						requestId,
+						ctx.signal,
+					)
 				: await this.toOwner(
 						ctx,
 						{
@@ -296,28 +300,22 @@ export class BoardRuntime {
 		return this.routing.toOwner(ctx, request, signal);
 	}
 	private ensureServerClient() {
-		return (this.serverClientReady ??= import("./server-client.js").then(
-			({ PiServerBoardClient }) => new PiServerBoardClient(),
-		));
+		return (this.serverClient ??= new PiServerBoardClient());
 	}
 	private ensureEngine() {
-		return (this.engineReady ??= import("./engine.js").then(
-			async ({ createBoardEngine }) => {
-				const engine = await createBoardEngine(this.pi, this);
-				this.engine = engine;
-				return engine;
-			},
-		));
+		return (this.engineReady ??= Promise.resolve().then(async () => {
+			const engine = await createBoardEngine(this.pi, this);
+			this.engine = engine;
+			return engine;
+		}));
 	}
 	private ensureBriefing() {
-		return (this.briefingReady ??= import("../context-briefing.js").then(
-			({ registerContextBriefing }) => {
-				registerContextBriefing(this.pi, async (ctx, windowId) => {
-					if (!this.enabled(ctx)) return;
-					return (await this.ensureEngine()).awareness.record(ctx, windowId);
-				});
-			},
-		));
+		if (this.briefingRegistered) return;
+		registerContextBriefing(this.pi, async (ctx, windowId) => {
+			if (!this.enabled(ctx)) return;
+			return (await this.ensureEngine()).awareness.record(ctx, windowId);
+		});
+		this.briefingRegistered = true;
 	}
 	private requireEngine() {
 		if (!this.engine) throw new Error("Board is not ready");

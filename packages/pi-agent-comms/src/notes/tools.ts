@@ -69,7 +69,7 @@ export function createTools(
 		signal: AbortSignal | undefined,
 		ctx: ExtensionContext,
 		parentCallId?: string,
-	) => {
+	): Promise<AgentToolResult<unknown>> => {
 		assertActive();
 		if (signal?.aborted) throw new Error("Rollover cancelled");
 		const { role, resume = true } = prepareNewContextArguments(input);

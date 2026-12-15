@@ -10,7 +10,13 @@ import { exportNotesSnapshot } from "./notes.js";
 
 export function createAttachmentSharing(
 	describe: ContextSharingService["describe"],
-) {
+): Pick<
+	ContextSharingService,
+	| "exportAttachmentNotes"
+	| "validateAttachmentNotes"
+	| "parseAttachmentNotes"
+	| "readAttachmentNotes"
+> {
 	return {
 		exportAttachmentNotes(ctx) {
 			const identity = describe(ctx);
@@ -100,11 +106,5 @@ export function createAttachmentSharing(
 				details: { codexHistoryNotes: { ...details, ...annotation } },
 			};
 		},
-	} satisfies Pick<
-		ContextSharingService,
-		| "exportAttachmentNotes"
-		| "validateAttachmentNotes"
-		| "parseAttachmentNotes"
-		| "readAttachmentNotes"
-	>;
+	};
 }

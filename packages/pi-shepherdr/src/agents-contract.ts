@@ -105,18 +105,19 @@ const AgentsRequest = obj({
 	id: opt(str()),
 });
 const checkAgentsRequest = compile(AgentsRequest).check;
-export const AgentsParameters = {
-	...obj(
-		{
-			action: opt({
-				...oneOf(ACTIONS),
-				type: "string",
-			}),
-			commands: opt(commandsFlag),
-			...targetFields,
-		},
-		{ open: true },
-	),
+const agentsEnvelope = obj(
+	{
+		action: opt({
+			...oneOf(ACTIONS),
+			type: "string",
+		}),
+		commands: opt(commandsFlag),
+		...targetFields,
+	},
+	{ open: true },
+);
+export const AgentsParameters: typeof agentsEnvelope = {
+	...agentsEnvelope,
 	additionalProperties: true,
 };
 type AgentRequest = Static<typeof AgentsRequest>;

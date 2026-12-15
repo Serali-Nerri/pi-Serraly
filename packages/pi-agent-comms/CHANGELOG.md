@@ -1,5 +1,11 @@
 # @howaboua/pi-agent-comms
 
+## 0.2.1
+
+- Pi now loads precompiled, minified JavaScript from npm instead of transpiling TypeScript at startup.
+
+  Resuming a session with older Board records no longer aborts prompts when Agent Comms prepares the Board briefing.
+
 ## 0.2.0
 
 - **Breaking**: `tools.board()` now returns an object in Code Mode and notebooks, like `tools.notes()` and `tools.history()`. Remove `JSON.parse()` around Board calls.

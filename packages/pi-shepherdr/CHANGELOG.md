@@ -1,5 +1,12 @@
 # @howaboua/pi-shepherdr
 
+## 1.1.2
+
+- Pi now loads precompiled, minified JavaScript from npm instead of transpiling TypeScript at startup.
+
+  - Shepherdr can read saved Board memberships and child routes in sessions that still contain older `/root` references.
+  - Shepherdr now directs Pi to use Herdr Core for non-Pi agents, including when a message targets one through `agents`.
+
 ## 1.1.1
 
 - New reviewer profiles use the fetched upstream when the local base branch is strictly behind it, so reviews skip changes that have already landed. Explicit base choices still take precedence.

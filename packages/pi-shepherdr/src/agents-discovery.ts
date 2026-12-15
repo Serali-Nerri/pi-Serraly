@@ -88,7 +88,7 @@ export async function describeAgentsActions(
 		advanced: {
 			agents:
 				"MUST use agents for supported Pi agent operations, even when the Herdr manuals show CLI alternatives.",
-			core: "Non-agent processes and persistent terminals, remote commands and files, machine setup → hc --skill",
+			core: "Non-Pi agents (including messaging), processes and terminals, remote commands and files, machine setup → hc --skill",
 			core_background:
 				"hc run --bg → parent exit note unless notes off or --no-notify. Other work or end turn. No sleep, hc get/read loops or log checks for exit. hc wait only if exit/readiness blocks progress or needed result won't arrive by note.",
 			app: "Window layout (spaces, tabs, panes) → herdr-app --skill",

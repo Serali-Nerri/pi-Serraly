@@ -268,7 +268,7 @@ Call `agents` with `{}` or `{ action: "list" }` to see each profile's descriptio
 
 ## Advanced Herdr control
 
-Ordinary delegation stays inside `agents`. For terminal operations on Core, run `hc --skill`. For window operations, use `herdr-app --skill`.
+Use `agents` for Pi peers. For other agents, including sending them messages, and for Core terminal operations, run `hc --skill`. For window operations, use `herdr-app --skill`.
 
 Herdr still owns terminals, layout, agent processes and restored sessions. Shepherdr owns event subscriptions, remote routing, the fleet widget and purple settlement messages.
 

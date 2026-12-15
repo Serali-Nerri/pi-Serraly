@@ -6,6 +6,7 @@ import {
 	int,
 	obj,
 	opt,
+	type Schema,
 	str,
 	unsafe,
 } from "@earendil-works/pi-schema";
@@ -15,7 +16,7 @@ const OPTIONAL_BOOLEAN = opt(bool());
 const OPTIONAL_INT = opt(int({ minimum: 0 }));
 
 // Pi codemode needs this declaration to return structuredContent rather than text.
-export const NOTES_OUTPUT_SCHEMA = {
+export const NOTES_OUTPUT_SCHEMA: Schema = {
 	...obj({}, { open: true }),
 	additionalProperties: true,
 };

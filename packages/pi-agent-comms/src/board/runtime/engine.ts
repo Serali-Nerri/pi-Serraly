@@ -6,7 +6,7 @@ import { BoardCatchup } from "./catchup.js";
 import type { BoardRuntime } from "./coordinator.js";
 import { BoardTurns } from "./turns.js";
 
-/** Optional inference, turn delivery and summary machinery, loaded only when on. */
+/** Instantiate inference, turn delivery and summary machinery only when on. */
 export async function createBoardEngine(
 	pi: ExtensionAPI,
 	runtime: BoardRuntime,

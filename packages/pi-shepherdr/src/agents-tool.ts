@@ -46,12 +46,12 @@ export function createAgentsTool(
 	return defineTool({
 		name: "agents",
 		label: "Shepherdr",
-		description: "Delegate to persistent agents; {} lists action fields",
+		description: "Delegate to persistent Pi agents; {} lists action fields",
 		promptGuidelines: [
-			"agents: MUST use for supported local and remote agent operations. Report blockers instead of bypassing via hc or shell",
+			"agents: MUST use for supported local and remote Pi agent operations. Report Pi blockers instead of bypassing via hc or shell",
 			...(process.env["HC_TERMINAL_ID"] && process.env["HC_TERMINAL_SOCKET"]
 				? [
-						"agents: Herdr active. Non-agent terminals and remote machine tools → hc --skill. Window layout → herdr-app --skill",
+						"agents: Non-Pi agents (including messaging), other terminals and remote machine tools → hc --skill. Window layout → herdr-app --skill",
 					]
 				: []),
 		],

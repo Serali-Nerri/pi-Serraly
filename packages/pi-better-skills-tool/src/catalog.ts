@@ -4,7 +4,11 @@ import {
 	discoverVisibleSkills,
 	type SkillDiscoveryOptions,
 } from "./discovery.js";
-import { readSkillPackage, type SkillReadOutput } from "./skill-package.js";
+import {
+	readSkillPackage,
+	type SkillRead,
+	type SkillReadOutput,
+} from "./skill-package.js";
 
 export type { LoadedSkill } from "./discovery.js";
 
@@ -152,7 +156,7 @@ function boundedOutput(result: SkillReadOutput, request: SkillsRequest) {
 					(span) =>
 						span.start < span.end && span.start < end && span.end > offset,
 				)
-				.map(({ read }) => read),
+				.map<SkillRead>(({ read }) => read),
 			continuation: offset > 0,
 		},
 	});

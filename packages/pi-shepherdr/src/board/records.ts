@@ -17,7 +17,7 @@ import {
 
 // These are persisted transport records, not a Board engine or activation owner.
 const nativeId = str({ pattern: "^[a-zA-Z0-9_.-]+$" });
-export const BindingSchema = obj({
+const bindingFields = {
 	protocol: {
 		...lit(1),
 		type: "number",
@@ -33,13 +33,41 @@ export const BindingSchema = obj({
 	databasePath: str({ minLength: 1 }),
 	enabled: bool(),
 	upstream: opt(str({ minLength: 1 })),
-});
+};
+export const BindingSchema = obj(bindingFields);
 const checkBindingSchema = compile(BindingSchema).check;
 export type BoardBinding = Static<typeof BindingSchema>;
+// Session journals can contain both historical paths and already migrated
+// native references. Never accept a historical alias on the live transport.
+const SavedBindingSchema = obj(
+	{
+		...bindingFields,
+		legacyAgentName: opt(str({ pattern: "^/root(?:/[a-zA-Z0-9_-]+)*$" })),
+	},
+	{ open: false },
+);
+const checkSavedBinding = compile(SavedBindingSchema).check;
+
+function savedBinding(value: unknown): BoardBinding {
+	if (!checkSavedBinding(value)) throw new Error("Invalid saved board binding");
+	const { legacyAgentName: _alias, ...saved } = value as Static<
+		typeof SavedBindingSchema
+	>;
+	const owner = saved.sessionId === saved.rootSessionId;
+	if (
+		saved.boardId === saved.rootSessionId &&
+		(owner
+			? saved.agentName === "/root" && !saved.upstream && !saved.parentSessionId
+			: saved.agentName.startsWith("/root/") && saved.upstream)
+	)
+		saved.agentName = `/${saved.sessionId}`;
+	return parseBinding(saved);
+}
+
 const ChildSchema = obj(
 	{
 		parentSessionId: nativeId,
-		binding: BindingSchema,
+		binding: SavedBindingSchema,
 		machine: str(),
 		sessionFile: str({ minLength: 1 }),
 	},
@@ -89,7 +117,7 @@ export function binding(ctx: ExtensionContext): BoardBinding {
 	let saved: BoardBinding | undefined;
 	for (const entry of ctx.sessionManager.getEntries()) {
 		if (entry.type !== "custom" || entry.customType !== BINDING) continue;
-		const candidate = parseBinding(entry.data);
+		const candidate = savedBinding(entry.data);
 		if (candidate.sessionId === sessionId) saved = candidate;
 	}
 	const ownerFolder = resolve(ctx.sessionManager.getCwd());
@@ -123,12 +151,12 @@ export function members(ctx: ExtensionContext): BoardBinding[] {
 	const found = new Map([[own.sessionId, own]]);
 	for (const entry of ctx.sessionManager.getEntries()) {
 		if (entry.type === "custom" && entry.customType === REMOVED) {
-			const value = parseBinding(entry.data);
+			const value = savedBinding(entry.data);
 			if (value.boardId === own.boardId) found.delete(value.sessionId);
 			continue;
 		}
 		if (entry.type !== "custom" || entry.customType !== MEMBER) continue;
-		const value = parseBinding(entry.data);
+		const value = savedBinding(entry.data);
 		if (value.rootSessionId === own.sessionId && value.boardId === own.boardId)
 			found.set(value.sessionId, value);
 	}
@@ -142,7 +170,7 @@ export function children(ctx: ExtensionContext): BoardChild[] {
 	const found = new Map<string, BoardChild>();
 	for (const entry of ctx.sessionManager.getEntries()) {
 		if (entry.type === "custom" && entry.customType === REMOVED) {
-			const value = parseBinding(entry.data);
+			const value = savedBinding(entry.data);
 			if (value.boardId === own.boardId) found.delete(value.sessionId);
 			continue;
 		}
@@ -156,7 +184,7 @@ export function children(ctx: ExtensionContext): BoardChild[] {
 		)
 			found.set(value.binding.sessionId, {
 				...value,
-				binding: parseBinding(value.binding),
+				binding: savedBinding(value.binding),
 			});
 	}
 	return [...found.values()];

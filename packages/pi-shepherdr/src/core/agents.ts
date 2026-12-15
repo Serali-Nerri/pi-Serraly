@@ -64,7 +64,10 @@ export async function resolvePiAgent(
 	controllingPaneId = process.env["HC_TERMINAL_ID"],
 ): Promise<PaneInfo> {
 	const agent = await getAgent(client, target);
-	if (agent.agent !== "pi") throw new Error(`${target} is not a Pi agent`);
+	if (agent.agent !== "pi")
+		throw new Error(
+			`No live Pi session detected at ${target}. If this is a non-Pi agent, use hc --skill.`,
+		);
 	if (controllingPaneId && agent.terminal_id === controllingPaneId)
 		throw new Error("refusing to target the controlling Pi session");
 	return agent;
