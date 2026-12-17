@@ -247,6 +247,7 @@ function createNestedTools(
 				promptGuidelines: [
 					"Filter large output at the source",
 					"Use tty=true when the process needs input",
+					"Check PI_* env vars for current model and session details",
 					"Returns { output: string, session_id?: number, exit_code?: number }",
 				],
 				...textOutput,
