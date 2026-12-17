@@ -18,7 +18,11 @@ export class LiveEvaluator {
 	constructor(output: (text: string) => void = () => {}) {
 		this.repl = start({
 			input: new PassThrough(),
-			output: new PassThrough(),
+			output: new Writable({
+				write(_chunk, _encoding, done) {
+					done();
+				},
+			}),
 			terminal: false,
 			useGlobal: false,
 			// REPL runtime exceptions go to its writer, not the eval callback.
@@ -79,8 +83,45 @@ export class LiveEvaluator {
 		}
 	}
 
+	readBindings(names: readonly string[]): {
+		values: Record<string, unknown>;
+		unreadable: { name: string; reason: string }[];
+	} {
+		const values: Record<string, unknown> = {};
+		const unreadable: { name: string; reason: string }[] = [];
+		if (names.length === 0) return { values, unreadable };
+		try {
+			const list = runInContext(
+				`[${names.join(",")}]`,
+				this.repl.context,
+			) as unknown[];
+			for (let i = 0; i < names.length; i++) {
+				values[names[i]!] = list[i];
+			}
+			return { values, unreadable };
+		} catch {
+			// Fall back to per-binding reads when any binding is in TDZ or unavailable.
+			for (let i = 0; i < names.length; i++) {
+				const name = names[i]!;
+				try {
+					values[name] = runInContext(name, this.repl.context);
+				} catch (cause) {
+					unreadable.push({
+						name,
+						reason: cause instanceof Error ? cause.message : String(cause),
+					});
+				}
+			}
+			return { values, unreadable };
+		}
+	}
+
 	install(values: Record<string, unknown>): void {
 		Object.assign(this.repl.context, values);
+	}
+
+	close(): void {
+		this.repl.close();
 	}
 }
 

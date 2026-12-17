@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import {
 	normalizeServerUrl,
@@ -84,16 +85,104 @@ function boardConfigPaths(folder: string, filename = COMMS_SETTINGS_FILE) {
 	};
 }
 
-export function readBoardConfig(folder: string) {
-	const paths = boardConfigPaths(folder);
-	const globalDoc = readDocument(paths.global);
+interface FileStatKey {
+	exists: boolean;
+	mtimeMs: number;
+	size: number;
+	ino: number;
+	dev: number;
+}
+
+type BoardConfigResult = {
+	paths: { global: string; folder: string | undefined };
+	folder: boolean | undefined;
+	folderMode: BoardMode | undefined;
+	global: boolean;
+	globalMode: BoardMode;
+	server: BoardServerConfig | undefined;
+};
+
+interface CachedBoardConfig {
+	globalFile: string;
+	folderFile: string;
+	globalStat: FileStatKey;
+	folderStat: FileStatKey;
+	result: BoardConfigResult;
+}
+
+const boardConfigCache = new Map<string, CachedBoardConfig>();
+const MAX_BOARD_CONFIG_CACHE = 32;
+
+function statFile(path: string): FileStatKey {
+	try {
+		const info = statSync(path);
+		return {
+			exists: true,
+			mtimeMs: info.mtimeMs,
+			size: info.size,
+			ino: info.ino,
+			dev: info.dev,
+		};
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+			return { exists: false, mtimeMs: 0, size: 0, ino: 0, dev: 0 };
+		}
+		throw error;
+	}
+}
+
+function sameStat(a: FileStatKey, b: FileStatKey): boolean {
+	return (
+		a.exists === b.exists &&
+		a.mtimeMs === b.mtimeMs &&
+		a.size === b.size &&
+		a.ino === b.ino &&
+		a.dev === b.dev
+	);
+}
+
+function cloneBoardConfig(value: BoardConfigResult): BoardConfigResult {
+	return {
+		...value,
+		paths: { ...value.paths },
+		server: value.server ? { ...value.server } : undefined,
+	};
+}
+
+function invalidateBoardConfigCache(): void {
+	boardConfigCache.clear();
+}
+
+export function readBoardConfig(folder: string): BoardConfigResult {
+	const resolvedFolder = resolve(folder);
+	const globalFile = join(getAgentDir(), COMMS_SETTINGS_FILE);
+	const folderFile = join(resolve(resolvedFolder, ".pi"), COMMS_SETTINGS_FILE);
+	const globalStat = statFile(globalFile);
+	const folderStat =
+		folderFile === globalFile ? globalStat : statFile(folderFile);
+	const cached = boardConfigCache.get(resolvedFolder);
+	if (
+		cached &&
+		cached.globalFile === globalFile &&
+		cached.folderFile === folderFile &&
+		sameStat(cached.globalStat, globalStat) &&
+		sameStat(cached.folderStat, folderStat)
+	) {
+		return cloneBoardConfig(cached.result);
+	}
+	const paths = boardConfigPaths(resolvedFolder);
+	const globalDoc = globalStat.exists ? readDocument(paths.global) : {};
 	const globalMode = readMode(paths.global, "global", globalDoc);
-	const folderDoc = paths.folder ? readDocument(paths.folder) : undefined;
+	const folderDoc = paths.folder
+		? folderStat.exists
+			? readDocument(paths.folder)
+			: {}
+		: undefined;
 	const folderMode =
 		paths.folder && folderDoc
 			? readMode(paths.folder, "folder", folderDoc)
 			: undefined;
-	return {
+	const result: BoardConfigResult = {
 		paths,
 		folder: folderMode === undefined ? undefined : folderMode !== "off",
 		folderMode,
@@ -104,6 +193,15 @@ export function readBoardConfig(folder: string) {
 				? readServer(paths.folder, folderDoc)
 				: undefined) ?? readServer(paths.global, globalDoc),
 	};
+	if (boardConfigCache.size >= MAX_BOARD_CONFIG_CACHE) boardConfigCache.clear();
+	boardConfigCache.set(resolvedFolder, {
+		globalFile,
+		folderFile,
+		globalStat,
+		folderStat,
+		result,
+	});
+	return cloneBoardConfig(result);
 }
 
 export function resolvePiBoardServer(
@@ -138,6 +236,7 @@ export function writeBoardModeConfig(
 	board["mode"] = mode;
 	document["board"] = board;
 	writeDocument(path, document);
+	invalidateBoardConfigCache();
 }
 
 export type BoardSummarySelection = "luna" | "custom";
@@ -215,6 +314,7 @@ export function writeBoardSummarySelection(
 	board["summary"] = summary;
 	document["board"] = board;
 	writeDocument(config.path, document);
+	invalidateBoardConfigCache();
 }
 
 export function writeBoardSummaryAutomatic(folder: string, automatic: boolean) {
@@ -226,4 +326,5 @@ export function writeBoardSummaryAutomatic(folder: string, automatic: boolean) {
 	board["summary"] = summary;
 	document["board"] = board;
 	writeDocument(config.path, document);
+	invalidateBoardConfigCache();
 }

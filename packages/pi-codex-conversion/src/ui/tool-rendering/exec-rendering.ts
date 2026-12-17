@@ -1,5 +1,6 @@
 import {
 	summarizeShellCommand,
+	type CommandSummary,
 	type ShellAction,
 } from "../../shell/summary.ts";
 import type {
@@ -16,8 +17,9 @@ export function renderExecCommandCall(
 	theme: RenderTheme,
 	expanded = false,
 	outcome?: ExecOutcome,
+	cachedSummary?: CommandSummary,
 ): string {
-	const summary = summarizeShellCommand(command);
+	const summary = cachedSummary ?? summarizeShellCommand(command);
 	return summary.maskAsExplored
 		? renderExplorationText(
 				[{ actions: summary.actions, command, outcome }],

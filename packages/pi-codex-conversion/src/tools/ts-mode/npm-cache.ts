@@ -23,10 +23,43 @@ export interface CacheNpmImportOptions {
 		| undefined;
 }
 
+type VerifyNpmInstall = NonNullable<CacheNpmImportOptions["verify"]>;
+
+const verifiedNpmInstalls = new Map<
+	string,
+	{
+		cwd: string;
+		includeOptional: boolean;
+		verifiedCallbacks: Set<VerifyNpmInstall>;
+	}
+>();
+
+function recordVerifiedNpmInstall(
+	cacheKey: string,
+	cwd: string,
+	includeOptional: boolean,
+	verify: CacheNpmImportOptions["verify"],
+	reusedExistingInstall: boolean,
+): void {
+	const previous = reusedExistingInstall
+		? verifiedNpmInstalls.get(cacheKey)
+		: undefined;
+	const verifiedCallbacks = new Set(previous?.verifiedCallbacks);
+	if (verify) verifiedCallbacks.add(verify);
+	verifiedNpmInstalls.set(cacheKey, {
+		cwd,
+		includeOptional: Boolean(previous?.includeOptional || includeOptional),
+		verifiedCallbacks,
+	});
+}
+let cachedWindowsNpmCli: string | undefined;
+
 export async function resolveWindowsNpmCli({
 	execPath,
 	env,
 }: Pick<NodeJS.Process, "execPath" | "env">): Promise<string> {
+	const useProcessCache = execPath === process.execPath && env === process.env;
+	if (useProcessCache && cachedWindowsNpmCli) return cachedWindowsNpmCli;
 	const fromNpm = env["npm_execpath"];
 	const candidates =
 		fromNpm &&
@@ -52,7 +85,10 @@ export async function resolveWindowsNpmCli({
 		const info = await stat(candidate).catch((error: NodeJS.ErrnoException) => {
 			if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
 		});
-		if (info?.isFile()) return candidate;
+		if (info?.isFile()) {
+			if (useProcessCache) cachedWindowsNpmCli = candidate;
+			return candidate;
+		}
 	}
 	throw new Error(
 		"npm not found. Install npm with Node.js or add its directory to PATH, then retry.",
@@ -72,6 +108,44 @@ function parseExactNpmImport(specifier: string): {
 	return { name: match[1]!, version: match[2]!, subpath: match[3] ?? "" };
 }
 
+async function isAlreadyInstalled(
+	cwd: string,
+	name: string,
+	version: string,
+	identity: string,
+	verify?: CacheNpmImportOptions["verify"],
+): Promise<boolean> {
+	const manifest = join(cwd, "node_modules", name, "package.json");
+	const completed = join(cwd, ".installed");
+	try {
+		const [manifestText, marker] = await Promise.all([
+			readFile(manifest, "utf8"),
+			readFile(completed, "utf8"),
+		]);
+		if (marker !== identity) return false;
+		const value: unknown = JSON.parse(manifestText);
+		if (
+			!value ||
+			typeof value !== "object" ||
+			!("version" in value) ||
+			value.version !== version
+		)
+			return false;
+	} catch (error) {
+		if (error instanceof Error && "code" in error && error.code === "ENOENT")
+			return false;
+		throw error;
+	}
+	if (verify) {
+		try {
+			await verify(manifest);
+		} catch {
+			return false;
+		}
+	}
+	return true;
+}
+
 /** Approval belongs to the existing user/agent import contract, not an invented install-time prompt. */
 export async function cacheExactNpmImport(
 	specifier: string,
@@ -83,10 +157,32 @@ export async function cacheExactNpmImport(
 	signal?.throwIfAborted();
 	const { name, version, subpath } = parseExactNpmImport(specifier);
 	const identity = `${name}@${version}`;
+	const cacheKey = `${cacheDir}\0${identity}`;
+	const cached = verifiedNpmInstalls.get(cacheKey);
+	if (
+		cached &&
+		(!includeOptional || cached.includeOptional) &&
+		(!options?.verify || cached.verifiedCallbacks.has(options.verify))
+	) {
+		return { cwd: cached.cwd, bare: `${name}${subpath}` };
+	}
+
 	const cwd = join(
 		cacheDir,
 		createHash("sha256").update(identity).digest("hex"),
 	);
+	// Exact-version installs are immutable once .installed is written; lock-free fast path.
+	if (await isAlreadyInstalled(cwd, name, version, identity, options?.verify)) {
+		recordVerifiedNpmInstall(
+			cacheKey,
+			cwd,
+			includeOptional,
+			options?.verify,
+			true,
+		);
+		return { cwd, bare: `${name}${subpath}` };
+	}
+
 	await mkdir(cwd, { recursive: true, mode: 0o700 });
 	const lock = await acquireDirectoryLock(`${cwd}.lock`, {
 		waitMs: 180_000,
@@ -97,30 +193,13 @@ export async function cacheExactNpmImport(
 	try {
 		const manifest = join(cwd, "node_modules", name, "package.json");
 		const completed = join(cwd, ".installed");
-		let installed = false;
-		try {
-			const value: unknown = JSON.parse(await readFile(manifest, "utf8"));
-			installed =
-				!!value &&
-				typeof value === "object" &&
-				"version" in value &&
-				value.version === version &&
-				(await readFile(completed, "utf8")) === identity;
-		} catch (error) {
-			if (
-				!(error instanceof Error && "code" in error && error.code === "ENOENT")
-			)
-				throw error;
-		}
-		if (installed && options?.verify) {
-			const verify = options.verify;
-			installed = await Promise.resolve()
-				.then(() => verify(manifest))
-				.then(
-					() => true,
-					() => false,
-				);
-		}
+		const installed = await isAlreadyInstalled(
+			cwd,
+			name,
+			version,
+			identity,
+			options?.verify,
+		);
 		if (!installed) {
 			await Promise.all([
 				rm(join(cwd, "node_modules"), { recursive: true, force: true }),
@@ -177,8 +256,15 @@ export async function cacheExactNpmImport(
 			await options?.verify?.(manifest);
 			await writeFile(completed, identity, { mode: 0o600 });
 		}
+		recordVerifiedNpmInstall(
+			cacheKey,
+			cwd,
+			includeOptional,
+			options?.verify,
+			installed,
+		);
 		return { cwd, bare: `${name}${subpath}` };
 	} finally {
-		lock.release();
+		await lock.release();
 	}
 }

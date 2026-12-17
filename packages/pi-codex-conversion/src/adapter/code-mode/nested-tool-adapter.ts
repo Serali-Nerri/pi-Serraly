@@ -8,6 +8,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { compile } from "@earendil-works/pi-schema";
 import type { JsonObject, validateToolArguments } from "@earendil-works/pi-ai";
+import { compileCachedSchema } from "../../tools/code-mode/tool-input.ts";
 import { MAX_AUDIO_URL_BYTES } from "../../tools/code-mode/content-output.ts";
 import { runCodeModeToolWithHooks } from "../../tools/code-mode/nested-tool-completion.ts";
 import { opaqueToolOutputsFromDetails } from "../../tools/code-mode/protected-output.ts";
@@ -53,9 +54,9 @@ export function toNestedTool<
 	const promptGuidelines =
 		contract.promptGuidelines ??
 		(contract.translatePromptMetadata ? tool.promptGuidelines : undefined);
-	const argumentsSchema = compile(tool.parameters, {
-		unresolvedRefs: "reject",
-	});
+	const argumentsSchema =
+		compileCachedSchema(tool.parameters) ??
+		compile(tool.parameters, { unresolvedRefs: "reject" });
 	const prepareInput = (input: unknown) => {
 		// The Code host serializes omitted arguments as null; preserve schema-valid nulls.
 		const supplied =

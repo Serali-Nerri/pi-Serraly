@@ -5,7 +5,9 @@ const schemaChecks = new WeakMap<object, ReturnType<typeof compile>>();
 const always = compile(true);
 const never = compile(false);
 
-function inputValidator(schema: unknown) {
+export function compileCachedSchema(
+	schema: unknown,
+): ReturnType<typeof compile> | undefined {
 	if (schema === true) return always;
 	if (schema === false) return never;
 	if (!schema || typeof schema !== "object" || Array.isArray(schema))
@@ -16,6 +18,10 @@ function inputValidator(schema: unknown) {
 		schemaChecks.set(schema, validator);
 	}
 	return validator;
+}
+
+function inputValidator(schema: unknown) {
+	return compileCachedSchema(schema);
 }
 
 /** Decode equivalent structured requests before hooks and blocking classification. */

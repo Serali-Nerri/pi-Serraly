@@ -35,20 +35,19 @@ export function hasFreshNotes(
 		final.content.some((block) => block.type === "toolCall")
 	)
 		return false;
+	const toolResults = messages.flatMap((message) =>
+		message.role === "toolResult" ? [message] : [],
+	);
 	return completedWrites(
 		messages.flatMap((message) =>
 			message.role === "assistant"
 				? message.content.filter((block) => block.type === "toolCall")
 				: [],
 		),
-		messages.flatMap((message) =>
-			message.role === "toolResult" ? [message] : [],
-		),
+		toolResults,
 		receipts,
 		outcomes,
-		messages.flatMap((message) =>
-			message.role === "toolResult" ? [message] : [],
-		),
+		toolResults,
 	);
 }
 
@@ -149,28 +148,38 @@ function noteEvidence(
 	windowId: string | undefined,
 	runId?: string,
 ) {
-	const lastUser = branch.findLastIndex(
-		(entry) => entry.type === "message" && entry.message.role === "user",
-	);
-	const lastMessage = branch.findLastIndex(
-		(entry) =>
-			entry.type === "custom_message" ||
-			(entry.type === "message" && entry.message.role !== "system"),
-	);
 	// Custom kickoffs have no user message. Scope both receipts and tool outcomes
 	// to their native preparation boundary, not an earlier custom-only run.
 	// /tree returns to a prompt's parent, which can include its preparation marker
 	// without the prompt. Only a delivered message starts a new historical run.
-	const runStart = branch.findLastIndex(
-		(entry, index) =>
+	let cutoff = -1;
+	let lastMessage = -1;
+	for (let i = branch.length - 1; i >= 0; i--) {
+		const entry = branch[i]!;
+		if (entry.type === "message" && entry.message.role === "user") {
+			cutoff = i;
+			break;
+		}
+		if (
+			lastMessage < 0 &&
+			(entry.type === "custom_message" ||
+				(entry.type === "message" && entry.message.role !== "system"))
+		) {
+			lastMessage = i;
+		}
+		if (
 			entry.type === "custom" &&
 			entry.customType === NOTES_RUN_ENTRY &&
 			entry.data &&
 			typeof entry.data === "object" &&
 			"runId" in entry.data &&
-			(runId ? entry.data.runId === runId : index < lastMessage),
-	);
-	const run = branch.slice(Math.max(lastUser, runStart) + 1);
+			(runId ? entry.data.runId === runId : lastMessage > i)
+		) {
+			cutoff = i;
+			break;
+		}
+	}
+	const run = branch.slice(cutoff + 1);
 	const receipts = run
 		.filter(
 			(entry) => entry.type === "custom" && entry.customType === NOTE_RECEIPT,

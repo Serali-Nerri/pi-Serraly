@@ -1,13 +1,28 @@
 import { fileURLToPath } from "node:url";
 import type { Node, Parser, Tree } from "web-tree-sitter";
 
+const ALLOWED_NODE_KINDS = new Set([
+	"program",
+	"list",
+	"pipeline",
+	"command",
+	"command_name",
+	"word",
+	"string",
+	"string_content",
+	"raw_string",
+	"number",
+	"concatenation",
+]);
+const ALLOWED_PUNCTUATION = new Set(["&&", "||", ";", "|", '"', "'"]);
+
 let parser: Parser | undefined;
 let parserPromise: Promise<void> | undefined;
 
-export function initializeBashParser(): void {
-	parserPromise ??= createBashParser().then((created) => {
+export function initializeBashParser(): Promise<void> {
+	return (parserPromise ??= createBashParser().then((created) => {
 		parser = created;
-	});
+	}));
 }
 
 export function extractBashCommand(
@@ -23,7 +38,7 @@ export function extractBashCommand(
 }
 
 export function tryParseShell(shellLcArg: string): Tree | undefined {
-	if (!parser) initializeBashParser();
+	if (!parser) void initializeBashParser();
 	return parser?.parse(shellLcArg) ?? undefined;
 }
 
@@ -35,39 +50,19 @@ export function tryParseWordOnlyCommandsSequence(
 		return undefined;
 	}
 
-	const allowedKinds = new Set([
-		"program",
-		"list",
-		"pipeline",
-		"command",
-		"command_name",
-		"word",
-		"string",
-		"string_content",
-		"raw_string",
-		"number",
-		"concatenation",
-	]);
-	const allowedPunctuation = new Set(["&&", "||", ";", "|", '"', "'"]);
-
 	const commandNodes: Node[] = [];
 	const stack: Node[] = [tree.rootNode];
 	while (stack.length > 0) {
 		const node = stack.pop();
 		if (!node) continue;
 		if (node.isNamed) {
-			if (!allowedKinds.has(node.type)) return undefined;
+			if (!ALLOWED_NODE_KINDS.has(node.type)) return undefined;
 			if (node.type === "command") commandNodes.push(node);
-		} else {
-			if (
-				[...node.type].some((char) => "&;|".includes(char)) &&
-				!allowedPunctuation.has(node.type)
-			) {
-				return undefined;
-			}
-			if (!allowedPunctuation.has(node.type) && node.type.trim().length > 0) {
-				return undefined;
-			}
+		} else if (
+			!ALLOWED_PUNCTUATION.has(node.type) &&
+			node.type.trim().length > 0
+		) {
+			return undefined;
 		}
 		for (const child of node.children) {
 			stack.push(child);

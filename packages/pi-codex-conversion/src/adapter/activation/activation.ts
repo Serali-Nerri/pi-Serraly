@@ -176,9 +176,11 @@ function disableAdapter(
 	if (ctx.hasUI)
 		ctx.ui.setStatus(
 			STATUS_KEY,
-			plan.kind === "inactive" && plan.missingToolNames
-				? `Codex adapter off: unavailable tools (${plan.missingToolNames.join(", ")}); check tool allowlist`
-				: undefined,
+			plan.kind === "inactive" && plan.modeIssue
+				? `Codex adapter off: ${plan.modeIssue}`
+				: plan.kind === "inactive" && plan.missingToolNames
+					? `Codex adapter off: unavailable tools (${plan.missingToolNames.join(", ")}); check tool allowlist`
+					: undefined,
 		);
 }
 

@@ -1,4 +1,7 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+export {
+	getDeveloperMessagePreparation,
+	registerToolkitContextHost,
+} from "@howaboua/pi-codex-wire/developer-context";
 import type { Tool } from "@earendil-works/pi-ai";
 import type {
 	ExtensionAPI,
@@ -16,30 +19,8 @@ import { getExperimentalToolSampling } from "./tools/tool-sampling.ts";
 import { orderProjectContextLast } from "./prompt/project-context-order.ts";
 import type { SystemMessage } from "@earendil-works/pi-ai";
 
-const DEVELOPER_MESSAGES = "pi-codex-provider:developer-messages:v1";
 const TOOL_LAYOUT = "pi-codex-conversion:tool-layout:v1";
-const CONTEXT_HOST = "pi-codex-conversion:context-host:v1";
 const TURN_COORDINATION = "pi-codex-provider:turn-coordination:v1";
-
-type PrepareDeveloperMessages = (
-	messages: readonly AgentMessage[],
-	ctx: ExtensionContext,
-) => AgentMessage[];
-
-export function getDeveloperMessagePreparation(
-	pi: ExtensionAPI,
-	model: ExtensionContext["model"],
-): PrepareDeveloperMessages | undefined {
-	if (!model) return undefined;
-	const request: {
-		protocol: 1;
-		model: NonNullable<ExtensionContext["model"]>;
-		available?: boolean;
-		prepare?: PrepareDeveloperMessages;
-	} = { protocol: 1, model };
-	pi.events.emit(DEVELOPER_MESSAGES, request);
-	return request.available === true ? request.prepare : undefined;
-}
 
 type TurnCoordination = {
 	protocol: 1;
@@ -53,15 +34,6 @@ export function getProviderTurnCoordination(
 	const request: TurnCoordination = { protocol: 1 };
 	pi.events.emit(TURN_COORDINATION, request);
 	return request;
-}
-
-export function registerToolkitContextHost(pi: ExtensionAPI): () => void {
-	return pi.events.on(CONTEXT_HOST, (value) => {
-		const request = value as
-			| { protocol?: unknown; available?: boolean }
-			| undefined;
-		if (request?.protocol === 1) request.available = true;
-	});
 }
 
 interface ToolLayoutRequest {

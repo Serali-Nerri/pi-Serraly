@@ -1,15 +1,25 @@
 import type { KeybindingHints } from "@earendil-works/pi-coding-agent";
-import type { ExecutePatchResult } from "../../patch/types.ts";
+import type {
+	ExecutePatchResult,
+	ParsedPatchAction,
+} from "../../patch/types.ts";
+import type { FilePreview } from "./patch-preview.ts";
 import {
+	capturePatchPreviews,
 	collapseApplyPatchDiff,
 	formatApplyPatchSummary,
 	renderApplyPatchCall,
+	renderCollapsedApplyPatchCall,
 } from "./rendering.ts";
 
 interface ApplyPatchRenderState {
 	cwd: string;
 	patchText: string;
-	collapsed: string;
+	previews?: readonly FilePreview[] | undefined;
+	collapsed?: string | undefined;
+	collapsedPreview?:
+		| { theme: object; expandHint: string; text: string }
+		| undefined;
 	expanded?: { theme: object; text: string } | undefined;
 	status: "pending" | "partial_failure" | "failed";
 	failedTargets?: string[] | undefined;
@@ -69,26 +79,47 @@ export function clearApplyPatchRenderState(): void {
 	applyPatchRenderStates.clear();
 }
 
+function storeApplyPatchRenderState(
+	toolCallId: string,
+	state: ApplyPatchRenderState,
+): void {
+	applyPatchRenderStates.delete(toolCallId);
+	applyPatchRenderStates.set(toolCallId, state);
+	while (applyPatchRenderStates.size > MAX_APPLY_PATCH_RENDER_STATES) {
+		const oldest = applyPatchRenderStates.keys().next().value;
+		if (oldest === undefined) break;
+		applyPatchRenderStates.delete(oldest);
+	}
+}
+
 export function setApplyPatchRenderState(
 	toolCallId: string,
 	patchText: string,
 	cwd: string,
 	status: "pending" | "partial_failure" | "failed" = "pending",
 	failedTargets?: string[],
+	parsedActions?: readonly ParsedPatchAction[] | undefined,
 ): void {
-	const collapsed = formatApplyPatchSummary(patchText, cwd);
-	applyPatchRenderStates.set(toolCallId, {
+	// Execution can follow the first render. Keep its snapshot for the same call.
+	const existing = applyPatchRenderStates.get(toolCallId);
+	const previews =
+		existing?.cwd === cwd && existing.patchText === patchText
+			? existing.previews
+			: undefined;
+	const hasDelete = parsedActions
+		? parsedActions.some((action) => action.type === "delete")
+		: patchText.includes("*** Delete File:");
+	storeApplyPatchRenderState(toolCallId, {
 		cwd,
 		patchText,
-		collapsed,
+		previews:
+			previews ??
+			(hasDelete
+				? capturePatchPreviews(patchText, cwd, parsedActions)
+				: undefined),
 		status,
 		failedTargets,
 	});
-	while (applyPatchRenderStates.size > MAX_APPLY_PATCH_RENDER_STATES) {
-		const oldest = applyPatchRenderStates.keys().next().value;
-		if (oldest === undefined) break;
-		applyPatchRenderStates.delete(oldest);
-	}
 }
 
 export function markApplyPatchPartialFailure(
@@ -215,29 +246,77 @@ export function renderApplyPatchCallFromState(
 	const patchText = typeof args.input === "string" ? args.input : "";
 	if (patchText.trim().length === 0)
 		return `${theme.fg("dim", "•")} ${theme.bold("Patching")}`;
-	const cached = context?.toolCallId
-		? applyPatchRenderStates.get(context.toolCallId)
-		: undefined;
+	const toolCallId = context?.toolCallId;
+	let cached = toolCallId ? applyPatchRenderStates.get(toolCallId) : undefined;
+	if (cached && toolCallId) {
+		storeApplyPatchRenderState(toolCallId, cached);
+	} else if (toolCallId) {
+		cached = {
+			cwd: context?.cwd ?? process.cwd(),
+			patchText,
+			status: "pending",
+		};
+		storeApplyPatchRenderState(toolCallId, cached);
+	}
 	const cwd = context?.cwd ?? cached?.cwd;
 	const effectivePatchText = cached?.patchText ?? patchText;
+	if (
+		cached &&
+		!cached.previews &&
+		(context?.expanded ||
+			context?.showCollapsedDiff ||
+			effectivePatchText.includes("*** Delete File:"))
+	) {
+		cached.previews = capturePatchPreviews(effectivePatchText, cwd);
+	}
 	// Keep styled diff work with its owning call; collapsed hints remain host-derived.
-	const expanded =
-		context?.expanded || context?.showCollapsedDiff
-			? cached?.expanded?.theme === theme
-				? cached.expanded.text
-				: renderApplyPatchCall(effectivePatchText, cwd)
-			: "";
-	if (cached && expanded) cached.expanded = { theme, text: expanded };
-	const baseText = context?.expanded
-		? expanded
-		: context?.showCollapsedDiff
-			? collapseApplyPatchDiff(
-					expanded,
-					10,
-					context?.keyHint?.("app.tools.expand", "to expand") ??
-						"expand tool details",
-				)
-			: (cached?.collapsed ?? formatApplyPatchSummary(effectivePatchText, cwd));
+	let baseText: string;
+	if (context?.expanded) {
+		if (cached?.expanded?.theme === theme) {
+			baseText = cached.expanded.text;
+		} else {
+			baseText = renderApplyPatchCall(
+				effectivePatchText,
+				cwd,
+				cached?.previews,
+			);
+			if (cached && baseText) cached.expanded = { theme, text: baseText };
+		}
+	} else if (context?.showCollapsedDiff) {
+		const expandHint =
+			context?.keyHint?.("app.tools.expand", "to expand") ??
+			"expand tool details";
+		if (
+			cached?.collapsedPreview?.theme === theme &&
+			cached.collapsedPreview.expandHint === expandHint
+		) {
+			baseText = cached.collapsedPreview.text;
+		} else {
+			baseText =
+				cached?.expanded?.theme === theme
+					? collapseApplyPatchDiff(cached.expanded.text, 10, expandHint)
+					: renderCollapsedApplyPatchCall(
+							effectivePatchText,
+							10,
+							expandHint,
+							cwd,
+							cached?.previews,
+						);
+			if (cached && baseText) {
+				cached.collapsedPreview = { theme, expandHint, text: baseText };
+			}
+		}
+	} else if (cached?.collapsed !== undefined) {
+		baseText = cached.collapsed;
+	} else {
+		baseText = formatApplyPatchSummary(
+			effectivePatchText,
+			cwd,
+			undefined,
+			cached?.previews,
+		);
+		if (cached) cached.collapsed = baseText;
+	}
 	if (baseText.trim().length === 0) {
 		if (cached?.status === "failed") return theme.fg("error", "• Edit failed");
 		return `${theme.fg("dim", "•")} ${theme.bold("Patching")}`;

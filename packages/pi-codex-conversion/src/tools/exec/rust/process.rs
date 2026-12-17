@@ -99,8 +99,13 @@ impl ExecProcessEventLog {
             .history
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let live_event = if self.inner.live_tx.receiver_count() > 0 {
+            Some(event.clone())
+        } else {
+            None
+        };
         history.retained_bytes += event.retained_len();
-        history.events.push_back(event.clone());
+        history.events.push_back(event);
         while history.events.len() > self.inner.event_capacity
             || history.retained_bytes > self.inner.byte_capacity
         {
@@ -112,7 +117,9 @@ impl ExecProcessEventLog {
                 .saturating_sub(evicted.retained_len());
         }
 
-        let _ = self.inner.live_tx.send(event);
+        if let Some(live_event) = live_event {
+            let _ = self.inner.live_tx.send(live_event);
+        }
     }
 
     pub(crate) fn subscribe(&self) -> ExecProcessEventReceiver {

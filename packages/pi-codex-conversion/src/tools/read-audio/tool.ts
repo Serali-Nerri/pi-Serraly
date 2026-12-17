@@ -28,11 +28,9 @@ interface CreateReadAudioToolOptions {
 	promptSnippet?: boolean | undefined;
 }
 
-type ReadAudioParameters = ReturnType<typeof createReadAudioParameters>;
+const READ_AUDIO_PARAMETERS = obj({ path: str() }, { open: true });
 
-function createReadAudioParameters() {
-	return obj({ path: str() }, { open: true });
-}
+type ReadAudioParameters = typeof READ_AUDIO_PARAMETERS;
 
 function parseReadAudioParams(params: unknown): ReadAudioParams {
 	if (
@@ -80,8 +78,6 @@ export function createReadAudioTool(
 	pi: ExtensionAPI,
 	options: CreateReadAudioToolOptions = {},
 ): ToolDefinition<ReadAudioParameters> {
-	const parameters = createReadAudioParameters();
-
 	return {
 		name: "read_audio",
 		label: "read_audio",
@@ -89,7 +85,7 @@ export function createReadAudioTool(
 		...(options.promptSnippet === false
 			? {}
 			: { promptSnippet: "Read audio file" }),
-		parameters,
+		parameters: READ_AUDIO_PARAMETERS,
 		prepareArguments: prepareReadAudioArguments,
 		async execute(
 			toolCallId,
@@ -118,6 +114,7 @@ export function createReadAudioTool(
 			const loaded = await readLocalAudioDataUrl(
 				resolvedPath,
 				nested ? nestedBytes : undefined,
+				signal,
 			);
 			signal?.throwIfAborted();
 			if (

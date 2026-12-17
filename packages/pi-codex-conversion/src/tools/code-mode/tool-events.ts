@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { isNotebookExecutionMode } from "../../adapter/activation/execution-mode.ts";
 import { prepareCodeModeToolsPrompt } from "./execution-prompt.js";
 import type { SharedCodeModeRuntime } from "../execution/runtime.js";
 import type { registerPublicCodeModeTools } from "./public-tools.ts";
@@ -26,8 +27,9 @@ export function registerCodeModeEvents(
 		if (activeProviders.length === 0) return undefined;
 		publicTools.prepare(ctx, event.systemPromptOptions.toolSnippets);
 		const executionKind = runtime.executionKind(ctx);
-		const requiredTools =
-			executionKind === "ts" ? ["exec", "wait", "notebook"] : ["exec", "wait"];
+		const requiredTools = isNotebookExecutionMode(executionKind)
+			? ["exec", "wait", "notebook"]
+			: ["exec", "wait"];
 		void runtime.prepare(ctx)?.catch(() => undefined);
 		const documentationPath = activeProviders.find(
 			(provider) => provider.documentationPath,

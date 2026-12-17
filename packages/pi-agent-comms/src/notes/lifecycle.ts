@@ -133,26 +133,27 @@ export class NotesLifecycle {
 				entry.customType === WINDOW_MESSAGE &&
 				["window", "identity"].includes(windowDetails(entry)?.kind ?? ""),
 		);
+		const agent = this.agent(ctx);
 		if (!this.windows.current || !latest) {
 			const inherited = Boolean(this.windows.current);
 			const ids = this.windows.current ?? this.windows.next();
 			this.windows.current = ids;
 			return windowMessage(
 				ids,
-				this.agent(ctx),
-				noteHints(this.store, ctx, this.agent(ctx)),
+				agent,
+				noteHints(this.store, ctx, agent),
 				false,
 				inherited ? "identity" : "window",
 			);
 		} else if (
 			latest.type === "custom_message" &&
 			typeof latest.content === "string" &&
-			!latest.content.includes(`Agent name: ${this.agent(ctx)}\n`)
+			!latest.content.includes(`Agent name: ${agent}\n`)
 		) {
 			return windowMessage(
 				this.windows.current,
-				this.agent(ctx),
-				noteHints(this.store, ctx, this.agent(ctx)),
+				agent,
+				noteHints(this.store, ctx, agent),
 				false,
 				"identity",
 			);
@@ -274,10 +275,11 @@ export class NotesLifecycle {
 			assertCurrentWindow();
 		}
 		const ids = this.windows.next();
-		const hint = noteHints(this.store, ctx, this.agent(ctx));
+		const agent = this.agent(ctx);
+		const hint = noteHints(this.store, ctx, agent);
 		const message = windowMessage(
 			ids,
-			this.agent(ctx),
+			agent,
 			hint,
 			trim,
 			"window",

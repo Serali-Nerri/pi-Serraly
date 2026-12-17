@@ -1,3 +1,24 @@
+const NON_ASCII_WHITESPACE_RE = /\s/;
+const WINDOWS_DRIVE_RE = /^[A-Za-z]:[\\/]/;
+const UNQUOTED_OK_ASCII = new Uint8Array(128);
+for (const char of "+-./:@]_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") {
+	UNQUOTED_OK_ASCII[char.charCodeAt(0)] = 1;
+}
+
+function isWhitespace(code: number, char: string): boolean {
+	if (code <= 0x7f) {
+		return (
+			code === 0x20 ||
+			code === 0x09 ||
+			code === 0x0a ||
+			code === 0x0b ||
+			code === 0x0c ||
+			code === 0x0d
+		);
+	}
+	return code >= 0xa0 && NON_ASCII_WHITESPACE_RE.test(char);
+}
+
 // Shell tokenization is intentionally lightweight: it only needs enough fidelity
 // to classify obvious read/list/search commands for compact Codex-style rendering.
 export function shellSplit(input: string): string[] {
@@ -79,7 +100,7 @@ export function shellSplit(input: string): string[] {
 			continue;
 		}
 
-		if (/\s/.test(char)) {
+		if (isWhitespace(input.charCodeAt(index), char)) {
 			pushCurrent();
 			continue;
 		}
@@ -98,14 +119,11 @@ export function shellQuote(token: string): string {
 }
 
 function canEmitUnquoted(token: string): boolean {
-	for (const char of token) {
-		if (!isUnquotedOk(char)) return false;
+	for (let index = 0; index < token.length; index++) {
+		const code = token.charCodeAt(index);
+		if (code >= 128 || UNQUOTED_OK_ASCII[code] !== 1) return false;
 	}
 	return true;
-}
-
-function isUnquotedOk(char: string): boolean {
-	return /^[+\-./:@\]_0-9A-Za-z]$/.test(char);
 }
 
 export function joinCommandTokens(tokens: string[]): string {
@@ -184,7 +202,7 @@ export function joinPaths(base: string, extra: string): string {
 export function isAbsoluteLike(path: string): boolean {
 	return (
 		path.startsWith("/") ||
-		/^[A-Za-z]:[\\/]/.test(path) ||
+		WINDOWS_DRIVE_RE.test(path) ||
 		path.startsWith("\\\\")
 	);
 }

@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { API } from "tsrs/async";
+import type { API, ModuleResolver } from "tsrs/async";
 import type { Node } from "tsrs/ast";
+import { applyEdits } from "./compiler-ast.ts";
 import type { TsRuntime } from "./runtime.ts";
 import type { TsImportOptions } from "./imports.ts";
 import { resolveTsSource, withTsImportApi } from "./imports-api.ts";
@@ -22,12 +23,20 @@ export async function compileTsImportSource(
 	) => Promise<string>,
 	onNpmTypes?: (specifier: string, path: string) => void,
 ): Promise<string> {
+	const outputs = options.sourceModules ?? new Map<string, string>();
+	const cached = outputs.get(url);
+	if (cached) return cached;
+
 	const directory = join(
 		options.sourceDir ?? join(options.cacheDir, "source"),
 		randomUUID(),
 	);
-	await mkdir(directory, { recursive: true, mode: 0o700 });
-	const outputs = options.sourceModules ?? new Map<string, string>();
+	let dirCreated = false;
+	const ensureDir = async (): Promise<void> => {
+		if (dirCreated) return;
+		await mkdir(directory, { recursive: true, mode: 0o700 });
+		dirCreated = true;
+	};
 	const added: string[] = [];
 	return withTsImportApi(options, async (api, runtime) => {
 		const { ModuleKind, ModuleResolutionKind } = runtime.api;
@@ -41,6 +50,16 @@ export async function compileTsImportSource(
 			ScriptTarget,
 			SyntaxKind,
 		} = runtime.ast;
+		let npmResolver: ModuleResolver | undefined;
+		const getNpmResolver = async (): Promise<ModuleResolver> => {
+			if (!npmResolver) {
+				npmResolver = await api.createModuleResolver({
+					module: ModuleKind.NodeNext,
+					moduleResolution: ModuleResolutionKind.NodeNext,
+				});
+			}
+			return npmResolver;
+		};
 		const visit = async (sourceUrl: string): Promise<string> => {
 			options.signal?.throwIfAborted();
 			const existing = outputs.get(sourceUrl);
@@ -73,8 +92,10 @@ export async function compileTsImportSource(
 			const edits: { start: number; end: number; text: string }[] = [];
 			try {
 				const program = snapshot.operation.createdPrograms?.[0];
-				const file = await program?.getSourceFile(path);
-				const metadata = await program?.getSourceFileMetadata(path);
+				const [file, metadata] = await Promise.all([
+					program?.getSourceFile(path),
+					program?.getSourceFileMetadata(path),
+				]);
 				if (!file || !metadata)
 					throw new Error(
 						`TypeScript could not determine module format for ${path}`,
@@ -146,22 +167,15 @@ export async function compileTsImportSource(
 						options.signal,
 					);
 					options.onNpmImport?.(reference.specifier);
-					const resolver = await api.createModuleResolver({
-						module: ModuleKind.NodeNext,
-						moduleResolution: ModuleResolutionKind.NodeNext,
-					});
-					try {
-						const types = (
-							await resolver.resolveModuleName(
-								location.bare,
-								location.cwd,
-								requireMode ? ModuleKind.CommonJS : ModuleKind.ESNext,
-							)
-						).resolvedModule;
-						if (types) onNpmTypes(reference.specifier, types.resolvedFileName);
-					} finally {
-						await resolver.dispose();
-					}
+					const resolver = await getNpmResolver();
+					const types = (
+						await resolver.resolveModuleName(
+							location.bare,
+							location.cwd,
+							requireMode ? ModuleKind.CommonJS : ModuleKind.ESNext,
+						)
+					).resolvedModule;
+					if (types) onNpmTypes(reference.specifier, types.resolvedFileName);
 				}
 				if (reference.typeOnly) continue;
 				// Reuse the leased API: borrowing the compiler queue again would deadlock.
@@ -185,12 +199,7 @@ export async function compileTsImportSource(
 					),
 				});
 			}
-			let rewritten = source;
-			for (const edit of edits.sort((a, b) => b.start - a.start))
-				rewritten =
-					rewritten.slice(0, edit.start) +
-					edit.text +
-					rewritten.slice(edit.end);
+			const rewritten = applyEdits(source, edits);
 			const emitted = await api.transpileModule(rewritten, {
 				fileName: path,
 				compilerOptions: {
@@ -247,18 +256,18 @@ export async function compileTsImportSource(
 						},
 					)
 				: emitted.outputText;
+			await ensureDir();
 			await writeFile(fileURLToPath(target), javascript, { mode: 0o600 });
 			return target;
 		};
 		try {
-			const result = await visit(url);
-			if (added.length === 0)
-				await rm(directory, { recursive: true, force: true });
-			return result;
+			return await visit(url);
 		} catch (error) {
 			for (const source of added) outputs.delete(source);
-			await rm(directory, { recursive: true, force: true });
+			if (dirCreated) await rm(directory, { recursive: true, force: true });
 			throw error;
+		} finally {
+			await npmResolver?.dispose();
 		}
 	});
 }

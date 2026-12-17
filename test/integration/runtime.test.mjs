@@ -8,10 +8,10 @@ import {
 } from "./fixtures/runtime.mjs";
 
 const extensionEntries = [
-	"node_modules/@howaboua/pi-ask/index.ts",
+	"node_modules/@howaboua/pi-ask/index.js",
 	"node_modules/@howaboua/pi-codex-provider/dist/index.js",
 	"node_modules/@howaboua/pi-live-voice/index.js",
-	"node_modules/@howaboua/pi-reactions/src/index.ts",
+	"node_modules/@howaboua/pi-reactions/src/index.js",
 	"packages/pi-agent-comms/index.ts",
 	"packages/pi-auto-trees/index.ts",
 	"packages/pi-better-skills-tool/index.ts",
@@ -128,14 +128,14 @@ test(
 		]);
 		assert.deepEqual(report.commands, [
 			"board",
-			"codex",
-			"codex-provider",
 			"end",
 			"herdr",
 			"imagegen",
 			"live-voice",
 			"marker",
 			"notes",
+			"openai-codex",
+			"pcc",
 			"persistent",
 			"prime",
 			"recap",
@@ -269,7 +269,7 @@ test(
 		}
 		for (const command of [
 			"board",
-			"codex-provider",
+			"openai-codex",
 			"live-voice",
 			"marker",
 			"recap",

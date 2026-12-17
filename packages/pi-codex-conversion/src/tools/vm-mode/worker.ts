@@ -1,18 +1,30 @@
 import { parentPort } from "node:worker_threads";
 import { getHeapSpaceStatistics } from "node:v8";
-import { createContext, runInContext, Script, SourceTextModule } from "node:vm";
+import { createContext, runInContext, Script } from "node:vm";
 import { contentOutputFactorySource } from "../code-mode/content-output.ts";
+import type { RuntimeContentItem } from "../code-mode/types.ts";
 import { planVmCell, type VmBindings } from "./await-cell.ts";
 import { VM_PRELUDE } from "./prelude.ts";
 import type { VmCommand, VmMessage, VmOutcome } from "./protocol.ts";
 
 interface VmControl {
-	configure(tools: string, store: string): void;
+	configure(tools: string | undefined, store: string | undefined): void;
 	settle(id: number, json: string, error: unknown): void;
 	pending(): number;
+	track(promise: Promise<unknown>): void;
 	unawaited(): string;
 	fail(message: string): void;
 }
+
+const VALID_BINDING_KINDS = new Set([
+	"let",
+	"const",
+	"class",
+	"function",
+	"var",
+]);
+const VALID_IMAGE_DETAILS = new Set(["auto", "low", "high", "original"]);
+const FLUSH_SCRIPT = new Script("void 0", { filename: "vm-code-flush.js" });
 
 const context = createContext(Object.create(null), {
 	codeGeneration: { strings: false, wasm: false },
@@ -24,9 +36,9 @@ const factory: unknown = runInContext(VM_PRELUDE, context, {
 if (typeof factory !== "function")
 	throw new Error("VM Code prelude did not start");
 // Only primitives cross back to the guest, including failures: host Errors expose Function.
-const control = factory((kind: unknown, payload: unknown) => {
+const control = factory((kind: unknown, a: unknown, b: unknown, c: unknown) => {
 	try {
-		bridge(String(kind), payload === undefined ? "" : String(payload));
+		bridge(String(kind), a, b, c);
 		return undefined;
 	} catch (error) {
 		return errorMessage(error);
@@ -41,14 +53,17 @@ runInContext(
 	context,
 	{ filename: "vm-code-content.js" },
 );
-const initialGlobals = new Set(Object.getOwnPropertyNames(context));
+const guestGlobal = runInContext("globalThis", context) as object;
+const initialGlobals = new Set(Object.getOwnPropertyNames(guestGlobal));
 
 let active: number | undefined;
 let closing = false;
+let onCellSettled: ((status: string, message?: string) => void) | undefined;
 let outputChars = 0;
 let outputItems = 0;
 let truncated = false;
 let failure: string | undefined;
+let outputQueue: RuntimeContentItem[] = [];
 const resolvers = new Map<
 	number,
 	{ resolve(): void; reject(error: Error): void }
@@ -58,8 +73,11 @@ const calls = new Map<number, Promise<void>>();
 function send(message: VmMessage): void {
 	parentPort?.postMessage(message);
 }
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null;
+function flushOutput(): void {
+	if (outputQueue.length === 0 || active === undefined) return;
+	const items = outputQueue;
+	outputQueue = [];
+	send({ run: active, kind: "output", items });
 }
 function isExit(error: unknown): boolean {
 	return (
@@ -82,34 +100,37 @@ function scriptError(error: unknown): string {
 	return errorMessage(error);
 }
 
-function bridge(kind: string, value: string): void {
+function bridge(kind: string, a: unknown, b: unknown, c: unknown): void {
+	if (kind === "settled") {
+		if (active !== undefined && onCellSettled) {
+			onCellSettled(String(a), typeof b === "string" ? b : undefined);
+		}
+		return;
+	}
 	if (active === undefined || closing)
 		throw new Error("Start this operation in an active exec");
 	switch (kind) {
 		case "bind": {
-			const binding: unknown = JSON.parse(value);
 			if (
-				!record(binding) ||
-				typeof binding["name"] !== "string" ||
-				!IDENTIFIER.test(binding["name"]) ||
-				!["let", "const", "class", "function", "var"].includes(
-					String(binding["kind"]),
-				)
+				typeof a !== "string" ||
+				typeof b !== "string" ||
+				!VALID_BINDING_KINDS.has(a) ||
+				!IDENTIFIER.test(b)
 			)
 				throw new Error("Invalid binding");
-			exported.set(binding["name"], String(binding["kind"]));
+			exported.set(b, a);
 			break;
 		}
 		case "call": {
-			const call: unknown = JSON.parse(value);
 			if (
-				!record(call) ||
-				!Number.isSafeInteger(call["id"]) ||
-				typeof call["name"] !== "string" ||
-				typeof call["json"] !== "string"
+				typeof a !== "number" ||
+				!Number.isSafeInteger(a) ||
+				typeof b !== "string" ||
+				typeof c !== "string"
 			)
 				throw new Error("Invalid tool call");
-			const id = Number(call["id"]);
+			flushOutput();
+			const id = a;
 			calls.set(
 				id,
 				new Promise<void>((resolve, reject) => {
@@ -120,91 +141,92 @@ function bridge(kind: string, value: string): void {
 				run: active,
 				kind: "call",
 				id,
-				name: call["name"],
-				json: call["json"],
+				name: b,
+				json: c,
 			});
 			break;
 		}
 		case "store": {
-			const write: unknown = JSON.parse(value);
-			if (
-				!record(write) ||
-				typeof write["key"] !== "string" ||
-				(write["json"] !== undefined && typeof write["json"] !== "string")
-			)
+			if (typeof a !== "string" || (b !== undefined && typeof b !== "string"))
 				throw new Error("Invalid stored value");
 			send({
 				run: active,
 				kind: "store",
-				key: write["key"],
-				...(typeof write["json"] === "string" ? { json: write["json"] } : {}),
+				key: a,
+				...(typeof b === "string" ? { json: b } : {}),
 			});
 			break;
 		}
 		case "text":
-		case "image":
+			emit("text", a === undefined ? "" : String(a));
+			break;
 		case "audio":
-			emit(kind, value);
+			emit("audio", a === undefined ? "" : String(a));
+			break;
+		case "image":
+			emitImage(a, b);
 			break;
 		case "notify":
-			send({ run: active, kind: "notify", text: value });
+			flushOutput();
+			send({
+				run: active,
+				kind: "notify",
+				text: a === undefined ? "" : String(a),
+			});
 			break;
 		default:
 			throw new Error("Unknown Code operation");
 	}
 }
 
-function emit(kind: "text" | "image" | "audio", value: string): void {
+function pushOutput(item: RuntimeContentItem): void {
+	outputQueue.push(item);
+	if (outputQueue.length >= 64) flushOutput();
+}
+
+function emit(kind: "text" | "audio", value: string): void {
 	if (truncated || active === undefined) return;
 	if (kind !== "audio") outputChars += value.length;
 	outputItems++;
 	if (outputChars > 32 * 1024 * 1024 || outputItems > 10000) {
 		truncated = true;
-		send({
-			run: active,
-			kind: "output",
-			items: [{ type: "input_text", text: "[Output truncated]" }],
-		});
+		pushOutput({ type: "input_text", text: "[Output truncated]" });
+		flushOutput();
 		return;
 	}
 	if (kind === "text") {
-		send({
-			run: active,
-			kind: "output",
-			items: [{ type: "input_text", text: value }],
-		});
+		pushOutput({ type: "input_text", text: value });
 		return;
 	}
-	if (kind === "audio") {
-		send({
-			run: active,
-			kind: "output",
-			items: [{ type: "input_audio", audio_url: value }],
-		});
-		return;
-	}
-	const item: unknown = JSON.parse(value);
+	pushOutput({ type: "input_audio", audio_url: value });
+}
+
+function emitImage(url: unknown, detail: unknown): void {
+	if (truncated || active === undefined) return;
 	if (
-		!record(item) ||
-		typeof item["image_url"] !== "string" ||
-		!["auto", "low", "high", "original"].includes(String(item["detail"]))
+		typeof url !== "string" ||
+		typeof detail !== "string" ||
+		!VALID_IMAGE_DETAILS.has(detail)
 	)
 		throw new Error("Invalid image output");
-	send({
-		run: active,
-		kind: "output",
-		items: [
-			{
-				type: "input_image",
-				image_url: item["image_url"],
-				detail: item["detail"] as "auto" | "low" | "high" | "original",
-			},
-		],
+	outputChars += url.length;
+	outputItems++;
+	if (outputChars > 32 * 1024 * 1024 || outputItems > 10000) {
+		truncated = true;
+		pushOutput({ type: "input_text", text: "[Output truncated]" });
+		flushOutput();
+		return;
+	}
+	pushOutput({
+		type: "input_image",
+		image_url: url,
+		detail: detail as "auto" | "low" | "high" | "original",
 	});
 }
 
 function finish(outcome: VmOutcome): void {
 	if (active === undefined) return;
+	flushOutput();
 	const run = active;
 	if (resolvers.size) send({ run, kind: "cancel" });
 	active = undefined;
@@ -217,7 +239,7 @@ function finish(outcome: VmOutcome): void {
 
 function flushGuest(): void {
 	// Host replies resolve guest promises, but those callbacks run only on the next evaluation.
-	runInContext("void 0", context);
+	FLUSH_SCRIPT.runInContext(context);
 }
 
 function runScript(
@@ -238,46 +260,17 @@ function runScript(
 
 function bindingNames(): string[] {
 	const names = new Set(scriptLexical);
-	for (const name of Object.getOwnPropertyNames(context))
+	for (const name of Object.getOwnPropertyNames(guestGlobal))
 		if (!initialGlobals.has(name) && IDENTIFIER.test(name)) names.add(name);
 	return [...names].sort();
-}
-
-function thrown(error: unknown): { name: string; message: string } {
-	if (typeof error === "object" && error !== null) {
-		const name =
-			"name" in error && typeof error.name === "string" ? error.name : "";
-		const message =
-			"message" in error && typeof error.message === "string"
-				? error.message
-				: String(error);
-		return { name, message };
-	}
-	return { name: "", message: String(error) };
 }
 
 function bindingState(name: string): "absent" | "global" | "lexical" {
 	if (!IDENTIFIER.test(name))
 		throw new SyntaxError(`Identifier '${name}' has already been declared`);
-	if (
-		runInContext(
-			`Object.prototype.hasOwnProperty.call(globalThis, ${JSON.stringify(name)})`,
-			context,
-		) === true
-	)
-		return "global";
-	try {
-		runInContext(`void ${name}`, context);
-		return "lexical";
-	} catch (error) {
-		const detail = thrown(error);
-		if (
-			detail.name === "ReferenceError" &&
-			!detail.message.includes("before initialization")
-		)
-			return "absent";
-		return "lexical";
-	}
+	if (Object.prototype.hasOwnProperty.call(guestGlobal, name)) return "global";
+	if (scriptLexical.has(name)) return "lexical";
+	return "absent";
 }
 
 function declared(name: string): void {
@@ -311,6 +304,7 @@ function lexicalExport(name: string): boolean {
 
 async function settleGuest(message: string): Promise<void> {
 	closing = true;
+	flushOutput();
 	if (active !== undefined && resolvers.size) {
 		send({ run: active, kind: "cancel" });
 	}
@@ -319,6 +313,7 @@ async function settleGuest(message: string): Promise<void> {
 	control.fail(message);
 	for (let turn = 0; turn < 20; turn++) {
 		flushGuest();
+		if (control.pending() === 0) return;
 		await new Promise<void>((resolve) => setImmediate(resolve));
 		if (control.pending() === 0) return;
 		control.fail(message);
@@ -333,48 +328,85 @@ async function finishFailure(message: string): Promise<void> {
 	finish({ error: text });
 }
 
-async function quiescent(completion?: Promise<unknown>): Promise<unknown> {
+async function quiescent(completion?: Promise<unknown>): Promise<boolean> {
 	let notify: () => void = () => {};
 	const halted = new Promise<void>((resolve) => {
 		notify = resolve;
 	});
+	let notifySettled: () => void = () => {};
+	const settledPromise = new Promise<void>((resolve) => {
+		notifySettled = resolve;
+	});
 	let settled = completion === undefined;
-	let exit: unknown;
-	void completion?.then(
-		() => {
+	let exited = false;
+	if (completion !== undefined) {
+		onCellSettled = (status, message) => {
+			if (settled) return;
 			settled = true;
-		},
-		(error: unknown) => {
-			settled = true;
-			if (isExit(error)) exit = error;
-			else if (!failure) failure = scriptError(error);
-			notify();
-		},
-	);
-	for (let turn = 0; turn < 10_000 || calls.size === 0; turn++) {
-		if (failure || exit) return exit;
-		const pending = [...calls.values()];
-		if (pending.length)
-			await Promise.race([Promise.allSettled(pending), halted]);
-		if (failure || exit) return exit;
-		flushGuest();
-		await new Promise<void>((resolve) => setImmediate(resolve));
-		if (failure || exit) return exit;
-		if (calls.size === 0 && control.pending() === 0 && settled) return exit;
+			if (status === "exit") {
+				exited = true;
+				notify();
+			} else if (status === "error") {
+				if (!failure) failure = message || "The script threw an error";
+				notify();
+			}
+			notifySettled();
+		};
+		control.track(completion);
 	}
-	throw new Error("The script kept scheduling tool calls");
+	try {
+		// Fast synchronous check before scheduling setImmediate ticks.
+		flushGuest();
+		if (failure || exited) return exited;
+		if (calls.size === 0 && control.pending() === 0 && settled) return exited;
+
+		let idleTurns = 0;
+		for (let turn = 0; turn < 10_000; turn++) {
+			if (failure || exited) return exited;
+			const pending = [...calls.values()];
+			if (pending.length) {
+				idleTurns = 0;
+				await Promise.race([Promise.allSettled(pending), halted]);
+			} else if (!settled && control.pending() === 0) {
+				idleTurns++;
+				// No timers or ambient I/O exist in the VM: if nothing settled after an
+				// event-loop turn with zero host calls, park until the promise settles or host kills.
+				if (idleTurns >= 2) {
+					await Promise.race([settledPromise, halted]);
+					if (failure || exited) return exited;
+					if (settled && calls.size === 0 && control.pending() === 0)
+						return exited;
+					idleTurns = 0;
+					continue;
+				}
+				await new Promise<void>((resolve) => setImmediate(resolve));
+			} else {
+				idleTurns = 0;
+				await new Promise<void>((resolve) => setImmediate(resolve));
+			}
+			if (failure || exited) return exited;
+			flushGuest();
+			if (failure || exited) return exited;
+			if (calls.size === 0 && control.pending() === 0 && settled) return exited;
+		}
+		throw new Error("The script kept scheduling tool calls");
+	} finally {
+		onCellSettled = undefined;
+	}
 }
 
-async function runModule(source: string): Promise<void> {
-	const compiled = new SourceTextModule(source, {
-		context,
-		identifier: `vm-code://${++cells}`,
+async function runAwaited(source: string): Promise<void> {
+	const wrapped = `(async () => {\n"use strict";\n${source}\n})()`;
+	const compiled = new Script(wrapped, {
+		filename: `vm-code://${++cells}`,
 	});
-	await compiled.link(() => {
-		throw new Error("import is unavailable");
-	});
-	const exit = await quiescent(compiled.evaluate());
-	if (isExit(exit)) throw exit;
+	const completion = compiled.runInContext(context) as Promise<unknown>;
+	const exited = await quiescent(completion);
+	if (exited) {
+		const exitError = new Error("VM exited");
+		exitError.name = "VmExit";
+		throw exitError;
+	}
 }
 
 async function run(
@@ -387,9 +419,14 @@ async function run(
 	outputItems = 0;
 	truncated = false;
 	failure = undefined;
+	outputQueue = [];
 	control.configure(
-		JSON.stringify(message.input.tools),
-		JSON.stringify(message.input.store),
+		message.input.tools !== undefined
+			? JSON.stringify(message.input.tools)
+			: undefined,
+		message.input.store !== undefined
+			? JSON.stringify(message.input.store)
+			: undefined,
 	);
 	try {
 		const planned = planVmCell(
@@ -397,7 +434,7 @@ async function run(
 			(name) => bindingState(name) !== "absent",
 		);
 		rejectConflicts(planned.bindings);
-		if (planned.awaited) await runModule(planned.source);
+		if (planned.awaited) await runAwaited(planned.source);
 		else {
 			runScript(planned.source, planned.bindings, planned.parseError);
 			await quiescent();
@@ -406,20 +443,23 @@ async function run(
 			await finishFailure(failure);
 			return;
 		}
-		const missed: unknown = JSON.parse(control.unawaited());
-		if (Array.isArray(missed) && missed.length > 0) {
-			const names = [
-				...new Set(
-					missed.filter((name): name is string => typeof name === "string"),
-				),
-			]
-				.map((name) => `tools.${name}`)
-				.join(", ");
-			if (names)
-				emit(
-					"text",
-					`[Warning: unawaited ${names} call(s) — all tools.* are async; add await to read results]`,
-				);
+		const unawaitedJson = control.unawaited();
+		if (unawaitedJson) {
+			const missed: unknown = JSON.parse(unawaitedJson);
+			if (Array.isArray(missed) && missed.length > 0) {
+				const names = [
+					...new Set(
+						missed.filter((name): name is string => typeof name === "string"),
+					),
+				]
+					.map((name) => `tools.${name}`)
+					.join(", ");
+				if (names)
+					emit(
+						"text",
+						`[Warning: unawaited ${names} call(s) — all tools.* are async; add await to read results]`,
+					);
+			}
 		}
 		finish({});
 	} catch (error) {

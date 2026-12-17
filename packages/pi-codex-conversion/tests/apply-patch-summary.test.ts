@@ -53,12 +53,6 @@ const parityResponse = compile(
 		{ open: true },
 	),
 );
-const detailChange = compile(
-	obj(
-		{ path: str(), kind: str(), oldContent: str(), newContent: str() },
-		{ open: true },
-	),
-);
 
 function temporaryDirectory(t: TestContext) {
 	const directory = mkdtempSync(join(tmpdir(), "apply-patch-summary-"));
@@ -103,17 +97,7 @@ test("shipped apply_patch binary summary vs detailed output parity", (t) => {
 	assert.equal(summary.exact, detailed.exact);
 	assert.deepEqual(summary.result, detailed.result);
 	assert.equal("changes" in summary, false);
-	assert.ok(Array.isArray(detailed.changes));
-	assert.ok(
-		detailed.changes.some(
-			(change) =>
-				detailChange.check(change) &&
-				change.path === "note.txt" &&
-				change.kind === "update" &&
-				change.oldContent.includes(before) &&
-				change.newContent.includes(after),
-		),
-	);
+	assert.equal("changes" in detailed, false);
 });
 
 const wrapperTest = { timeout: 15_000, skip: process.platform === "win32" };

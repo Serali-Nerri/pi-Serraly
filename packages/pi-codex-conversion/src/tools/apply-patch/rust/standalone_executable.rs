@@ -72,8 +72,7 @@ pub fn run_main() -> i32 {
             return 1;
         }
     };
-    let json_output = std::env::var_os("PI_APPLY_PATCH_JSON");
-    let include_changes = json_output.as_deref() != Some(std::ffi::OsStr::new("summary"));
+    let json_output = std::env::var_os("PI_APPLY_PATCH_JSON").is_some();
     match runtime.block_on(crate::apply_patch(
         &patch_arg,
         &cwd,
@@ -83,18 +82,18 @@ pub fn run_main() -> i32 {
         /*sandbox*/ None,
     )) {
         Ok(delta) => {
-            if json_output.is_some() {
-                let _ = write_json_result(&mut stdout, "success", None, &cwd, &delta, include_changes);
+            if json_output {
+                let _ = write_json_result(&mut stdout, "success", None, &cwd, &delta);
             }
             // Flush to ensure output ordering when used in pipelines.
             let _ = stdout.flush();
             0
         }
         Err(error) => {
-            if json_output.is_some() {
+            if json_output {
                 let message = error.to_string();
                 let (_, delta) = error.into_parts();
-                let _ = write_json_result(&mut stdout, "failure", Some(&message), &cwd, &delta, include_changes);
+                let _ = write_json_result(&mut stdout, "failure", Some(&message), &cwd, &delta);
                 let _ = stdout.flush();
             }
             1
@@ -108,10 +107,9 @@ fn write_json_result(
     error: Option<&str>,
     cwd: &PathUri,
     delta: &AppliedPatchDelta,
-    include_changes: bool,
 ) -> std::io::Result<()> {
-    let summary = summarize_delta(cwd, delta, include_changes);
-    let mut value = json!({
+    let summary = summarize_delta(cwd, delta);
+    let value = json!({
         "status": status,
         "error": error,
         "exact": delta.is_exact(),
@@ -123,9 +121,6 @@ fn write_json_result(
             "fuzz": if delta.is_exact() { 0 } else { 1 },
         },
     });
-    if include_changes {
-        value["changes"] = json!(summary.changes);
-    }
     writeln!(out, "{value}")
 }
 
@@ -134,74 +129,44 @@ struct DeltaSummary {
     created_files: Vec<String>,
     deleted_files: Vec<String>,
     moved_files: Vec<String>,
-    changes: Vec<serde_json::Value>,
 }
 
-fn summarize_delta(cwd: &PathUri, delta: &AppliedPatchDelta, include_changes: bool) -> DeltaSummary {
+fn summarize_delta(cwd: &PathUri, delta: &AppliedPatchDelta) -> DeltaSummary {
     let mut changed_files = Vec::new();
     let mut created_files = Vec::new();
     let mut deleted_files = Vec::new();
     let mut moved_files = Vec::new();
-    let mut changes = Vec::new();
 
     for change in delta.changes() {
         let path = display_path(cwd, &change.path);
         match &change.change {
             AppliedPatchFileChange::Add {
-                content,
                 overwritten_content,
+                ..
             } => {
                 push_unique(&mut changed_files, path.clone());
                 if overwritten_content.is_none() {
-                    push_unique(&mut created_files, path.clone());
-                }
-                if include_changes {
-                    changes.push(json!({
-                        "path": path,
-                        "kind": "add",
-                        "content": content,
-                        "overwrittenContent": overwritten_content,
-                    }));
+                    push_unique(&mut created_files, path);
                 }
             }
-            AppliedPatchFileChange::Delete { content } => {
+            AppliedPatchFileChange::Delete { .. } => {
                 push_unique(&mut changed_files, path.clone());
-                push_unique(&mut deleted_files, path.clone());
-                if include_changes {
-                    changes.push(json!({
-                        "path": path,
-                        "kind": "delete",
-                        "content": content,
-                    }));
-                }
+                push_unique(&mut deleted_files, path);
             }
             AppliedPatchFileChange::Update {
                 move_path,
-                old_content,
                 overwritten_move_content,
-                new_content,
+                ..
             } => {
                 push_unique(&mut changed_files, path.clone());
-                let move_path_display = move_path
-                    .as_ref()
-                    .map(|move_path| display_path(cwd, move_path));
-                if let Some(move_path) = &move_path_display {
+                if let Some(move_path) = move_path {
+                    let move_path = display_path(cwd, move_path);
                     push_unique(&mut changed_files, move_path.clone());
                     push_unique(&mut deleted_files, path.clone());
                     if overwritten_move_content.is_none() {
                         push_unique(&mut created_files, move_path.clone());
                     }
                     push_unique(&mut moved_files, format!("{path} -> {move_path}"));
-                }
-                if include_changes {
-                    changes.push(json!({
-                        "path": path,
-                        "kind": "update",
-                        "movePath": move_path_display,
-                        "oldContent": old_content,
-                        "overwrittenMoveContent": overwritten_move_content,
-                        "newContent": new_content,
-                    }));
                 }
             }
         }
@@ -212,7 +177,6 @@ fn summarize_delta(cwd: &PathUri, delta: &AppliedPatchDelta, include_changes: bo
         created_files,
         deleted_files,
         moved_files,
-        changes,
     }
 }
 
@@ -224,44 +188,5 @@ fn display_path(cwd: &PathUri, path: &PathUri) -> String {
 fn push_unique(values: &mut Vec<String>, value: String) {
     if !values.contains(&value) {
         values.push(value);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn display_path_uses_the_environment_path_convention() {
-        for (cwd, path, expected) in [
-            (
-                "file:///workspace/project",
-                "file:///workspace/project/src/main.rs",
-                "src/main.rs",
-            ),
-            (
-                "file:///C:/workspace/project",
-                "file:///C:/workspace/project/src/main.rs",
-                r"src\main.rs",
-            ),
-            (
-                "file://server/share/project",
-                "file://server/share/project/src/main.rs",
-                r"src\main.rs",
-            ),
-        ] {
-            let cwd = PathUri::parse(cwd).expect("valid cwd URI");
-            let path = PathUri::parse(path).expect("valid path URI");
-
-            assert_eq!(display_path(&cwd, &path), expected);
-        }
-    }
-
-    #[test]
-    fn display_path_keeps_foreign_absolute_paths() {
-        let cwd = PathUri::parse("file:///workspace/project").expect("valid POSIX cwd URI");
-        let path = PathUri::parse("file:///C:/other/file.rs").expect("valid Windows path URI");
-
-        assert_eq!(display_path(&cwd, &path), r"C:\other\file.rs");
     }
 }

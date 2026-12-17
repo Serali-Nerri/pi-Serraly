@@ -210,10 +210,22 @@ export async function planSessionPruning(
 	const calls = new Map<string, string[]>();
 	const results = new Map<string, string[]>();
 	for (const node of index.values()) {
-		for (const call of node.calls)
-			calls.set(call, [...(calls.get(call) ?? []), node.id]);
-		if (node.result)
-			results.set(node.result, [...(results.get(node.result) ?? []), node.id]);
+		for (const call of node.calls) {
+			let list = calls.get(call);
+			if (!list) {
+				list = [];
+				calls.set(call, list);
+			}
+			list.push(node.id);
+		}
+		if (node.result) {
+			let list = results.get(node.result);
+			if (!list) {
+				list = [];
+				results.set(node.result, list);
+			}
+			list.push(node.id);
+		}
 	}
 	const queue = [...fullIds];
 	const keep = (id: string) => {

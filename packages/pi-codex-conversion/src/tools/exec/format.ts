@@ -1,21 +1,24 @@
 import type { UnifiedExecResult } from "./session-manager.ts";
 
-export const SHELL_COMPLETION_GUIDANCE =
-	"Shell exits are reported automatically, even when idle. For finite work, continue independently or end the turn and resume on the report. Do not poll for exit.";
-
-export function formatShellControlGuidance(nested = false): string {
+export function shellGuidance(compact: boolean, nested = false): string {
 	const tool = nested ? "tools.write_stdin" : "write_stdin";
-	return `${tool}: read output if unexpectedly slow, send input if needed, or stop a persistent shell when done with its session_id and terminate: true.`;
+	if (compact)
+		return `Exit auto-reported. Don’t poll. ${tool}: read/send/stop${nested ? " (session_id, not wait)" : ""}.`;
+	return `Exit is reported automatically, even when idle. Don’t poll. Use ${tool} with session_id to read output, send input or stop the process (terminate: true).${nested ? " Don’t pass a shell ID to wait." : ""}`;
 }
 
 export function formatRunningShellGuidance(
-	sessionId: number,
-	nested = false,
+	sessionIds: readonly number[],
+	compact: boolean,
 ): string {
-	return `Session ${sessionId} running. ${SHELL_COMPLETION_GUIDANCE} ${formatShellControlGuidance(nested)}${nested ? " This is a process ID, not a wait cell_id." : ""}`;
+	const label = sessionIds.length === 1 ? "Session" : "Sessions";
+	return `${label} ${sessionIds.join(", ")} running. ${shellGuidance(compact, true)}`;
 }
 
-export function formatUnifiedExecResult(result: UnifiedExecResult): string {
+export function formatUnifiedExecResult(
+	result: UnifiedExecResult,
+	compact = false,
+): string {
 	if (
 		result.exit_code === 0 &&
 		result.session_id === undefined &&
@@ -29,7 +32,9 @@ export function formatUnifiedExecResult(result: UnifiedExecResult): string {
 		sections.push(`Exit code: ${result.exit_code}`);
 	}
 	if (result.session_id !== undefined) {
-		sections.push(formatRunningShellGuidance(result.session_id));
+		sections.push(
+			`Session ${result.session_id} running. ${shellGuidance(compact)}`,
+		);
 	}
 	if (result.truncated) {
 		sections.push(
@@ -37,8 +42,8 @@ export function formatUnifiedExecResult(result: UnifiedExecResult): string {
 		);
 	}
 
-	sections.push("Output:");
-	sections.push(result.output);
+	if (result.output || result.session_id === undefined)
+		sections.push("Output:", result.output);
 
 	return sections.join("\n");
 }

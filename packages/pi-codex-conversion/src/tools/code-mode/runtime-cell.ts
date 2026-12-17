@@ -18,9 +18,9 @@ export class RuntimeCell {
 	errorText?: string | undefined;
 	terminated = false;
 	private readonly items: RuntimeContentItem[] = [];
+	private totalItems = 0;
 	private outputChars = 0;
 	private outputTruncated = false;
-	private cursor = 0;
 	private completedValue = false;
 	private blockersChanged = deferred();
 	private readonly blockers = new Set<string>();
@@ -83,13 +83,17 @@ export class RuntimeCell {
 	}
 
 	takeContent(): RuntimeContentItem[] {
-		const content = this.items.slice(this.cursor);
-		this.cursor = this.items.length;
+		if (this.items.length === 0) return [];
+		const content = this.items.slice();
+		this.items.length = 0;
 		return content;
 	}
 
 	emit(items: RuntimeContentItem[]): void {
-		const accepted: RuntimeContentItem[] = [];
+		const hasOnUpdate = this.context.onUpdate !== undefined;
+		const accepted: RuntimeContentItem[] | undefined = hasOnUpdate
+			? []
+			: undefined;
 		for (const item of items) {
 			if (this.outputTruncated) break;
 			// Audio URLs have a separate encoded budget before worker IPC.
@@ -98,7 +102,7 @@ export class RuntimeCell {
 					? (item.text?.length ?? 0)
 					: (item.image_url?.length ?? 0);
 			if (
-				this.items.length >= MAX_CELL_OUTPUT_ITEMS ||
+				this.totalItems >= MAX_CELL_OUTPUT_ITEMS ||
 				this.outputChars + size > MAX_CELL_OUTPUT_CHARS
 			) {
 				const notice = {
@@ -106,15 +110,18 @@ export class RuntimeCell {
 					text: "[Cell output truncated]",
 				};
 				this.items.push(notice);
-				accepted.push(notice);
+				this.totalItems++;
+				accepted?.push(notice);
 				this.outputChars += notice.text.length;
 				this.outputTruncated = true;
 				break;
 			}
 			this.items.push(item);
-			accepted.push(item);
+			this.totalItems++;
+			accepted?.push(item);
 			this.outputChars += size;
 		}
+		if (!accepted || accepted.length === 0) return;
 		const content: Array<
 			| { type: "text"; text: string }
 			| { type: "image"; mimeType: string; data: string }

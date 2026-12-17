@@ -31,6 +31,13 @@ export function serializableTraces(
 function savedTrace(trace: RuntimeToolTrace): RuntimeToolTrace {
 	const saved = { ...trace };
 	if (
+		typeof saved.error === "string" &&
+		Buffer.byteLength(saved.error, "utf8") > MAX_SAVED_TEXT_BYTES
+	) {
+		saved.error = `${saved.error.slice(0, 512).replace(/[\uD800-\uDBFF]$/, "")}\n[Trace error truncated]`;
+		saved.preview = true;
+	}
+	if (
 		Buffer.byteLength(JSON.stringify(trace.input) ?? "") > MAX_SAVED_FIELD_BYTES
 	) {
 		saved.input = undefined;
@@ -78,15 +85,23 @@ function savedTrace(trace: RuntimeToolTrace): RuntimeToolTrace {
 export class CodeModeTraceStore {
 	private readonly traces = new Map<string, RuntimeToolTrace[]>();
 	private readonly droppedCounts = new Map<string, number>();
+	private readonly traceImageChars = new WeakMap<RuntimeToolTrace, number>();
+	private readonly cellImageChars = new Map<string, number>();
 
 	clear(): void {
 		this.traces.clear();
 		this.droppedCounts.clear();
+		this.cellImageChars.clear();
+	}
+
+	hasCell(cellId: string): boolean {
+		return this.traces.has(cellId) || this.droppedCounts.has(cellId);
 	}
 
 	delete(cellId: string): void {
 		this.traces.delete(cellId);
 		this.droppedCounts.delete(cellId);
+		this.cellImageChars.delete(cellId);
 	}
 
 	retained(cellId: string): readonly RuntimeToolTrace[] {
@@ -101,7 +116,16 @@ export class CodeModeTraceStore {
 	): RuntimeToolTrace {
 		const traces = this.traces.get(cellId) ?? [];
 		if (traces.length >= MAX_TRACE_COUNT) {
-			traces.shift();
+			const dropped = traces.shift();
+			if (dropped) {
+				const droppedChars = this.traceImageChars.get(dropped) ?? 0;
+				if (droppedChars > 0) {
+					this.cellImageChars.set(
+						cellId,
+						Math.max(0, (this.cellImageChars.get(cellId) ?? 0) - droppedChars),
+					);
+				}
+			}
 			this.droppedCounts.set(cellId, (this.droppedCounts.get(cellId) ?? 0) + 1);
 		}
 		const trace: RuntimeToolTrace = {
@@ -121,18 +145,21 @@ export class CodeModeTraceStore {
 		current: RuntimeToolTrace,
 		result: RuntimeToolResult,
 	): RuntimeToolResult {
-		const usedImageChars = (this.traces.get(cellId) ?? [])
-			.filter((trace) => trace !== current)
-			.flatMap((trace) => trace.result?.content ?? [])
-			.reduce(
-				(total, item) =>
-					total + (item.type === "image" && item.data ? item.data.length : 0),
-				0,
-			);
-		return boundRuntimeToolResult(
+		const previousChars = this.traceImageChars.get(current) ?? 0;
+		const totalChars = this.cellImageChars.get(cellId) ?? 0;
+		const otherImageChars = Math.max(0, totalChars - previousChars);
+		const bounded = boundRuntimeToolResult(
 			result,
-			Math.max(0, MAX_TRACE_IMAGE_CHARS - usedImageChars),
+			Math.max(0, MAX_TRACE_IMAGE_CHARS - otherImageChars),
 		);
+		let nextChars = 0;
+		for (let i = 0; i < bounded.content.length; i++) {
+			const item = bounded.content[i]!;
+			if (item.type === "image" && item.data) nextChars += item.data.length;
+		}
+		this.traceImageChars.set(current, nextChars);
+		this.cellImageChars.set(cellId, otherImageChars + nextChars);
+		return bounded;
 	}
 
 	emitUpdate(cellId: string, context: ToolExecutionContext): void {

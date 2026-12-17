@@ -4,12 +4,14 @@ import type { BoardEnvelope } from "../protocol.js";
 
 type Notice = Extract<BoardEnvelope, { operation: "board-notify" }>["notice"];
 type BoardKernel = typeof import("@howaboua/agent-comms-core/pi");
+type ExternalNoticePoller = ReturnType<BoardKernel["openPiExternalNotices"]>;
 type OwnerScope = {
 	key: string;
 	lifetime: AbortController;
 	revision: number;
 	cursor?: number;
 	directory?: string;
+	poller?: ExternalNoticePoller;
 	interval?: ReturnType<typeof setInterval>;
 	polling?: Promise<void>;
 	previousStop?: Promise<void>;
@@ -83,6 +85,7 @@ export class BoardExternalNotices {
 			if (baseline === undefined) return;
 			scope.directory = directory;
 			scope.cursor ??= baseline;
+			scope.poller ??= kernel.openPiExternalNotices(own);
 			scope.interval ??= setInterval(
 				() => this.tick(ctx, own, scope, kernel),
 				INTERVAL_MS,
@@ -121,10 +124,8 @@ export class BoardExternalNotices {
 		const { signal } = scope.lifetime;
 		if (ownerKey(binding(ctx)) !== scope.key || scope.cursor === undefined)
 			return;
-		const { notices, nextCursor } = kernel.readPiExternalNotices(
-			own,
-			scope.cursor,
-		);
+		const poller = (scope.poller ??= kernel.openPiExternalNotices(own));
+		const { notices, nextCursor } = poller.poll(scope.cursor);
 		for (const { notice, recipients } of notices) {
 			if (signal.aborted) return;
 			await this.notify(ctx, notice, recipients, signal);
@@ -152,5 +153,7 @@ export class BoardExternalNotices {
 		scope.lifetime.abort();
 		clearInterval(scope.interval);
 		await Promise.allSettled([scope.previousStop, scope.polling]);
+		scope.poller?.close();
+		delete scope.poller;
 	}
 }

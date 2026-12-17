@@ -34,7 +34,7 @@ export function discoverBoard(
 /** Only an explicitly loaded Board extension claims the owner; its engine stays lazy. */
 export async function acquireBoard(
 	pi: ExtensionAPI,
-	create?: () => BoardRuntime,
+	create?: () => BoardRuntime | Promise<BoardRuntime>,
 ): Promise<BoardRuntime> {
 	let claim: OwnerClaim | undefined;
 	pi.events.emit(CLAIM, {

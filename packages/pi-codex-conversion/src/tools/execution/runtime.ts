@@ -1,3 +1,8 @@
+import {
+	executionModeIssue,
+	isCodeBindingsExecutionMode,
+	isNotebookExecutionMode,
+} from "../../adapter/activation/execution-mode.ts";
 import type { ToolDetailsMode } from "../../adapter/activation/config-contract.ts";
 import { OpaqueResultState } from "../code-mode/opaque-result-state.ts";
 import type {
@@ -24,7 +29,12 @@ import type {
 	ToolExecutionContext,
 } from "../code-mode/types.js";
 
-export type CodeModeExecutionKind = "code" | "ts" | "vm";
+export type CodeModeExecutionKind =
+	| "code"
+	| "ts"
+	| "vm"
+	| "psychoscript"
+	| "psychoscript-notebook";
 
 export interface OpaqueContextGuard {
 	lazy: boolean;
@@ -111,6 +121,8 @@ export class SharedCodeModeRuntime {
 	private clientTransition: Promise<void> = Promise.resolve();
 	private clientStartupAbort: AbortController | undefined;
 	private customPromptToolsSnapshot: CodeModeToolDefinition[] | undefined;
+	private renderToolsCache: CodeModeToolDefinition[] | undefined;
+	private renderToolsCacheAt = 0;
 	private readonly opaqueResults = new OpaqueResultState(
 		(ctx) => this.activeProviders(ctx),
 		(ctx) => this.opaqueOwner(ctx),
@@ -151,6 +163,11 @@ export class SharedCodeModeRuntime {
 	}
 
 	private opaqueOwner(ctx: ExtensionContext): string {
+		const hasOpaque = this.activeProviders(ctx).some((provider) =>
+			provider
+				.getTools(ctx)
+				.some((tool) => "invoke" in tool && tool.opaqueResult),
+		);
 		return JSON.stringify([
 			ctx.sessionManager.getSessionId(),
 			ctx.model?.api,
@@ -158,23 +175,24 @@ export class SharedCodeModeRuntime {
 			ctx.model?.id,
 			ctx.model?.baseUrl,
 			this.executionKind(ctx),
-			this.collectTools(ctx).some(
-				(tool) => "invoke" in tool && tool.opaqueResult,
-			),
+			hasOpaque,
 		]);
 	}
 
 	addProvider(provider: CodeModeToolProvider): object {
 		const id = {};
 		this.providers.set(id, provider);
+		this.renderToolsCache = undefined;
 		return id;
 	}
 
 	removeProvider(id: object): void {
 		this.providers.delete(id);
+		this.renderToolsCache = undefined;
 	}
 
 	prepareLoadout(loadout: ToolLoadout): ToolLoadoutChanges {
+		this.renderToolsCache = undefined;
 		const changes = [...this.providers.values()].map((provider) =>
 			provider.prepareLoadout?.(loadout),
 		);
@@ -214,6 +232,7 @@ export class SharedCodeModeRuntime {
 	}
 
 	refreshBeforePrompt(ctx?: unknown): void {
+		this.renderToolsCache = undefined;
 		for (const provider of this.activeProviders(ctx)) {
 			provider.refreshBeforePrompt?.(ctx);
 		}
@@ -228,11 +247,18 @@ export class SharedCodeModeRuntime {
 	}
 
 	collectRenderTools(): CodeModeToolDefinition[] {
-		return collectUniqueTools(
+		const now = performance.now();
+		if (this.renderToolsCache && now - this.renderToolsCacheAt < 500) {
+			return this.renderToolsCache;
+		}
+		const tools = collectUniqueTools(
 			[...this.providers.values()].filter(
 				(provider) => provider.providesRenderers,
 			),
 		);
+		this.renderToolsCache = tools;
+		this.renderToolsCacheAt = now;
+		return tools;
 	}
 
 	toolDetails(): ToolDetailsMode {
@@ -254,6 +280,8 @@ export class SharedCodeModeRuntime {
 			case "code":
 			case "ts":
 			case "vm":
+			case "psychoscript":
+			case "psychoscript-notebook":
 				return kind;
 			default:
 				throw new Error(
@@ -343,6 +371,8 @@ export class SharedCodeModeRuntime {
 		ctx: unknown,
 		kind: Exclude<CodeModeExecutionKind, "code">,
 	): Promise<CodeModeExecutionClient> {
+		const issue = executionModeIssue(kind);
+		if (issue) return Promise.reject(new Error(issue));
 		const options = this.activeProviders(ctx)
 			.find((provider) => provider.executionClientOptions)
 			?.executionClientOptions?.(ctx);
@@ -354,7 +384,7 @@ export class SharedCodeModeRuntime {
 			kind,
 			options.agentDir,
 			options.maxHeapMiB,
-			kind === "ts" ? (options.profile ?? null) : null,
+			isNotebookExecutionMode(kind) ? (options.profile ?? null) : null,
 		]);
 		if (
 			this.runtimeClientPromise &&
@@ -379,10 +409,26 @@ export class SharedCodeModeRuntime {
 								({ VmCodeClient }) =>
 									new VmCodeClient(clientOptions, this.renderStore),
 							)
-						: import("../ts-mode/client.ts").then(
-								({ TsNotebookClient }) =>
-									new TsNotebookClient(clientOptions, this.renderStore),
-							);
+						: kind === "ts"
+							? import("../ts-mode/client.ts").then(
+									({ TsNotebookClient }) =>
+										new TsNotebookClient(clientOptions, this.renderStore),
+								)
+							: kind === "psychoscript"
+								? import("../psychoscript-mode/client.ts").then(
+										({ PsychoscriptCodeClient }) =>
+											new PsychoscriptCodeClient(
+												clientOptions,
+												this.renderStore,
+											),
+									)
+								: import("../psychoscript-mode/notebook-client.ts").then(
+										({ PsychoscriptNotebookClient }) =>
+											new PsychoscriptNotebookClient(
+												clientOptions,
+												this.renderStore,
+											),
+									);
 				this.runtimeClientPromise = pending;
 				this.runtimeClientOptionsKey = key;
 				void pending.catch(() => {
@@ -410,11 +456,11 @@ export class SharedCodeModeRuntime {
 	async vmBindingStatus(
 		ctx: ExtensionContext,
 	): Promise<{ content: string; reset: boolean }> {
-		if (this.executionKind(ctx) !== "vm")
-			throw new Error("VM binding status requires VM Code");
-		const client = await this.getRuntimeClient(ctx, "vm");
-		if (!client.bindingInventory)
-			throw new Error("VM binding status unavailable");
+		const kind = this.executionKind(ctx);
+		if (!isCodeBindingsExecutionMode(kind))
+			throw new Error("Binding status requires VM Code or Psychoscript Code");
+		const client = await this.getRuntimeClient(ctx, kind);
+		if (!client.bindingInventory) throw new Error("Binding status unavailable");
 		const inventory = await client.bindingInventory({
 			cwd: ctx.cwd,
 			extensionContext: ctx,
@@ -436,8 +482,10 @@ export class SharedCodeModeRuntime {
 		signal?: AbortSignal,
 	): Promise<NotebookControlResult> {
 		const kind = this.executionKind(context.extensionContext);
-		if (kind !== "ts") {
-			throw new Error("Notebook controls require TS Notebook");
+		if (!isNotebookExecutionMode(kind)) {
+			throw new Error(
+				"Notebook controls require TS Notebook or Psychoscript Notebook",
+			);
 		}
 		const client = await this.getRuntimeClient(context.extensionContext, kind);
 		if (!client.controlNotebook)
@@ -456,7 +504,7 @@ export class SharedCodeModeRuntime {
 	private collectProviderTools(ctx?: unknown): CodeModeToolDefinition[] {
 		const tools = collectUniqueTools(this.activeProviders(ctx), ctx);
 		const kind = this.executionKind(ctx);
-		if (kind !== "ts") return tools;
+		if (!isNotebookExecutionMode(kind)) return tools;
 		if (tools.some((tool) => tool.name === "notebook"))
 			throw new Error("Duplicate code-mode tool: notebook");
 		return [...tools, createNotebookControlProxy(this)];

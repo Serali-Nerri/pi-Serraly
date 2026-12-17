@@ -2,12 +2,12 @@ import type { CoreConnection } from "./core/backend.js";
 import type { MonitoringIssue } from "./types.js";
 
 interface SubscriptionAttempt {
-	key: string;
 	controller: AbortController;
 }
 
 interface Subscription {
 	attempt: SubscriptionAttempt;
+	key: string;
 	unsubscribe: () => void;
 }
 
@@ -31,6 +31,7 @@ export class MonitorEvents {
 	private pending: SubscriptionAttempt | undefined;
 	private reconnectTimer: NodeJS.Timeout | undefined;
 	private subscription: Subscription | undefined;
+	private readonly watched = new Set<string>();
 	private warning: "degraded" | "unavailable" | undefined;
 
 	constructor(options: MonitorEventsOptions) {
@@ -49,6 +50,7 @@ export class MonitorEvents {
 		this.resync = false;
 		this.cancelPending();
 		this.closeSubscription();
+		this.watched.clear();
 		this.warning = undefined;
 		this.clearReconnect();
 	}
@@ -57,10 +59,10 @@ export class MonitorEvents {
 		this.dirty = this.active;
 		this.clearReconnect();
 		const key = this.targetKey();
-		if (this.pending && this.pending.key !== key) this.cancelPending();
 		if (!this.active || key === "[]") {
 			this.cancelPending();
 			this.closeSubscription();
+			this.watched.clear();
 			if (this.active) this.recovered();
 		}
 		while (this.dirty || this.refreshTask) {
@@ -88,10 +90,26 @@ export class MonitorEvents {
 		return JSON.stringify([...new Set(this.options.targets())].sort());
 	}
 
+	private syncWatched(targets: string[]): boolean {
+		let added = false;
+		const next = new Set(targets);
+		for (const id of this.watched) {
+			if (!next.has(id)) this.watched.delete(id);
+		}
+		for (const id of next) {
+			if (!this.watched.has(id)) {
+				this.watched.add(id);
+				added = true;
+			}
+		}
+		return added;
+	}
+
 	private async update(): Promise<void> {
 		const epoch = this.epoch;
 		let attempt: SubscriptionAttempt | undefined;
 		try {
+			const resynced = this.resync;
 			if (this.resync) {
 				this.resync = false;
 				// Reconcile changes missed during the outage before restoring coverage.
@@ -101,34 +119,61 @@ export class MonitorEvents {
 			const targets = [...new Set(this.options.targets())].sort();
 			const key = JSON.stringify(targets);
 			if (key === "[]") {
+				this.watched.clear();
 				this.closeSubscription();
 				this.recovered();
 				return;
 			}
-			if (this.subscription?.attempt.key !== key) {
-				const candidate = { key, controller: new AbortController() };
+			let needsReconcile = false;
+			if (!this.subscription) {
+				this.syncWatched(targets);
+				const candidate = { controller: new AbortController() };
 				attempt = candidate;
 				this.pending = candidate;
 				const unsubscribe = await this.options.client.subscribe(
-					targets,
+					this.watched,
 					(terminal) => {
 						if (this.isLive(candidate)) this.options.onChange(terminal);
 					},
 					() => this.disconnected(candidate),
 					candidate.controller.signal,
 				);
-				if (!this.isLive(candidate) || key !== this.targetKey()) {
+				if (!this.isLive(candidate)) {
 					unsubscribe();
 					return;
 				}
+				const liveTargets = [...new Set(this.options.targets())].sort();
+				const liveKey = JSON.stringify(liveTargets);
+				if (liveKey === "[]") {
+					unsubscribe();
+					this.watched.clear();
+					this.recovered();
+					return;
+				}
+				this.syncWatched(liveTargets);
 				this.closeSubscription();
-				this.subscription = { attempt: candidate, unsubscribe };
+				this.subscription = {
+					attempt: candidate,
+					key: liveKey,
+					unsubscribe,
+				};
 				this.pending = undefined;
+				needsReconcile = true;
+			} else if (this.subscription.key !== key) {
+				// Update watched targets in place without tearing down the Core stream.
+				const added = this.syncWatched(targets);
+				this.subscription.key = key;
+				needsReconcile = added;
 			}
-			// Reconcile after subscription setup to cover transitions during handover.
-			await this.options.reconcile();
-			if (!this.active || epoch !== this.epoch) return;
-			if (key !== this.targetKey()) {
+			if (needsReconcile) {
+				// Reconcile after subscription setup or target addition to cover handover transitions.
+				await this.options.reconcile();
+				if (!this.active || epoch !== this.epoch) return;
+				if (this.subscription && this.subscription.key !== this.targetKey()) {
+					this.dirty = true;
+					return;
+				}
+			} else if (resynced && this.subscription?.key !== this.targetKey()) {
 				this.dirty = true;
 				return;
 			}

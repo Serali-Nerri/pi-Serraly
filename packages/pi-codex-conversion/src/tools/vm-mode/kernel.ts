@@ -23,6 +23,8 @@ type BindingsSample = Extract<VmMessage, { kind: "bindings" }>;
 export class VmKernel {
 	private readonly endpoint: VmEndpoint;
 	private next = 0;
+	storeSynced = false;
+	toolsVersion = -1;
 	private active:
 		| {
 				run: number;
@@ -203,10 +205,6 @@ function startNodeVmWorker(
 			maxYoungGenerationSizeMb: Math.min(32, heapMiB),
 			stackSizeMb: 4,
 		},
-		execArgv: [
-			"--experimental-vm-modules",
-			"--disable-warning=ExperimentalWarning",
-		],
 		stdout: true,
 		stderr: true,
 	});

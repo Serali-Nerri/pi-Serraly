@@ -35,26 +35,29 @@ export function auxiliaryToolRenderers(
 		},
 		renderResult(result, { expanded, isPartial }, theme, context) {
 			if (isPartial) return new Text("", 0, 0);
-			const { isError } = context;
 			const view = present(displayRecord(context.args), result);
-			const body = isError
+			const body = context.isError
 				? toolResultText(result)
 				: (view.body ?? toolResultText(result));
-			const summary = isError ? undefined : view.summary;
-			const warning = isError ? undefined : view.warning;
+			const summary = context.isError ? undefined : view.summary;
+			const warning = context.isError ? undefined : view.warning;
 			const hint = context.keyHint("app.tools.expand", "to expand");
+			let cachedWidth: number | undefined;
+			let cachedLines: ReturnType<Text["render"]> | undefined;
 			return {
 				render(width) {
+					if (cachedLines !== undefined && cachedWidth === width)
+						return cachedLines;
 					const lines: string[] = [];
 					if (summary) lines.push(theme.fg("muted", summary));
 					if (warning) lines.push(theme.fg("warning", warning));
-					if (expanded || isError || (!summary && !warning)) {
+					if (expanded || context.isError || (!summary && !warning)) {
 						const preview = expanded
 							? undefined
 							: truncateToVisualLines(body, 3, Math.max(1, width - 4), 0);
 						lines.push(
 							theme.fg(
-								isError ? "error" : "dim",
+								context.isError ? "error" : "dim",
 								preview ? preview.visualLines.join("\n") : body,
 							),
 						);
@@ -68,9 +71,14 @@ export function auxiliaryToolRenderers(
 					} else if (body && body !== summary)
 						lines.push(theme.fg("dim", hint));
 					const text = lines.filter(Boolean).join("\n");
-					return new Text(text, text ? 2 : 0, 0).render(width);
+					cachedWidth = width;
+					cachedLines = new Text(text, text ? 2 : 0, 0).render(width);
+					return cachedLines;
 				},
-				invalidate() {},
+				invalidate() {
+					cachedWidth = undefined;
+					cachedLines = undefined;
+				},
 			};
 		},
 	};

@@ -7,6 +7,7 @@ import {
 	prepareExtensionCompaction,
 	registerCompactionPreparation,
 } from "../compaction.ts";
+import { isCodeBindingsExecutionMode } from "../adapter/activation/execution-mode.ts";
 import type { AdapterState } from "../adapter/activation/state.ts";
 import type { CodeModeRegistration } from "../tools/code-mode/tools.ts";
 
@@ -48,8 +49,9 @@ export function registerToolkitCompaction(
 		}
 	});
 	pi.on("session_compact", () => {
-		// A retained VM notice may predate bindings created in the compacted window.
-		if (state.bindingStatus?.kind === "vm") state.bindingStatus = undefined;
+		// A retained binding notice may predate bindings created in the compacted window.
+		if (isCodeBindingsExecutionMode(state.bindingStatus?.kind))
+			state.bindingStatus = undefined;
 	});
 	pi.on("session_shutdown", checkpoint.dispose);
 }

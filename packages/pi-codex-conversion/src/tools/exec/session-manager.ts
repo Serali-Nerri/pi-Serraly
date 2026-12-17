@@ -74,6 +74,7 @@ export interface WriteStdinInput {
 }
 
 type ExecSession = BridgeExecSession & {
+	abandoned?: boolean;
 	ownerSessionId?: string | undefined;
 	completionNotified?: boolean | undefined;
 	termination?:
@@ -146,6 +147,7 @@ const MAX_COMPLETED_SESSION_OUTPUT_TOKENS =
 const DEFAULT_MAX_TTY_SESSION_BUFFER_CHARS = 1024 * 1024;
 const DEFAULT_MAX_PIPE_SESSION_BUFFER_CHARS = 256 * 1024 * 1024;
 const TERMINATE_RETRY_MS = 2_000;
+const SHUTDOWN_STARTUP_GRACE_MS = 5_000;
 
 export function createExecSessionManager(
 	options: ExecSessionManagerOptions = {},
@@ -163,7 +165,7 @@ export function createExecSessionManager(
 	const changeListeners = new Set<(reason: ExecSessionChangeReason) => void>();
 	const exitListeners = new Set<(sessionId: number, command: string) => void>();
 	const bridgeSessions = createBridgeSessionRuntime(options.bridgeBinaryPath);
-	let shuttingDown = false;
+	const shutdown = new AbortController();
 	let shutdownPromise: Promise<void> | undefined;
 	let baseEnv: NodeJS.ProcessEnv = { ...(options.env ?? process.env) };
 	const defaultExecYieldTimeMs =
@@ -227,9 +229,10 @@ export function createExecSessionManager(
 		result: UnifiedExecResult,
 		maxOutputTokens?: number,
 	): UnifiedExecResult {
-		const originalCharCount =
-			!result.truncated || result.original_token_count === undefined
-				? result.output.length
+		const originalCharCount = !result.truncated
+			? result.output.length
+			: result.original_token_count === undefined
+				? null
 				: result.original_token_count * 4;
 		return {
 			...result,
@@ -242,6 +245,7 @@ export function createExecSessionManager(
 		waitMs: number,
 		maxOutputTokens?: number,
 	): UnifiedExecResult {
+		trimSessionBuffer(session);
 		const completed =
 			session.exitCode !== undefined && session.exitCode !== null;
 		const replaySnapshot = completed
@@ -291,11 +295,12 @@ export function createExecSessionManager(
 	): void {
 		if (session.finalized) return;
 		session.finalized = true;
+		trimSessionBuffer(session);
 		for (const listener of exitListeners) {
 			listener(session.id, session.command);
 		}
 		notify(session, reason);
-		if (session.termination?.delivery === "silent") {
+		if (session.abandoned || session.termination?.delivery === "silent") {
 			sessions.delete(session.id);
 		}
 	}
@@ -324,17 +329,32 @@ export function createExecSessionManager(
 		notifyChanged("start");
 	}
 
+	function maxBufferCharsForSession(session: ExecSession): number {
+		return (
+			configuredMaxSessionBufferChars ??
+			(session.tty
+				? DEFAULT_MAX_TTY_SESSION_BUFFER_CHARS
+				: DEFAULT_MAX_PIPE_SESSION_BUFFER_CHARS)
+		);
+	}
+
+	function trimSessionBuffer(session: ExecSession): void {
+		const maxSessionBufferChars = maxBufferCharsForSession(session);
+		if (session.buffer.length <= maxSessionBufferChars) return;
+		const bounded = truncateToTail(session.buffer, maxSessionBufferChars);
+		session.buffer = bounded.output;
+		session.bufferStartOffset += bounded.removed;
+	}
+
 	function appendOutput(session: ExecSession, text: string): void {
 		if (text.length === 0) return;
 		const output = session.tty ? text : normalizePipeOutput(text);
 		session.buffer += output;
 		session.outputVersion += 1;
-		const maxSessionBufferChars =
-			configuredMaxSessionBufferChars ??
-			(session.tty
-				? DEFAULT_MAX_TTY_SESSION_BUFFER_CHARS
-				: DEFAULT_MAX_PIPE_SESSION_BUFFER_CHARS);
-		if (session.buffer.length > maxSessionBufferChars) {
+		const maxSessionBufferChars = maxBufferCharsForSession(session);
+		const trimThreshold =
+			maxSessionBufferChars + Math.min(maxSessionBufferChars, 1024 * 1024);
+		if (session.buffer.length > trimThreshold) {
 			const bounded = truncateToTail(session.buffer, maxSessionBufferChars);
 			session.buffer = bounded.output;
 			session.bufferStartOffset += bounded.removed;
@@ -344,6 +364,12 @@ export function createExecSessionManager(
 
 	function setBaseEnv(env: NodeJS.ProcessEnv): void {
 		baseEnv = { ...env };
+	}
+
+	function operationSignal(callerSignal?: AbortSignal): AbortSignal {
+		return callerSignal
+			? AbortSignal.any([callerSignal, shutdown.signal])
+			: shutdown.signal;
 	}
 
 	function requestTermination(
@@ -370,7 +396,7 @@ export function createExecSessionManager(
 						return "already-exited";
 					}
 					setTimeout(() => {
-						if (!shuttingDown && session.exitCode == null)
+						if (!shutdown.signal.aborted && session.exitCode == null)
 							void bridgeSessions.terminate(session).catch(() => {});
 					}, TERMINATE_RETRY_MS).unref?.();
 					return "requested";
@@ -388,15 +414,17 @@ export function createExecSessionManager(
 	}
 
 	const bridgeHooks: BridgeSessionHooks = {
-		isOwned: (session) => !shuttingDown && sessions.get(session.id) === session,
+		isOwned: (session) =>
+			!shutdown.signal.aborted && sessions.get(session.id) === session,
 		onOutput: (session, text) => appendOutput(session, text),
 		onExit: (session) => finalizeSession(session),
 	};
 
 	return {
 		setBaseEnv,
-		exec: async (input, cwd, signal, onUpdate) => {
-			if (shuttingDown) throw new Error("exec manager is shut down");
+		exec: async (input, cwd, callerSignal, onUpdate) => {
+			const signal = operationSignal(callerSignal);
+			signal.throwIfAborted();
 			const requestedShell = input.shell ?? input.defaultShell;
 			const shell = resolveShell(requestedShell);
 			const workdir = resolveWorkdir(cwd, input.workdir);
@@ -417,17 +445,14 @@ export function createExecSessionManager(
 				},
 				workdir,
 				shell,
-				...(signal ? { signal } : {}),
 				hooks: bridgeHooks,
 			});
 			session.ownerSessionId = input.ownerSessionId;
 			sessions.set(session.id, session);
 			rememberCommand(session.id, session.command);
-			const abortCleanup = registerAbortHandler(signal, () => {
-				if (session.exitCode === undefined || session.exitCode === null) {
-					session.terminating = true;
-					void bridgeSessions.terminate(session).catch(() => {});
-				}
+			const abortCleanup = registerAbortHandler(callerSignal, () => {
+				if (session.exitCode == null)
+					void requestTermination(session, "silent").catch(() => {});
 			});
 
 			try {
@@ -451,19 +476,23 @@ export function createExecSessionManager(
 					maxExecWaitMs,
 					signal,
 					onUpdate
-						? (elapsed) =>
+						? (elapsed) => {
+								trimSessionBuffer(session);
 								onUpdate(
-									makeSnapshotResult(session, elapsed, input.max_output_tokens),
-								)
+									makeSnapshotResult(
+										session,
+										elapsed,
+										input.max_output_tokens,
+										true,
+									),
+								);
+							}
 						: undefined,
 				);
-				if (signal?.aborted) {
-					throw signal.reason instanceof Error
-						? signal.reason
-						: new Error("exec aborted");
-				}
+				signal.throwIfAborted();
 				await bridgeSessions.waitForStartup(session, signal);
 				if (session.started) await bridgeSessions.poll(session, bridgeHooks, 0);
+				signal.throwIfAborted();
 				if (session.exitCode === undefined || session.exitCode === null)
 					session.nextEmptyPollYieldMs = growEmptyPollYield(
 						Math.max(execYieldMs, waitedMs),
@@ -471,15 +500,19 @@ export function createExecSessionManager(
 					);
 				return finishResult(session, waitedMs, input.max_output_tokens);
 			} catch (error) {
-				if (signal?.aborted) sessions.delete(session.id);
+				if (signal.aborted) {
+					session.abandoned = true;
+					if (session.finalized) sessions.delete(session.id);
+				}
 				throw error;
 			} finally {
 				abortCleanup();
 			}
 		},
-		write: async (input, signal, onUpdate) => {
-			if (shuttingDown) throw new Error("exec manager is shut down");
-			if (signal?.aborted) {
+		write: async (input, callerSignal, onUpdate) => {
+			shutdown.signal.throwIfAborted();
+			const signal = operationSignal(callerSignal);
+			if (signal.aborted) {
 				throw new Error("write_stdin aborted");
 			}
 			const session = sessions.get(input.session_id);
@@ -512,7 +545,7 @@ export function createExecSessionManager(
 						`Stdin is closed for process session ${session.id}. To stop it, call write_stdin with session_id: ${session.id}, terminate: true. Start a new exec_command with tty: true only if you need input.`,
 					);
 				}
-				await bridgeSessions.write(session, chars);
+				await bridgeSessions.write(session, chars, signal);
 				session.nextEmptyPollYieldMs = undefined;
 			}
 			onUpdate?.(
@@ -536,7 +569,8 @@ export function createExecSessionManager(
 							effectiveYieldMs,
 							signal,
 							onUpdate
-								? (elapsedMs) =>
+								? (elapsedMs) => {
+										trimSessionBuffer(session);
 										onUpdate(
 											makeSnapshotSince(
 												session,
@@ -544,12 +578,14 @@ export function createExecSessionManager(
 												updateBaseline,
 												input.max_output_tokens,
 											),
-										)
+										);
+									}
 								: undefined,
 						)
 					: 0;
 			await bridgeSessions.waitForStartup(session, signal);
 			if (session.started) await bridgeSessions.poll(session, bridgeHooks, 0);
+			shutdown.signal.throwIfAborted();
 			if (
 				isEmptyPoll &&
 				(session.exitCode === undefined || session.exitCode === null)
@@ -568,6 +604,7 @@ export function createExecSessionManager(
 				if (!session.exposed) continue;
 				if (session.exitCode !== undefined && session.exitCode !== null)
 					continue;
+				trimSessionBuffer(session);
 				snapshotsById.set(session.id, snapshotSession(session, maxOutputChars));
 			}
 			return Array.from(snapshotsById.values()).sort((a, b) => a.id - b.id);
@@ -610,11 +647,14 @@ export function createExecSessionManager(
 						session.exitCode !== null,
 				)
 				.slice(0, 4)
-				.map((session) => ({
-					id: session.id,
-					command: session.command,
-					result: makeSnapshotResult(session, 0, 2_000, true),
-				})),
+				.map((session) => {
+					trimSessionBuffer(session);
+					return {
+						id: session.id,
+						command: session.command,
+						result: makeSnapshotResult(session, 0, 2_000, true),
+					};
+				}),
 		acknowledgeCompletions: (completions) => {
 			for (const { id, result } of completions) {
 				const session = sessions.get(id);
@@ -634,7 +674,7 @@ export function createExecSessionManager(
 			return true;
 		},
 		terminateOwnedSession: async (sessionId, ownerSessionId) => {
-			if (shuttingDown) throw new Error("exec manager is shut down");
+			shutdown.signal.throwIfAborted();
 			const session = sessions.get(sessionId);
 			if (session?.exposed && session.ownerSessionId === ownerSessionId) {
 				if (session.exitCode != null) return "already-exited";
@@ -655,8 +695,22 @@ export function createExecSessionManager(
 		},
 		shutdown: () =>
 			(shutdownPromise ??= (async () => {
-				shuttingDown = true;
+				shutdown.abort(new Error("exec manager is shut down"));
 				try {
+					// Native shutdown drains running processes, not pending spawns.
+					const starting = Array.from(sessions.values())
+						.filter((session) => !session.started && !session.finalized)
+						.map((session) => session.startup);
+					if (starting.length) {
+						let timer: NodeJS.Timeout;
+						const deadline = new Promise<void>((resolve) => {
+							timer = setTimeout(resolve, SHUTDOWN_STARTUP_GRACE_MS);
+						});
+						await Promise.race([
+							Promise.allSettled(starting),
+							deadline,
+						]).finally(() => clearTimeout(timer));
+					}
 					await bridgeSessions.shutdown();
 				} finally {
 					const hadSessions = sessions.size > 0;

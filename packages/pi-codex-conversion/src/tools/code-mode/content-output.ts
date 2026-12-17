@@ -6,10 +6,14 @@ type ContentImage = {
 // Keep encoded audio out of the text/image allowance and bound it before
 // crossing worker IPC or the official host's 64 MiB frame boundary.
 export const MAX_AUDIO_URL_BYTES = 62 * 1024 * 1024;
+const AUDIO_URL_PREFIX_RE = /data:audio\//i;
+const AUDIO_URL_RE = /data:audio\/[a-z0-9.+-]+;base64,[a-z0-9+/]+={0,2}/gi;
+
 // A printed tool result is ordinary text, not a request to attach the clip.
 export function omitAudioUrls(value: string): string {
+	if (value.length < 20 || !AUDIO_URL_PREFIX_RE.test(value)) return value;
 	return value.replace(
-		/data:audio\/[a-z0-9.+-]+;base64,[a-z0-9+/]+={0,2}/gi,
+		AUDIO_URL_RE,
 		"[Audio data omitted from text; pass the result to audio()]",
 	);
 }
@@ -102,13 +106,13 @@ export const createContentOutput = new Function(
 	audio: (value: unknown) => unknown,
 ) => (value: unknown) => void;
 
+const CONTENT_OUTPUT_PREFIX =
+	"(() => { globalThis.audio = (" +
+	audioOutputFactorySource.replaceAll("\n", "") +
+	")(globalThis.audio, globalThis.text); globalThis.content = (" +
+	contentOutputFactorySource.replaceAll("\n", "") +
+	")(globalThis.text, globalThis.image, globalThis.audio); })();";
+
 export function withContentOutput(source: string): string {
-	return (
-		"(() => { globalThis.audio = (" +
-		audioOutputFactorySource.replaceAll("\n", "") +
-		")(globalThis.audio, globalThis.text); globalThis.content = (" +
-		contentOutputFactorySource.replaceAll("\n", "") +
-		")(globalThis.text, globalThis.image, globalThis.audio); })();" +
-		source
-	);
+	return CONTENT_OUTPUT_PREFIX + source;
 }

@@ -3,7 +3,12 @@ import type {
 	KeybindingHints,
 } from "@earendil-works/pi-coding-agent";
 import { truncateToVisualLines } from "@earendil-works/pi-coding-agent";
-import { Container, Text, truncateToWidth } from "@earendil-works/pi-tui";
+import {
+	type Component,
+	Container,
+	Text,
+	truncateToWidth,
+} from "@earendil-works/pi-tui";
 import { bool, num, obj, opt, str } from "@earendil-works/pi-schema";
 import { getPiConfiguredShellPath } from "../../adapter/prompt/runtime-shell.ts";
 import {
@@ -14,7 +19,7 @@ import {
 import { getExperimentalToolSampling } from "../tool-sampling.ts";
 import { getExecOutcome, type ExecCommandTracker } from "./command-state.ts";
 import { formatUnifiedExecResult } from "./format.ts";
-import { renderTerminalOutput } from "./output.ts";
+import { renderTerminalOutput, sliceTailLines } from "./output.ts";
 import type {
 	ExecCommandInput,
 	ExecSessionManager,
@@ -48,6 +53,7 @@ interface ExecCommandParams {
 }
 
 interface ExecCommandToolOptions {
+	compact?: boolean;
 	customRendering?: boolean | undefined;
 	promptSnippet?: boolean | undefined;
 	showOutputWhenCollapsed?: boolean | undefined;
@@ -58,6 +64,7 @@ interface ExecCommandRenderContextLike extends Partial<KeybindingHints> {
 	expanded?: boolean | undefined;
 	args?: { cmd?: unknown } | undefined;
 	invalidate?: () => void | undefined;
+	lastComponent?: Component | undefined;
 }
 
 function prepareExecCommandArguments(args: unknown): ExecCommandParams {
@@ -118,29 +125,36 @@ function isUnifiedExecResult(details: unknown): details is UnifiedExecResult {
 }
 
 const COLLAPSED_OUTPUT_MAX_VISUAL_LINES = 4;
-const COLLAPSED_OUTPUT_MAX_RAW_CHARS = 16_000;
-const COLLAPSED_OUTPUT_MAX_RAW_LINES = 160;
+const COLLAPSED_OUTPUT_MAX_CHARS = 16_000;
+const COLLAPSED_OUTPUT_MAX_LINES = 160;
 type CollapsedExecOutput = Pick<UnifiedExecResult, "output"> &
 	Partial<Pick<UnifiedExecResult, "session_id" | "wall_time_seconds">>;
+
+function sliceTailCharsAtLineBoundary(
+	text: string,
+	maxChars: number,
+): { text: string; truncated: boolean } {
+	if (text.length <= maxChars) return { text, truncated: false };
+	let start = text.length - maxChars;
+	const code = text.charCodeAt(start);
+	if (code >= 0xdc00 && code <= 0xdfff) start += 1;
+	let sliced = text.slice(start);
+	const newline = sliced.indexOf("\n");
+	if (newline !== -1) sliced = sliced.slice(newline + 1);
+	return { text: sliced, truncated: true };
+}
 
 function collapsedOutput(
 	result: CollapsedExecOutput,
 	theme: { fg(role: string, text: string): string },
 ): { text: string; truncated: boolean } {
-	let output = renderTerminalOutput(result.output).trimEnd();
-	let truncated = false;
-	if (output.length > COLLAPSED_OUTPUT_MAX_RAW_CHARS) {
-		output = output.slice(-COLLAPSED_OUTPUT_MAX_RAW_CHARS);
-		const newline = output.indexOf("\n");
-		if (newline !== -1) output = output.slice(newline + 1);
-		truncated = true;
-	}
-	const lines = output.split("\n");
-	if (lines.length > COLLAPSED_OUTPUT_MAX_RAW_LINES) {
-		output = lines.slice(-COLLAPSED_OUTPUT_MAX_RAW_LINES).join("\n");
-		truncated = true;
-	}
-	const parts = [output];
+	const chars = sliceTailCharsAtLineBoundary(
+		renderTerminalOutput(result.output).trimEnd(),
+		COLLAPSED_OUTPUT_MAX_CHARS,
+	);
+	const lines = sliceTailLines(chars.text, COLLAPSED_OUTPUT_MAX_LINES);
+	const truncated = chars.truncated || lines.truncated;
+	const parts = [lines.text];
 	if (result.session_id !== undefined)
 		parts.push(
 			theme.fg("accent", `Session ${result.session_id} still running`),
@@ -152,55 +166,130 @@ function collapsedOutput(
 	return { text: parts.filter(Boolean).join("\n"), truncated };
 }
 
+class CollapsedExecOutputComponent implements Component {
+	private result: CollapsedExecOutput;
+	private theme: { fg(role: string, text: string): string };
+	private context: ExecCommandRenderContextLike | undefined;
+	private cached: { width: number; lines: string[] } | undefined;
+
+	constructor(
+		result: CollapsedExecOutput,
+		theme: { fg(role: string, text: string): string },
+		context: ExecCommandRenderContextLike | undefined,
+	) {
+		this.result = result;
+		this.theme = theme;
+		this.context = context;
+	}
+
+	update(
+		result: CollapsedExecOutput,
+		theme: { fg(role: string, text: string): string },
+		context: ExecCommandRenderContextLike | undefined,
+	): void {
+		const same =
+			this.theme === theme &&
+			this.result.output === result.output &&
+			this.result.session_id === result.session_id &&
+			this.result.wall_time_seconds === result.wall_time_seconds;
+		this.result = result;
+		this.theme = theme;
+		this.context = context;
+		if (!same) this.cached = undefined;
+	}
+
+	render(width: number): string[] {
+		if (this.cached && this.cached.width === width) return this.cached.lines;
+		const output = collapsedOutput(this.result, this.theme);
+		const preview = output.text
+			? truncateToVisualLines(
+					this.theme.fg("dim", output.text),
+					COLLAPSED_OUTPUT_MAX_VISUAL_LINES,
+					width,
+					4,
+				)
+			: { visualLines: [], skippedCount: 0 };
+		let lines: string[];
+		if (!output.truncated && preview.skippedCount <= 0) {
+			lines = [...preview.visualLines];
+		} else {
+			const hint = output.truncated
+				? "... (earlier output hidden,"
+				: `... (${preview.skippedCount} earlier lines,`;
+			lines = [
+				truncateToWidth(
+					`    ${this.theme.fg("muted", hint)} ${this.context?.keyHint?.("app.tools.expand", "to expand") ?? "expand tool details"}${this.theme.fg("muted", ")")}`,
+					width,
+					"...",
+				),
+				...preview.visualLines,
+			];
+		}
+		this.cached = { width, lines };
+		return lines;
+	}
+
+	invalidate(): void {
+		this.cached = undefined;
+	}
+}
+
+class CollapsedExecResultContainer extends Container {
+	outcomeText?: Text | undefined;
+	collapsedOutput?: CollapsedExecOutputComponent | undefined;
+}
+
+class ExpandedExecResultText extends Text {
+	private cachedOutput?: string | undefined;
+	private cachedSessionId?: number | undefined;
+	private cachedExitCode?: number | undefined;
+	private cachedTheme?: { fg(role: string, text: string): string } | undefined;
+
+	constructor() {
+		super("", 4, 0);
+	}
+
+	override invalidate(): void {
+		super.invalidate();
+		this.cachedTheme = undefined;
+	}
+
+	update(
+		rawOutput: string,
+		sessionId: number | undefined,
+		exitCode: number | undefined,
+		theme: { fg(role: string, text: string): string },
+	): void {
+		if (
+			this.cachedTheme === theme &&
+			this.cachedOutput === rawOutput &&
+			this.cachedSessionId === sessionId &&
+			this.cachedExitCode === exitCode
+		) {
+			return;
+		}
+		this.cachedOutput = rawOutput;
+		this.cachedSessionId = sessionId;
+		this.cachedExitCode = exitCode;
+		this.cachedTheme = theme;
+		let text = theme.fg(
+			"dim",
+			renderTerminalOutput(rawOutput) || "(no output)",
+		);
+		if (sessionId !== undefined)
+			text += `\n${theme.fg("accent", `Session ${sessionId} still running`)}`;
+		if (exitCode !== undefined)
+			text += `\n${theme.fg("muted", `Exit code: ${exitCode}`)}`;
+		this.setText(text);
+	}
+}
+
 function renderCollapsedOutput(
 	result: CollapsedExecOutput,
 	theme: { fg(role: string, text: string): string },
 	context: ExecCommandRenderContextLike | undefined,
-) {
-	let cached:
-		| {
-				width: number;
-				lines: readonly string[];
-				skipped: number;
-				rawTruncated: boolean;
-		  }
-		| undefined;
-	return {
-		render(width: number): readonly string[] {
-			if (!cached || cached.width !== width) {
-				const output = collapsedOutput(result, theme);
-				const preview = output.text
-					? truncateToVisualLines(
-							theme.fg("dim", output.text),
-							COLLAPSED_OUTPUT_MAX_VISUAL_LINES,
-							width,
-							4,
-						)
-					: { visualLines: [], skippedCount: 0 };
-				cached = {
-					width,
-					lines: preview.visualLines,
-					skipped: preview.skippedCount,
-					rawTruncated: output.truncated,
-				};
-			}
-			if (!cached.rawTruncated && cached.skipped <= 0) return cached.lines;
-			const hint = cached.rawTruncated
-				? "... (earlier output hidden,"
-				: `... (${cached.skipped} earlier lines,`;
-			return [
-				truncateToWidth(
-					`    ${theme.fg("muted", hint)} ${context?.keyHint?.("app.tools.expand", "to expand") ?? "expand tool details"}${theme.fg("muted", ")")}`,
-					width,
-					"...",
-				),
-				...cached.lines,
-			];
-		},
-		invalidate(): void {
-			cached = undefined;
-		},
-	};
+): CollapsedExecOutputComponent {
+	return new CollapsedExecOutputComponent(result, theme, context);
 }
 
 function renderCall(
@@ -215,22 +304,29 @@ function renderCall(
 		context?.invalidate ?? (() => {}),
 	);
 	const info = tracker.getRenderInfo(context?.toolCallId, command);
-	if (info.hidden) return new Text("", 0, 0);
-	const expanded = context?.expanded === true;
-	const text = info.exploration
-		? renderGroupedExecCommandCall(
-				info.exploration,
-				info.status,
-				theme,
-				expanded,
-			)
-		: renderExecCommandCall(
-				command,
-				info.status,
-				theme,
-				expanded,
-				info.outcome,
-			);
+	let text = "";
+	if (!info.hidden) {
+		const expanded = context?.expanded === true;
+		text = info.exploration
+			? renderGroupedExecCommandCall(
+					info.exploration,
+					info.status,
+					theme,
+					expanded,
+				)
+			: renderExecCommandCall(
+					command,
+					info.status,
+					theme,
+					expanded,
+					info.outcome,
+					info.summary,
+				);
+	}
+	if (context?.lastComponent instanceof Text) {
+		context.lastComponent.setText(text);
+		return context.lastComponent;
+	}
 	return new Text(text, 0, 0);
 }
 
@@ -255,29 +351,61 @@ function renderResult(
 	const textContent = result.content.find((item) => item.type === "text");
 	const plainText = textContent?.text ?? "";
 	if (!renderOptions.expanded) {
-		const container = new Container();
+		const container =
+			context?.lastComponent instanceof CollapsedExecResultContainer
+				? context.lastComponent
+				: new CollapsedExecResultContainer();
 		// Restored rows have result details but no live tracker entry.
 		const outcome =
 			!info.outcome && !renderOptions.isPartial && details
 				? getExecOutcome(command, details)
 				: undefined;
-		if (outcome)
-			container.addChild(new Text(renderExecOutcome(outcome, theme), 4, 0));
+		if (outcome) {
+			const renderedOutcome = renderExecOutcome(outcome, theme);
+			if (container.outcomeText) container.outcomeText.setText(renderedOutcome);
+			else container.outcomeText = new Text(renderedOutcome, 4, 0);
+		} else {
+			container.outcomeText = undefined;
+		}
 		const collapsed =
-			details ?? (plainText ? { output: plainText } : undefined);
-		if (options.showOutputWhenCollapsed && collapsed)
-			container.addChild(renderCollapsedOutput(collapsed, theme, context));
+			details && renderOptions.isPartial
+				? { output: details.output, session_id: details.session_id }
+				: (details ?? (plainText ? { output: plainText } : undefined));
+		if (options.showOutputWhenCollapsed && collapsed) {
+			if (container.collapsedOutput)
+				container.collapsedOutput.update(collapsed, theme, context);
+			else
+				container.collapsedOutput = renderCollapsedOutput(
+					collapsed,
+					theme,
+					context,
+				);
+		} else {
+			container.collapsedOutput = undefined;
+		}
+		const nextChildren: Component[] = [];
+		if (container.outcomeText) nextChildren.push(container.outcomeText);
+		if (container.collapsedOutput) nextChildren.push(container.collapsedOutput);
+		const sameChildren =
+			container.children.length === nextChildren.length &&
+			container.children.every((child, index) => child === nextChildren[index]);
+		if (!sameChildren) {
+			container.clear();
+			for (const child of nextChildren) container.addChild(child);
+		}
 		return container;
 	}
-	let text = theme.fg(
-		"dim",
-		renderTerminalOutput(details?.output ?? plainText) || "(no output)",
+	const expandedText =
+		context?.lastComponent instanceof ExpandedExecResultText
+			? context.lastComponent
+			: new ExpandedExecResultText();
+	expandedText.update(
+		details?.output ?? plainText,
+		details?.session_id,
+		details?.exit_code,
+		theme,
 	);
-	if (details?.session_id !== undefined)
-		text += `\n${theme.fg("accent", `Session ${details.session_id} still running`)}`;
-	if (details?.exit_code !== undefined)
-		text += `\n${theme.fg("muted", `Exit code: ${details.exit_code}`)}`;
-	return new Text(text, 4, 0);
+	return expandedText;
 }
 
 export function createExecCommandTool(
@@ -317,7 +445,10 @@ export function createExecCommandTool(
 			};
 			const toToolResult = (partial: UnifiedExecResult) => ({
 				content: [
-					{ type: "text" as const, text: formatUnifiedExecResult(partial) },
+					{
+						type: "text" as const,
+						text: formatUnifiedExecResult(partial, options.compact),
+					},
 				],
 				details: partial,
 			});

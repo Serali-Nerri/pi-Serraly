@@ -1,5 +1,10 @@
 # @howaboua/pi-shepherdr
 
+## 1.1.4
+
+- Monitoring active workers uses less CPU and disk I/O. Worker notices keep arriving when the set of monitored sessions changes.
+- Starting a reviewer in a large repository no longer blocks Pi while Git checks the working tree.
+
 ## 1.1.3
 
 - Updated package dependencies.

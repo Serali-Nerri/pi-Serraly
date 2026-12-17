@@ -109,13 +109,15 @@ export function registerNoteSaveMarkers(
 					entry.type === "custom" && entry.customType === NOTE_SAVE_MARKER,
 			);
 			if (marker < 0) return;
-			const promptIndex = branch.findIndex(
-				(entry, index) =>
-					index > marker &&
-					entry.type === "message" &&
-					entry.message.role === "user",
-			);
-			const prompt = branch[promptIndex];
+			let promptIndex = -1;
+			for (let i = marker + 1; i < branch.length; i++) {
+				const entry = branch[i]!;
+				if (entry.type === "message" && entry.message.role === "user") {
+					promptIndex = i;
+					break;
+				}
+			}
+			const prompt = promptIndex >= 0 ? branch[promptIndex] : undefined;
 			if (
 				!prompt ||
 				ctx.sessionManager.getLabel(prompt.id) ||

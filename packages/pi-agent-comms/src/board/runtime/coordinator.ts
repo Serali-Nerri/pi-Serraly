@@ -19,16 +19,16 @@ import { preparePolicyMessage } from "../delivery.js";
 import {
 	binding,
 	boardMode,
-	rootBoardSetting,
+	resolveBoardIdentity,
 	saveBinding,
 	saveBoardMode,
 } from "../identity.js";
 import type { BoardAdapter } from "../integration.js";
 import { type BoardEnvelope } from "../protocol.js";
-import { type BoardEngine, createBoardEngine } from "./engine.js";
+import type { BoardEngine } from "./engine.js";
 import { BoardOwner } from "./owner.js";
 import { BoardRouting } from "./routing.js";
-import { PiServerBoardClient } from "./server-client.js";
+import type { PiServerBoardClient } from "./server-client.js";
 
 export class BoardRuntime {
 	private readonly pi: ExtensionAPI;
@@ -38,6 +38,7 @@ export class BoardRuntime {
 	private engineReady: Promise<BoardEngine> | undefined;
 	private briefingRegistered = false;
 	private serverClient: PiServerBoardClient | undefined;
+	private serverClientReady: Promise<PiServerBoardClient> | undefined;
 	private refreshTools: (() => void) | undefined;
 	private lastSetting: { sessionId: string; enabled: boolean } | undefined;
 	private configError: string | undefined;
@@ -107,8 +108,7 @@ export class BoardRuntime {
 		});
 	}
 	reportAvailability(ctx: ExtensionContext, error?: unknown): void {
-		const own = binding(ctx);
-		const mode = boardMode(ctx);
+		const { binding: own, mode } = resolveBoardIdentity(ctx);
 		if (error === undefined || mode === "off") {
 			this.availabilityWarning = undefined;
 			return;
@@ -167,31 +167,30 @@ export class BoardRuntime {
 		if (mode === "off") return { content: "", accepted() {} };
 		if (mode === "server") {
 			await this.ensureEngine();
-			return this.ensureServerClient().catchup(this.pi, ctx, (c, e) =>
+			return (await this.ensureServerClient()).catchup(this.pi, ctx, (c, e) =>
 				this.reportAvailability(c, e),
 			);
 		}
 		return (await this.ensureEngine()).catchup.read(ctx);
 	}
 	async refresh(ctx: ExtensionContext) {
-		const own = binding(ctx);
-		const mode = boardMode(ctx);
+		const { binding: own, mode, setting } = resolveBoardIdentity(ctx);
 		const activeMode = mode !== "off";
 		if (activeMode) await this.ensureEngine();
 		// Native Pi also needs projection of saved briefings while Board is off.
 		if (
-			activeMode ||
-			ctx.sessionManager
-				.getEntries()
-				.some(
-					(entry) =>
-						entry.type === "custom" &&
-						entry.customType === "codex-context-briefing",
-				)
+			!this.briefingRegistered &&
+			(activeMode ||
+				ctx.sessionManager
+					.getEntries()
+					.some(
+						(entry) =>
+							entry.type === "custom" &&
+							entry.customType === "codex-context-briefing",
+					))
 		)
 			this.ensureBriefing();
 		this.engine?.awareness.refresh(ctx);
-		const setting = own.upstream ? undefined : rootBoardSetting(ctx);
 		if (setting?.error && setting.error !== this.configError)
 			ctx.ui.notify(`Board disabled: ${setting.error}`, "error");
 		this.configError = setting?.error;
@@ -225,9 +224,7 @@ export class BoardRuntime {
 		await this.setMode(ctx, scope, enabled ? "on" : "off");
 	}
 	status(ctx: ExtensionContext, includeArchive = true) {
-		const own = binding(ctx);
-		const mode = boardMode(ctx);
-		const setting = own.upstream ? undefined : rootBoardSetting(ctx);
+		const { binding: own, mode, setting } = resolveBoardIdentity(ctx);
 		const source = setting?.source ?? "inherited from owner";
 		if (mode === "server") {
 			const server = resolvePiBoardServer(own.ownerFolder);
@@ -246,24 +243,17 @@ export class BoardRuntime {
 	}
 	async execute(ctx: ExtensionContext, input: unknown, requestId: string) {
 		const params = parseBoardRequest(input);
-		const caller = binding(ctx);
-		const mode = boardMode(ctx);
-		if (!caller.upstream) {
-			const setting = rootBoardSetting(ctx);
-			if (setting.error) throw new Error(setting.error);
-		}
+		const { binding: caller, mode, setting } = resolveBoardIdentity(ctx);
+		if (setting?.error) throw new Error(setting.error);
 		if (mode === "off")
 			throw new Error(
 				"Board is off; the user can enable it with /board on or /board server",
 			);
 		const value =
 			mode === "server"
-				? await this.ensureServerClient().execute(
-						ctx,
-						params,
-						requestId,
-						ctx.signal,
-					)
+				? await (
+						await this.ensureServerClient()
+					).execute(ctx, params, requestId, ctx.signal)
 				: await this.toOwner(
 						ctx,
 						{
@@ -300,10 +290,15 @@ export class BoardRuntime {
 		return this.routing.toOwner(ctx, request, signal);
 	}
 	private ensureServerClient() {
-		return (this.serverClient ??= new PiServerBoardClient());
+		if (this.serverClient) return Promise.resolve(this.serverClient);
+		return (this.serverClientReady ??= import("./server-client.js").then(
+			({ PiServerBoardClient }) =>
+				(this.serverClient = new PiServerBoardClient()),
+		));
 	}
 	private ensureEngine() {
 		return (this.engineReady ??= Promise.resolve().then(async () => {
+			const { createBoardEngine } = await import("./engine.js");
 			const engine = await createBoardEngine(this.pi, this);
 			this.engine = engine;
 			return engine;

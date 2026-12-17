@@ -44,23 +44,19 @@ export function mcpToolNamespaces(
 	];
 }
 
+const MISSING_MCP_MESSAGE_FN = missingMcpToolMessage
+	.toString()
+	.replaceAll("\n", "");
+const MCP_RECOVERY_PREFIX = `(()=>{const message=${MISSING_MCP_MESSAGE_FN};const namespaces=`;
+const MCP_RECOVERY_SUFFIX =
+	';globalThis.tools=new Proxy(globalThis.tools,{get(target,name,receiver){const value=Reflect.get(target,name,receiver);if(value!==undefined||typeof name!=="string")return value;const recovery=message(name,namespaces);return recovery===undefined?value:()=>{throw new Error(recovery);};}});})();';
+
 /** The V8 host rejects absent properties before delegation, including caught errors. */
 export function withMissingMcpToolRecovery(
 	source: string,
 	tools: CodeModeToolDefinition[],
 ): string {
-	return (
-		`(() => {
-  const message = ${missingMcpToolMessage.toString()};
-  const namespaces = ${JSON.stringify(mcpToolNamespaces(tools))};
-  globalThis.tools = new Proxy(globalThis.tools, {
-    get(target, name, receiver) {
-      const value = Reflect.get(target, name, receiver);
-      if (value !== undefined || typeof name !== "string") return value;
-      const recovery = message(name, namespaces);
-      return recovery === undefined ? value : () => { throw new Error(recovery); };
-    }
-  });
-})();`.replaceAll("\n", "") + source
-	);
+	const namespaces = mcpToolNamespaces(tools);
+	if (namespaces.length === 0 && !source.includes("mcp")) return source;
+	return `${MCP_RECOVERY_PREFIX}${JSON.stringify(namespaces)}${MCP_RECOVERY_SUFFIX}${source}`;
 }

@@ -57,6 +57,16 @@ export class DelegateCellResults {
 	markTerminating(cellId: string): void {
 		this.terminatingCells.add(cellId);
 	}
+	hasCell(cellId: string): boolean {
+		return (
+			this.notifications.has(cellId) ||
+			this.failures.has(cellId) ||
+			this.opaqueResults.has(cellId) ||
+			this.originalExecCalls.has(cellId) ||
+			this.execSessions.has(cellId) ||
+			this.terminatingCells.has(cellId)
+		);
+	}
 	delete(cellId: string): void {
 		this.notifications.delete(cellId);
 		this.failures.delete(cellId);

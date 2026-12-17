@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname } from "node:path";
-import { type Database, openDatabase } from "./sqlite.mjs";
+import { type Database, openDatabase, type Statement } from "./sqlite.mjs";
 
 export const HISTORY_WINDOWS = [0, 5, 10, 25] as const;
 export const CONVERSATION_DAYS = [0, 7, 30] as const;
@@ -37,15 +37,35 @@ export interface NoteRevision {
 	updatedAt: number;
 }
 
+interface PreparedStatements {
+	upsertSession: Statement<[string, string | null, number], unknown>;
+	getPruningPolicy: Statement<[string], unknown>;
+	setPruningPolicy: Statement<[string, number, number], unknown>;
+	insertNote: Statement<
+		[string, string, string, string, string, number, number],
+		unknown
+	>;
+	readNote: Statement<[string], NoteRevision>;
+	updateFile: Statement<[string, string], unknown>;
+	sessionFile: Statement<[string], { file_path: string | null }>;
+	countSessions: Statement<[], { n: number }>;
+	countNotes: Statement<[], { n: number }>;
+	listSessionFiles: Statement<[], { id: string; file_path: string | null }>;
+	deleteSession: Statement<[string], unknown>;
+}
+
 /** One connection per extension process. Read-only access never creates a database or session. */
 export class NotesStore {
 	private db: Database | undefined;
+	private stmts: PreparedStatements | undefined;
 	readonly path: string;
 	constructor(path: string) {
 		this.path = path;
 	}
-	private open(write = false): Database | undefined {
-		if (this.db) return this.db;
+	private open(
+		write = false,
+	): { db: Database; stmts: PreparedStatements } | undefined {
+		if (this.db && this.stmts) return { db: this.db, stmts: this.stmts };
 		if (!write && !existsSync(this.path)) return undefined;
 		if (write) mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 });
 		const db = openDatabase(this.path);
@@ -70,8 +90,43 @@ export class NotesStore {
 			CREATE INDEX IF NOT EXISTS notes_session ON notes(session_id);
 			PRAGMA user_version = 1;
 		`);
+			const stmts: PreparedStatements = {
+				upsertSession: db.prepare(
+					"INSERT INTO sessions VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET file_path = COALESCE(excluded.file_path, sessions.file_path), updated_at = excluded.updated_at",
+				),
+				getPruningPolicy: db.prepare(
+					"SELECT windows, days FROM session_pruning WHERE session_id = ?",
+				),
+				setPruningPolicy: db.prepare(
+					"INSERT INTO session_pruning VALUES (?, ?, ?) ON CONFLICT(session_id) DO UPDATE SET windows = excluded.windows, days = excluded.days",
+				),
+				insertNote: db.prepare(
+					"INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?, ?)",
+				),
+				readNote: db.prepare<[string], NoteRevision>(
+					"SELECT id, path, text, mode, created_at AS createdAt, updated_at AS updatedAt FROM notes WHERE id = ?",
+				),
+				updateFile: db.prepare(
+					"UPDATE sessions SET file_path = ? WHERE id = ?",
+				),
+				sessionFile: db.prepare<[string], { file_path: string | null }>(
+					"SELECT file_path FROM sessions WHERE id = ?",
+				),
+				countSessions: db.prepare<[], { n: number }>(
+					"SELECT count(*) AS n FROM sessions",
+				),
+				countNotes: db.prepare<[], { n: number }>(
+					"SELECT count(*) AS n FROM notes",
+				),
+				listSessionFiles: db.prepare<
+					[],
+					{ id: string; file_path: string | null }
+				>("SELECT id, file_path FROM sessions"),
+				deleteSession: db.prepare("DELETE FROM sessions WHERE id = ?"),
+			};
 			this.db = db;
-			return db;
+			this.stmts = stmts;
+			return { db, stmts };
 		} catch {
 			db.close();
 			throw new Error(
@@ -79,34 +134,25 @@ export class NotesStore {
 			);
 		}
 	}
-	private record(db: Database, session: SessionRef): void {
-		db.prepare(
-			"INSERT INTO sessions VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET file_path = COALESCE(excluded.file_path, sessions.file_path), updated_at = excluded.updated_at",
-		).run(session.id, session.file ?? null, Date.now());
-	}
 	pruningPolicy(sessionId: string): SessionPruningPolicy {
-		const row = this.open()
-			?.prepare(
-				"SELECT windows, days FROM session_pruning WHERE session_id = ?",
-			)
-			.get(sessionId);
+		const row = this.open()?.stmts.getPruningPolicy.get(sessionId);
 		return row ? pruningPolicy(row) : { ...PRUNING_OFF };
 	}
 	setPruningPolicy(sessionId: string, value: SessionPruningPolicy): void {
 		const policy = pruningPolicy(value);
-		this.open(true)!
-			.prepare(
-				"INSERT INTO session_pruning VALUES (?, ?, ?) ON CONFLICT(session_id) DO UPDATE SET windows = excluded.windows, days = excluded.days",
-			)
-			.run(sessionId, policy.windows, policy.days);
+		this.open(true)!.stmts.setPruningPolicy.run(
+			sessionId,
+			policy.windows,
+			policy.days,
+		);
 	}
 	/** Persist only after a real mutation. Snapshot revisions remain immutable for branch navigation. */
 	write(session: SessionRef, note: Omit<NoteRevision, "id">): NoteRevision {
-		const db = this.open(true)!;
+		const { db, stmts } = this.open(true)!;
 		const revision = { ...note, id: randomUUID() };
 		db.transaction(() => {
-			this.record(db, session);
-			db.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+			stmts.upsertSession.run(session.id, session.file ?? null, Date.now());
+			stmts.insertNote.run(
 				revision.id,
 				session.id,
 				revision.path,
@@ -119,49 +165,27 @@ export class NotesStore {
 		return revision;
 	}
 	read(id: string): NoteRevision | undefined {
-		const row = this.open()
-			?.prepare<[string], NoteRevision>(
-				"SELECT id, path, text, mode, created_at AS createdAt, updated_at AS updatedAt FROM notes WHERE id = ?",
-			)
-			.get(id);
+		const row = this.open()?.stmts.readNote.get(id);
 		return row ?? undefined;
 	}
 	updateFile(session: SessionRef): void {
 		if (!session.file) return;
-		this.open()
-			?.prepare("UPDATE sessions SET file_path = ? WHERE id = ?")
-			.run(session.file, session.id);
+		this.open()?.stmts.updateFile.run(session.file, session.id);
 	}
 	/** Exact native thread lookup only. The JSONL header and binding remain authoritative. */
 	sessionFile(threadId: string): string | undefined {
-		return (
-			this.open()
-				?.prepare<[string], { file_path: string | null }>(
-					"SELECT file_path FROM sessions WHERE id = ?",
-				)
-				.get(threadId)?.file_path ?? undefined
-		);
+		return this.open()?.stmts.sessionFile.get(threadId)?.file_path ?? undefined;
 	}
 	status(): { sessions: number; revisions: number } {
-		const db = this.open();
-		const count = (table: string) =>
-			(
-				db?.prepare(`SELECT count(*) AS n FROM ${table}`).get() as
-					| { n: number }
-					| undefined
-			)?.n ?? 0;
+		const handle = this.open();
+		if (!handle) return { sessions: 0, revisions: 0 };
 		return {
-			sessions: count("sessions"),
-			revisions: count("notes"),
+			sessions: handle.stmts.countSessions.get()?.n ?? 0,
+			revisions: handle.stmts.countNotes.get()?.n ?? 0,
 		};
 	}
 	sessionFiles(): Record<string, string | null> {
-		const rows =
-			this.open()
-				?.prepare<[], { id: string; file_path: string | null }>(
-					"SELECT id, file_path FROM sessions",
-				)
-				.all() ?? [];
+		const rows = this.open()?.stmts.listSessionFiles.all() ?? [];
 		return Object.fromEntries(rows.map((row) => [row.id, row.file_path]));
 	}
 	prune(activeSessionId: string): {
@@ -169,13 +193,10 @@ export class NotesStore {
 		unknownPaths: number;
 		inaccessible: number;
 	} {
-		const db = this.open();
+		const handle = this.open();
 		const result = { removed: 0, unknownPaths: 0, inaccessible: 0 };
-		if (!db) return result;
-		const sessions = db.prepare("SELECT id, file_path FROM sessions").all() as {
-			id: string;
-			file_path: string | null;
-		}[];
+		if (!handle) return result;
+		const sessions = handle.stmts.listSessionFiles.all();
 		for (const session of sessions) {
 			if (session.id === activeSessionId) continue;
 			if (!session.file_path) {
@@ -187,7 +208,7 @@ export class NotesStore {
 			} catch (error) {
 				// Only missing paths prove deletion. Permission failures and malformed paths do not.
 				if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-					db.prepare("DELETE FROM sessions WHERE id = ?").run(session.id);
+					handle.stmts.deleteSession.run(session.id);
 					result.removed++;
 				} else result.inaccessible++;
 			}
@@ -197,5 +218,6 @@ export class NotesStore {
 	close(): void {
 		this.db?.close();
 		this.db = undefined;
+		this.stmts = undefined;
 	}
 }

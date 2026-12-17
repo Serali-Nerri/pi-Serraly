@@ -12,23 +12,40 @@ function literal(value: unknown, ancestors = new Set<object>()): string {
 	if (typeof value === "number")
 		return Number.isFinite(value) ? String(value) : "unknown";
 	if (typeof value !== "object" || ancestors.has(value)) return "unknown";
-	const next = new Set(ancestors).add(value);
-	if (Array.isArray(value))
-		return `[${value.map((item) => literal(item, next)).join(", ")}]`;
-	if (record(value))
-		return `{ ${Object.entries(value)
-			.map(([name, item]) => `${JSON.stringify(name)}: ${literal(item, next)}`)
-			.join("; ")} }`;
-	return "unknown";
+	ancestors.add(value);
+	try {
+		if (Array.isArray(value))
+			return `[${value.map((item) => literal(item, ancestors)).join(", ")}]`;
+		if (record(value))
+			return `{ ${Object.entries(value)
+				.map(
+					([name, item]) =>
+						`${JSON.stringify(name)}: ${literal(item, ancestors)}`,
+				)
+				.join("; ")} }`;
+		return "unknown";
+	} finally {
+		ancestors.delete(value);
+	}
 }
 
 function combine(types: string[], operator: "|" | "&"): string {
-	const unique = [...new Set(types)];
-	return unique.length
-		? unique.map((type) => `(${type})`).join(` ${operator} `)
-		: operator === "|"
-			? "never"
-			: "unknown";
+	if (types.length === 0) return operator === "|" ? "never" : "unknown";
+	const unique: string[] = [];
+	const seen = new Set<string>();
+	for (let i = 0; i < types.length; i++) {
+		const type = types[i]!;
+		if (operator === "|" && type === "unknown") return "unknown";
+		if (operator === "&" && type === "never") return "never";
+		if (operator === "|" && type === "never") continue;
+		if (operator === "&" && type === "unknown") continue;
+		if (seen.has(type)) continue;
+		seen.add(type);
+		unique.push(type);
+	}
+	if (unique.length === 0) return operator === "|" ? "never" : "unknown";
+	if (unique.length === 1) return unique[0]!;
+	return unique.map((type) => `(${type})`).join(` ${operator} `);
 }
 
 /** Schemas remain runtime admission's authority; unsupported constraints never invent types. */
@@ -39,6 +56,7 @@ class SchemaTypes {
 	>();
 	private readonly root: unknown;
 	private readonly prefix: string;
+	private namedIndex: Map<string, unknown> | undefined;
 	constructor(root: unknown, prefix: string) {
 		this.root = root;
 		this.prefix = prefix;
@@ -81,75 +99,82 @@ class SchemaTypes {
 	}
 
 	private namedReference(name: string): unknown {
-		const visited = new Set<object>();
-		const visit = (value: unknown): unknown => {
-			if (value === null || typeof value !== "object" || visited.has(value))
-				return undefined;
-			visited.add(value);
-			if (
-				record(value) &&
-				(value["$id"] === name ||
-					(typeof value["$anchor"] === "string" &&
-						`#${value["$anchor"]}` === name))
-			)
-				return value;
-			for (const child of Object.values(value)) {
-				const found = visit(child);
-				if (found !== undefined) return found;
-			}
-			return undefined;
-		};
-		return visit(this.root);
+		if (!this.namedIndex) {
+			const index = new Map<string, unknown>();
+			const visited = new Set<object>();
+			const visit = (value: unknown): void => {
+				if (value === null || typeof value !== "object" || visited.has(value))
+					return;
+				visited.add(value);
+				if (record(value)) {
+					if (typeof value["$id"] === "string" && !index.has(value["$id"]))
+						index.set(value["$id"], value);
+					if (
+						typeof value["$anchor"] === "string" &&
+						!index.has(`#${value["$anchor"]}`)
+					)
+						index.set(`#${value["$anchor"]}`, value);
+				}
+				for (const child of Object.values(value)) visit(child);
+			};
+			visit(this.root);
+			this.namedIndex = index;
+		}
+		return this.namedIndex.get(name);
 	}
 
 	private render(schema: unknown, ancestors = new Set<object>()): string {
 		if (schema === false) return "never";
 		if (!record(schema) || ancestors.has(schema)) return "unknown";
-		const next = new Set(ancestors).add(schema);
-		const constraints: string[] = [];
-		if (typeof schema["$ref"] === "string")
-			constraints.push(this.reference(schema["$ref"]));
-		if (Object.hasOwn(schema, "const"))
-			constraints.push(literal(schema["const"]));
-		if (Array.isArray(schema["enum"]))
-			constraints.push(
-				combine(
-					schema["enum"].map((value) => literal(value)),
-					"|",
-				),
-			);
-		for (const keyword of ["anyOf", "oneOf", "allOf"]) {
-			const branches = schema[keyword];
-			if (Array.isArray(branches))
+		ancestors.add(schema);
+		try {
+			const constraints: string[] = [];
+			if (typeof schema["$ref"] === "string")
+				constraints.push(this.reference(schema["$ref"]));
+			if (Object.hasOwn(schema, "const"))
+				constraints.push(literal(schema["const"]));
+			if (Array.isArray(schema["enum"]))
 				constraints.push(
 					combine(
-						branches.map((branch) => this.render(branch, next)),
-						keyword === "allOf" ? "&" : "|",
+						schema["enum"].map((value) => literal(value)),
+						"|",
 					),
 				);
+			for (const keyword of ["anyOf", "oneOf", "allOf"]) {
+				const branches = schema[keyword];
+				if (Array.isArray(branches))
+					constraints.push(
+						combine(
+							branches.map((branch) => this.render(branch, ancestors)),
+							keyword === "allOf" ? "&" : "|",
+						),
+					);
+			}
+			const type = schema["type"];
+			if (Array.isArray(type))
+				constraints.push(
+					combine(
+						type.map((item) => this.typed(item, schema, ancestors)),
+						"|",
+					),
+				);
+			else if (typeof type === "string")
+				constraints.push(this.typed(type, schema, ancestors));
+			else if (
+				record(schema["properties"]) ||
+				Object.hasOwn(schema, "additionalProperties")
+			)
+				constraints.push(this.object(schema, ancestors));
+			else if (
+				Object.hasOwn(schema, "items") ||
+				Array.isArray(schema["prefixItems"])
+			)
+				constraints.push(this.array(schema, ancestors));
+			const rendered = combine(constraints, "&");
+			return schema["nullable"] === true ? `(${rendered}) | null` : rendered;
+		} finally {
+			ancestors.delete(schema);
 		}
-		const type = schema["type"];
-		if (Array.isArray(type))
-			constraints.push(
-				combine(
-					type.map((item) => this.typed(item, schema, next)),
-					"|",
-				),
-			);
-		else if (typeof type === "string")
-			constraints.push(this.typed(type, schema, next));
-		else if (
-			record(schema["properties"]) ||
-			Object.hasOwn(schema, "additionalProperties")
-		)
-			constraints.push(this.object(schema, next));
-		else if (
-			Object.hasOwn(schema, "items") ||
-			Array.isArray(schema["prefixItems"])
-		)
-			constraints.push(this.array(schema, next));
-		const rendered = combine(constraints, "&");
-		return schema["nullable"] === true ? `(${rendered}) | null` : rendered;
 	}
 
 	private typed(
@@ -207,9 +232,15 @@ class SchemaTypes {
 			// TS index signatures also cover named fields; include their types to avoid false rejections.
 			const extra =
 				additional === false ? [] : [this.render(additional, ancestors)];
-			fields.push(
-				`[key: string]: ${combine([...extra, ...patterns.map((pattern) => this.render(pattern, ancestors)), ...propertyTypes], "|")}`,
+			const indexType = combine(
+				[
+					...extra,
+					...patterns.map((pattern) => this.render(pattern, ancestors)),
+					...propertyTypes,
+				],
+				"|",
 			);
+			fields.push(`[key: string]: ${indexType}`);
 		}
 		return fields.length ? `{ ${fields.join("; ")} }` : "Record<string, never>";
 	}
@@ -237,10 +268,22 @@ class SchemaTypes {
 	}
 }
 
+const toolDeclCache = new WeakMap<readonly CodeModeToolDefinition[], string>();
+let lastToolsRef: readonly CodeModeToolDefinition[] | undefined;
+let lastToolsResult: string | undefined;
+
 /** Check schema-backed inputs; untyped nested results stay dynamic, as in Code/Notebook. */
 export function buildTsToolDeclarations(
 	tools: readonly CodeModeToolDefinition[],
 ): string {
+	if (tools === lastToolsRef && lastToolsResult !== undefined)
+		return lastToolsResult;
+	const cached = toolDeclCache.get(tools);
+	if (cached !== undefined) {
+		lastToolsRef = tools;
+		lastToolsResult = cached;
+		return cached;
+	}
 	const declarations: string[] = [];
 	const fields = tools.map((tool, index) => {
 		const hasEmptyDiscovery = "invoke" in tool && tool.discovery === "empty";
@@ -260,8 +303,12 @@ export function buildTsToolDeclarations(
 		if (hasEmptyDiscovery) input += " | Record<string, never>";
 		return `readonly ${JSON.stringify(codeModeGlobalName(tool.name))}: (input${optional ? "?" : ""}: ${input}) => Promise<any>`;
 	});
-	return [
+	const rendered = [
 		...declarations,
 		`declare const tools: { ${fields.join("; ")} };`,
 	].join("\n");
+	toolDeclCache.set(tools, rendered);
+	lastToolsRef = tools;
+	lastToolsResult = rendered;
+	return rendered;
 }

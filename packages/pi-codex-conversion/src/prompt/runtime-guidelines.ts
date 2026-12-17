@@ -1,4 +1,7 @@
-import type { ExecutionMode } from "../adapter/activation/execution-mode.ts";
+import {
+	isNotebookExecutionMode,
+	type ExecutionMode,
+} from "../adapter/activation/execution-mode.ts";
 import type { PiSystemPromptOptions } from "./build-system-prompt.ts";
 
 const PI_DEFAULT_GUIDELINES = new Set([
@@ -41,10 +44,11 @@ export function formatRuntimeGuidelines(
 	if (
 		active.has("exec") &&
 		active.has("wait") &&
-		(executionMode !== "ts" || active.has("notebook"))
+		(!isNotebookExecutionMode(executionMode) || active.has("notebook"))
 	) {
-		const language = executionMode === "ts" ? "TypeScript" : "JavaScript";
-		const shortLanguage = executionMode === "ts" ? "TS" : "JS";
+		const notebook = isNotebookExecutionMode(executionMode);
+		const language = notebook ? "TypeScript" : "JavaScript";
+		const shortLanguage = notebook ? "TS" : "JS";
 		if (executionMode !== "code")
 			add("You may reuse verified bindings.", "Reuse verified bindings only");
 		add(
@@ -55,7 +59,7 @@ export function formatRuntimeGuidelines(
 			`Use ${language} for computation, data transformation, and tool orchestration. Combine related calls and branch or loop on their results. Use text() to show the outcome, a blocker, or a decision needed.`,
 			`${shortLanguage}→compute, transform, orchestrate tools; batch related calls, branch/loop on results; text()→outcome, blocker or decision`,
 		);
-		if (executionMode === "ts") {
+		if (notebook) {
 			add(
 				"Use notebook({}) to manage state. Clean up retained bindings when the task is done.",
 				"State→notebook({}); task done→clean up bindings",

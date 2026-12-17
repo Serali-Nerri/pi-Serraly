@@ -4,6 +4,7 @@ import type {
 	ToolLoadoutChanges,
 } from "@earendil-works/pi-coding-agent";
 import { compile } from "@earendil-works/pi-schema";
+import { compileCachedSchema } from "../../tools/code-mode/tool-input.ts";
 import { missingMcpToolMessage } from "../../tools/code-mode/mcp-tool-recovery.ts";
 import type { ProgrammaticCodeModeToolDefinition } from "../../tools/code-mode/types.ts";
 import { nestedAudioContent } from "./nested-tool-adapter.ts";
@@ -39,9 +40,9 @@ export function createPiCodeModeBridge(pi: ExtensionAPI): {
 				.map((tool) => {
 					const metadata = registered.get(tool.name);
 					const mcp = metadata?.sourceInfo?.path === "builtin:mcp";
-					const argumentsSchema = compile(tool.parameters, {
-						unresolvedRefs: "reject",
-					});
+					const argumentsSchema =
+						compileCachedSchema(tool.parameters) ??
+						compile(tool.parameters, { unresolvedRefs: "reject" });
 					return {
 						name: tool.name,
 						usage: `tools.${tool.name}(args)`,

@@ -24,7 +24,11 @@ function verifyCgroup(budget: number): string {
 	return join("/sys/fs/cgroup", cgroup, "memory.current");
 }
 
-function watchMemory(budget: number): () => number {
+function createMemoryWatchdog(budget: number): {
+	check(): number;
+	start(): void;
+	stop(): void;
+} {
 	const check = () => {
 		const rss = process.memoryUsage.rss();
 		if (!Number.isSafeInteger(rss) || rss <= 0)
@@ -33,19 +37,31 @@ function watchMemory(budget: number): () => number {
 		return rss;
 	};
 	check();
-	// The evaluator is on another thread; synchronous cells cannot block this timer.
-	setInterval(check, 20).unref();
-	return check;
+	let timer: ReturnType<typeof setInterval> | undefined;
+	return {
+		check,
+		start() {
+			if (timer) return;
+			// The evaluator is on another thread; synchronous cells cannot block this timer.
+			timer = setInterval(check, 20);
+			timer.unref();
+		},
+		stop() {
+			if (!timer) return;
+			clearInterval(timer);
+			timer = undefined;
+		},
+	};
 }
 
 const budget = Number(process.argv[2]) * 1024 * 1024;
 const policy = process.argv[3];
 if (!Number.isSafeInteger(budget) || budget <= 0)
 	throw new Error("VM Code process memory budget is invalid");
-let checkMemory: (() => number) | undefined;
+let watchdog: ReturnType<typeof createMemoryWatchdog> | undefined;
 let cgroupMemoryPath: string | undefined;
 if (policy === "cgroup") cgroupMemoryPath = verifyCgroup(budget);
-else if (policy === "watchdog") checkMemory = watchMemory(budget);
+else if (policy === "watchdog") watchdog = createMemoryWatchdog(budget);
 else throw new Error("VM Code process memory policy is missing");
 
 if (!process.connected || !process.send) process.exit(1);
@@ -60,9 +76,13 @@ function send(message: VmProcessMessage): void {
 }
 // This thread stays available to handle parent loss even in a stalled cell.
 process.on("disconnect", () => process.exit());
-process.on("message", (command: VmCommand) => worker.postMessage(command));
+process.on("message", (command: VmCommand) => {
+	if (command.kind === "run") watchdog?.start();
+	worker.postMessage(command);
+});
 worker.on("message", (message: VmMessage) => {
-	const rss = checkMemory?.();
+	const rss = watchdog?.check();
+	if (message.kind === "done") watchdog?.stop();
 	if (message.kind === "bindings") {
 		if (cgroupMemoryPath) {
 			try {

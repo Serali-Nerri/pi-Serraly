@@ -1,6 +1,6 @@
 - Explicit settings actions persist. Destructive retention submenu: browsing inert, Enter applies, Esc cancels.
 - Model scope uses exact Pi provider + model ID rules. Display inherited rules; save only the edited rule to the selected settings file. No session entries.
-- `config-items.ts` dispatches; `config-items-<tab>.ts` builds; `config-items-shared.ts` owns shared controls/types. `/codex` opens General; actions under tabs, no default-tab args or quick toggles.
+- `config-items.ts` dispatches; `config-items-<tab>.ts` builds; `config-items-shared.ts` owns shared controls/types. `/pcc` opens General; actions under tabs, no default-tab args or quick toggles.
 - Open/save immediately, persist synchronously. Live config/tools wait for idle; UI doesn't. Other reloads hide pending edits. Concurrency only for reproduced background writers or realistic overlap. Settings flip: trace source/read lifecycle/draft before race diagnosis.
 - Selected image destination needs global fallback consent. Project control shows effective Off and cannot edit the stored override while blocked. Recovery edits the global file without clearing project settings.
 - `screen/configuration.ts` owns draft/list/submenu flags. Open submenu captures Tab.

@@ -1,7 +1,14 @@
 import { dirname } from "node:path";
 import type { API } from "tsrs/async";
 import type { CallExpression, Node, StringLiteral } from "tsrs/ast";
+import { applyEdits } from "./compiler-ast.ts";
 import type { TsRuntime } from "./runtime.ts";
+
+function wrapCommonJsModule(path: string, rewritten: string): string {
+	const body = rewritten.replace(/^#![^\n]*/, "");
+	// Match Node's wrapper arguments without inserting declarations into user scope or moving strict directives.
+	return `(function(exports, require, module, __filename, __dirname) {\n${body}\n}).call(exports, exports, require("node:module").createRequire(${JSON.stringify(path)}), module, ${JSON.stringify(path)}, ${JSON.stringify(dirname(path))});\n`;
+}
 
 /** Preserve CommonJS source scope while compiling literal relative TypeScript dependencies. */
 export async function relocateCommonJsModule(
@@ -11,6 +18,7 @@ export async function relocateCommonJsModule(
 	source: string,
 	resolveRequire: (specifier: string) => Promise<string>,
 ): Promise<string> {
+	if (!source.includes("require")) return wrapCommonJsModule(path, source);
 	const snapshot = await api.createSnapshot({
 		fileSystem: runtime.fs.createFileSystemLayer([[path, source]]),
 		createPrograms: [
@@ -52,6 +60,7 @@ export async function relocateCommonJsModule(
 			node.forEachChild(walk);
 		}
 		walk(file);
+		if (calls.length === 0) return wrapCommonJsModule(path, source);
 		const symbols = await program
 			.getProject()
 			.checker.getSymbolAtLocation(calls.map(({ call }) => call.expression));
@@ -66,13 +75,7 @@ export async function relocateCommonJsModule(
 				text: JSON.stringify(await resolveRequire(argument.text)),
 			});
 		}
-		let rewritten = source;
-		for (const edit of edits.sort((a, b) => b.start - a.start))
-			rewritten =
-				rewritten.slice(0, edit.start) + edit.text + rewritten.slice(edit.end);
-		rewritten = rewritten.replace(/^#![^\n]*/, "");
-		// Match Node's wrapper arguments without inserting declarations into user scope or moving strict directives.
-		return `(function(exports, require, module, __filename, __dirname) {\n${rewritten}\n}).call(exports, exports, require("node:module").createRequire(${JSON.stringify(path)}), module, ${JSON.stringify(path)}, ${JSON.stringify(dirname(path))});\n`;
+		return wrapCommonJsModule(path, applyEdits(source, edits));
 	} finally {
 		await snapshot.dispose();
 	}

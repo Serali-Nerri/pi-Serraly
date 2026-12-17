@@ -1,5 +1,11 @@
 import { Socket } from "node:net";
-import { object, response } from "./protocol.js";
+import {
+	decodeFrameHeader,
+	encodeFrame,
+	HEADER_BYTES,
+	object,
+	response,
+} from "./protocol.js";
 
 /** Released Core generation 1 framed attachment. Only attach a private helper. */
 export function attachCoreTerminal(
@@ -39,11 +45,7 @@ export function attachCoreTerminal(
 		if (ended) throw new Error("Remote focus connection closed");
 		if (socket.writableLength + payload.length > 1024 * 1024)
 			throw new Error("Remote focus output exceeded its buffer");
-		const header = Buffer.alloc(9);
-		header.writeUInt32LE(ch, 0);
-		header[4] = kind;
-		header.writeUInt32LE(payload.length, 5);
-		socket.write(Buffer.concat([header, payload]));
+		socket.write(encodeFrame(ch, kind, payload));
 	}
 	socket.on("error", fail);
 	socket.on("close", () =>
@@ -79,15 +81,13 @@ export function attachCoreTerminal(
 					),
 				);
 			}
-			while (buffer.length >= 9 && !ended) {
-				const ch = buffer.readUInt32LE(0);
-				const kind = buffer[4];
-				const length = buffer.readUInt32LE(5);
+			while (buffer.length >= HEADER_BYTES && !ended) {
+				const { channel: ch, kind, length } = decodeFrameHeader(buffer);
 				if (length > 1024 * 1024)
 					throw new Error("Remote focus frame exceeds 1 MiB");
-				if (buffer.length < length + 9) return;
-				const payload = buffer.subarray(9, length + 9);
-				buffer = buffer.subarray(length + 9);
+				if (buffer.length < length + HEADER_BYTES) return;
+				const payload = buffer.subarray(HEADER_BYTES, length + HEADER_BYTES);
+				buffer = buffer.subarray(length + HEADER_BYTES);
 				if (ch === 0 && kind === 0) {
 					const result = object(
 						response(object(JSON.parse(payload.toString()))),

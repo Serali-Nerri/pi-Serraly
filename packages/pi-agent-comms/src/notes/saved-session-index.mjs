@@ -27,6 +27,7 @@ export async function findSavedNotesSessions(threadId, agentDir, signal) {
 			: resolve(configured);
 	const paths = new Set();
 	const index = join(dir, "notes-compaction", "notes.sqlite");
+	let indexedPath;
 	try {
 		await stat(index);
 		/** @type {import("node:sqlite").DatabaseSync} */
@@ -48,8 +49,10 @@ export async function findSavedNotesSessions(threadId, agentDir, signal) {
 				const row = db
 					.prepare("SELECT file_path FROM sessions WHERE id = ?")
 					.get(threadId);
-				if (row && typeof row["file_path"] === "string" && row["file_path"])
-					paths.add(row["file_path"]);
+				if (row && typeof row["file_path"] === "string" && row["file_path"]) {
+					indexedPath = row["file_path"];
+					paths.add(indexedPath);
+				}
 			}
 		} finally {
 			db.close();
@@ -61,6 +64,14 @@ export async function findSavedNotesSessions(threadId, agentDir, signal) {
 				"Saved session index is unavailable. Restore access to the Notes index and retry.",
 				{ cause: error },
 			);
+	}
+	if (indexedPath) {
+		try {
+			const info = await stat(indexedPath);
+			if (info.isFile()) return [indexedPath];
+		} catch {
+			// Fall through to scanning sessions/ if the indexed file moved or was removed.
+		}
 	}
 	const sessions = join(dir, "sessions");
 	try {

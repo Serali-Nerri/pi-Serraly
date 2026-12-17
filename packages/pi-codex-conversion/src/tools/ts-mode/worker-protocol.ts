@@ -1,7 +1,14 @@
 import type { RuntimeContentItem } from "../code-mode/types.ts";
 import type { BindingRecipe, PortableState } from "./portable-state.ts";
 
+export interface TsWorkerToolsConfig {
+	toolNames: Record<string, string>;
+	toolMetadata: unknown[];
+	outputHints: Record<string, "command" | "plain-command">;
+}
+
 export interface TsWorkerInput {
+	previousCheckpointCommitted?: boolean;
 	mode?: "live" | "isolated";
 	/** Empty source captures the current heap without replaying or replacing it. */
 	captureOnly?: boolean;
@@ -10,10 +17,8 @@ export interface TsWorkerInput {
 	state: PortableState;
 	javascript: string;
 	bindings: Record<string, BindingRecipe>;
-	toolNames: Record<string, string>;
-	toolMetadata: unknown[];
-	outputHints: Record<string, "command" | "plain-command">;
-	commandFormatter: string;
+	toolsVersion: number;
+	tools?: TsWorkerToolsConfig;
 	maxStateBytes: number;
 }
 export type TsWorkerCommand =
@@ -29,10 +34,12 @@ export type TsWorkerMessage =
 			name: string;
 			input: unknown;
 	  }
-	| { kind: "done"; state: PortableState }
+	| { kind: "done"; state: PortableState; stateBytes?: Uint8Array }
 	| {
 			kind: "live-done";
 			state: PortableState;
+			stateBytes?: Uint8Array;
+			unchanged?: boolean;
 			skipped: { name: string; reason: string }[];
 			sourceStarted: boolean;
 			error?: string;

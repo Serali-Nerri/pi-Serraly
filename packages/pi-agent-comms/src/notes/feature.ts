@@ -7,7 +7,7 @@ import type {
 import type { CommsFeature } from "../guidance.js";
 import type { OpenSettings } from "../settings-navigation.js";
 import { commsSettingsPath } from "../settings-file.js";
-import { createNotesRuntime, type NotesRuntime } from "./index.js";
+import type { NotesRuntime } from "./index.js";
 import {
 	admitSessionCleanup,
 	previousCleanupFailure,
@@ -20,10 +20,7 @@ import {
 	notesDataDir,
 	writeSettings,
 } from "./settings.js";
-import {
-	createNotesSettings,
-	type NotesSettingsOwner,
-} from "./settings-command.js";
+import type { NotesSettingsOwner } from "./settings-command.js";
 import type { NotesStore } from "./store.js";
 
 /** Dormant sessions need only settings; saved continuity still owns its history cuts. */
@@ -107,7 +104,12 @@ export function createNotesFeature(
 		if (loading) return loading;
 		loading = (async () => {
 			if (closed) throw new Error("Session changed; reopen Notes settings");
-			runtime = await createNotesRuntime(pi, await ensureStore());
+			const [{ createNotesRuntime }, openedStore] = await Promise.all([
+				import("./index.js"),
+				ensureStore(),
+			]);
+			if (closed) throw new Error("Session changed; reopen Notes settings");
+			runtime = await createNotesRuntime(pi, openedStore);
 			if (closed) throw new Error("Session changed; reopen Notes settings");
 			await runtime.start(ctx, settings);
 			return runtime;
@@ -137,9 +139,13 @@ export function createNotesFeature(
 		ctx: ExtensionCommandContext,
 		initial: "notes" | "roles" = "notes",
 	) => {
+		const [{ createNotesSettings }, openedStore] = await Promise.all([
+			import("./settings-command.js"),
+			ensureStore(),
+		]);
 		return createNotesSettings(
 			owner,
-			await ensureStore(),
+			openedStore,
 			commsSettingsPath(),
 			Boolean(openSettings),
 		)(ctx, initial);

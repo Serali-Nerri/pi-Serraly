@@ -13,7 +13,12 @@ export async function runCodeModeToolWithHooks(
 	dispatchViaPi?: true,
 ): Promise<unknown> {
 	let call: CodeModeToolCompletionCall | undefined;
-	if (context.completion) {
+	const completionFn = context.completion as
+		| (NonNullable<ToolExecutionContext["completion"]> & {
+				hasSubscribers?: () => boolean;
+		  })
+		| undefined;
+	if (completionFn && completionFn.hasSubscribers?.() !== false) {
 		try {
 			if (!context.toolCallId || !context.extensionContext)
 				throw new Error("Nested tool completion context is unavailable");

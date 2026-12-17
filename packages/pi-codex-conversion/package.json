@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-codex-conversion",
-  "version": "5.4.3",
+  "version": "5.5.0",
   "description": "Codex-oriented tools and prompts for Pi",
   "type": "module",
   "repository": {
@@ -121,12 +121,15 @@
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.10.0",
-    "@howaboua/pi-codex-wire": "0.1.1",
+    "@howaboua/pi-codex-wire": "0.2.0",
     "acorn": "8.19.0",
     "proxy-from-env": "2.1.0",
     "smol-toml": "1.9.1",
     "undici": "8.14.0",
     "web-tree-sitter": "0.27.2"
+  },
+  "optionalDependencies": {
+    "psychoscript": "0.20.0"
   },
   "engines": {
     "node": ">=24.0.0"

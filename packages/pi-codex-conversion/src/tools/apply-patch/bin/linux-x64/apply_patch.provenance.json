@@ -3,15 +3,14 @@
   "source": {
     "repository": "openai/codex",
     "revision": "83086188ae0614bd882818ff1aa23f3194962012",
-    "inputsSha256": "f2c61bbe22ca70a08acf2c5cc4d70d45804cdb3a87ced7478f7bca86f32ca31c"
+    "inputsSha256": "660cc9fe242b7e144da449c7277477057bfd0c377db10b7610ab1c5b08fda3e8"
   },
   "binary": {
-    "sha256": "b3879d3d15f55b4e6d5a1e121dd6ce3592c32da5e9e3ca877101d226db436eeb"
+    "sha256": "cd7fe84bbd935d680065d7f063e6a425f25386b9275cc464c9d05bdf36868a5c"
   },
   "build": {
     "target": "x86_64-unknown-linux-gnu",
-    "host": "aarch64-apple-darwin",
-    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
-    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)"
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)"
   }
 }

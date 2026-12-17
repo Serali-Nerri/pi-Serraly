@@ -22,6 +22,14 @@ export class HistorySearch {
 	private excluded = new Set<string>();
 	private indexing: Promise<void> | undefined;
 	private generation = 0;
+	private scopeSequence = 0;
+	private lastScope:
+		| {
+				sessionId: string;
+				token: number;
+				items: readonly SearchItem[];
+		  }
+		| undefined;
 	private pending = new Map<
 		number,
 		{
@@ -132,22 +140,38 @@ export class HistorySearch {
 	): Promise<void> {
 		signal?.throwIfAborted();
 		if (!this.isEnabled(sessionId)) return;
-		const removeIds = excludedIds?.filter((id) => !this.excluded.has(id)) ?? [];
-		if (excludedIds) this.excluded = new Set(excludedIds);
+		const removeIds: string[] = [];
+		if (excludedIds) {
+			for (let i = 0; i < excludedIds.length; i++) {
+				const id = excludedIds[i]!;
+				if (!this.excluded.has(id)) {
+					removeIds.push(id);
+					this.excluded.add(id);
+				}
+			}
+		}
 		for (const id of removeIds) this.indexed.delete(id);
-		const changed = items.filter((item) => {
+		const changed: SearchItem[] = [];
+		for (let i = 0; i < items.length; i++) {
+			const item = items[i]!;
 			const existing = this.indexed.get(item.item_id);
-			return (
-				!existing || (existing !== item && existing.content !== item.content)
-			);
-		});
+			if (
+				!existing ||
+				(existing !== item && existing.content !== item.content)
+			) {
+				changed.push(item);
+			}
+		}
 		if (!changed.length && !removeIds.length) {
 			// Cache hits still yield: consecutive tool turns must not monopolize
 			// the UI through an uninterrupted chain of resolved promises.
 			await (this.indexing ?? setImmediate());
 			return;
 		}
-		for (const item of changed) this.indexed.set(item.item_id, item);
+		for (const item of changed) {
+			this.indexed.set(item.item_id, item);
+			this.excluded.delete(item.item_id);
+		}
 		const generation = this.generation;
 		const previous = this.indexing;
 		const work = (async () => {
@@ -218,18 +242,78 @@ export class HistorySearch {
 		signal?.throwIfAborted();
 		if (session !== this.sessionId)
 			throw new Error("History session changed; retry the query");
-		const ids = await this.request(
-			{
-				action: "search",
-				sessionId,
-				ids: items.map((item) => item.item_id),
-				match: words.map((word) => `"${word}"`).join(" AND "),
-				limit,
-				recentFirst,
-			},
-			signal,
-		);
+		const match = words.map((word) => `"${word}"`).join(" AND ");
+		let reuseScope =
+			this.lastScope?.sessionId === sessionId &&
+			this.lastScope.items.length === items.length;
+		if (reuseScope && this.lastScope) {
+			const prev = this.lastScope.items;
+			for (let i = 0; i < items.length; i++) {
+				if (items[i] !== prev[i]) {
+					reuseScope = false;
+					break;
+				}
+			}
+		}
+		let ids: string[] | PruneResult | null;
+		if (reuseScope && this.lastScope) {
+			ids = await this.request(
+				{
+					action: "search",
+					sessionId,
+					scopeToken: this.lastScope.token,
+					match,
+					limit,
+					recentFirst,
+				},
+				signal,
+			);
+			if (ids === null) {
+				const token = ++this.scopeSequence;
+				this.lastScope = { sessionId, token, items: items.slice() };
+				ids = await this.request(
+					{
+						action: "search",
+						sessionId,
+						ids: items.map((item) => item.item_id),
+						scopeToken: token,
+						match,
+						limit,
+						recentFirst,
+					},
+					signal,
+				);
+			}
+		} else {
+			const token = ++this.scopeSequence;
+			this.lastScope = { sessionId, token, items: items.slice() };
+			ids = await this.request(
+				{
+					action: "search",
+					sessionId,
+					ids: items.map((item) => item.item_id),
+					scopeToken: token,
+					match,
+					limit,
+					recentFirst,
+				},
+				signal,
+			);
+		}
 		if (!Array.isArray(ids)) throw new Error(UNAVAILABLE);
+		if (!ids.length) return [];
+		if (ids.length <= 32 && items.length > 128) {
+			const wanted = new Set(ids);
+			const matched = new Map<string, T>();
+			for (let i = 0; i < items.length; i++) {
+				const item = items[i]!;
+				if (wanted.has(item.item_id)) {
+					matched.set(item.item_id, item);
+					if (matched.size === wanted.size) break;
+				}
+			}
+			return ids.map((id) => matched.get(id)!);
+		}
 		const scope = new Map(items.map((item) => [item.item_id, item]));
 		return ids.map((id) => scope.get(id)!);
 	}
@@ -259,6 +343,7 @@ export class HistorySearch {
 		this.pending.clear();
 		this.indexed.clear();
 		this.excluded.clear();
+		this.lastScope = undefined;
 		this.indexing = undefined;
 		if (worker) void worker.terminate();
 	}

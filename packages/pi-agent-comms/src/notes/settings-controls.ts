@@ -129,7 +129,7 @@ export function createNotesSettingsControls(
 				id: "taskBoundaryReminder",
 				label: "Task-boundary reminder",
 				description:
-					"Remind the agent to start a fresh window between tasks once usage reaches this threshold. Only for windows larger than 272k tokens. Set taskBoundaryReminder in the notes settings JSON for a custom token count (0 disables).",
+					"At this token count, remind the agent to save notes and start a fresh window when switching focus or finishing work. Set taskBoundaryReminder in the notes settings JSON for a custom token count (0 disables).",
 				currentValue: taskBoundaryLabel(settings.taskBoundaryReminder),
 				values: TASK_BOUNDARY_PRESETS.map(taskBoundaryLabel),
 			},

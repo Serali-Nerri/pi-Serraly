@@ -9,8 +9,8 @@ export interface VmTool {
 
 export interface VmInput {
 	source: string;
-	tools: VmTool[];
-	store: Record<string, string>;
+	tools?: VmTool[];
+	store?: Record<string, string>;
 }
 
 export type VmCommand =

@@ -26,11 +26,13 @@ export async function startTsCompiler(
 	if (windows) args.push("--useCaseSensitiveFileNames=false");
 	else args.push("--pipe", directory);
 	// Keep the notebook's optimized compiler policy; an explicit user environment wins.
-	const command = process.execPath;
-	const commandArgs = [runtime.launcher, ...args];
+	// Spawn the native tsrs executable directly when resolved to skip the Node trampoline.
+	const command = runtime.executable ?? process.execPath;
+	const commandArgs = runtime.executable ? args : [runtime.launcher, ...args];
 	const processOptions = {
 		cwd: options.cwd,
 		env: { ...process.env, TSRS_FAST: process.env["TSRS_FAST"] ?? "1" },
+		windowsHide: true,
 	};
 	// tsrs' synchronous Windows pipe handle cannot service concurrent async reads and writes.
 	const stdioCompiler = windows
@@ -126,6 +128,7 @@ export async function startTsCompiler(
 	try {
 		await bridge?.listen();
 		const deadline = performance.now() + 15_000;
+		let backoffMs = 2;
 		while (true) {
 			if (failure) throw failure;
 			if (child.exitCode !== null || child.signalCode !== null)
@@ -142,7 +145,8 @@ export async function startTsCompiler(
 					performance.now() >= deadline
 				)
 					throw error;
-				await setTimeout(10);
+				await setTimeout(backoffMs);
+				backoffMs = Math.min(10, backoffMs + 2);
 				api = new runtime.api.API({ pipe });
 			}
 		}

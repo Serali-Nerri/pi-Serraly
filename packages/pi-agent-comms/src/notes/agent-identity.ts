@@ -1,4 +1,8 @@
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { hasEntryPrefix } from "./entry-prefix.js";
+import type {
+	ExtensionContext,
+	SessionEntry,
+} from "@earendil-works/pi-coding-agent";
 
 export const CONTEXT_AGENT_ENTRY = "codex-context-agent";
 
@@ -24,10 +28,12 @@ export type ContextAgentBinding = Omit<
 export const CONTEXT_AGENT_PATTERN =
 	"^/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$";
 
+const CONTEXT_AGENT_REGEX = new RegExp(CONTEXT_AGENT_PATTERN);
+const CANONICAL_THREAD_ID_REGEX =
+	/^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/;
+
 export function isContextAgentName(value: unknown): value is string {
-	return (
-		typeof value === "string" && new RegExp(CONTEXT_AGENT_PATTERN).test(value)
-	);
+	return typeof value === "string" && CONTEXT_AGENT_REGEX.test(value);
 }
 
 export function canonicalAgentName(threadId: string): string {
@@ -36,7 +42,7 @@ export function canonicalAgentName(threadId: string): string {
 			"Pi session ID root conflicts with the legacy /root reference; start a session with another ID",
 		);
 	const name = `/${threadId}`;
-	if (!/^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(threadId))
+	if (!CANONICAL_THREAD_ID_REGEX.test(threadId))
 		throw new Error("Invalid Pi session identity");
 	return name;
 }
@@ -101,20 +107,63 @@ export function parseContextAgentBinding(input: unknown): ContextAgentBinding {
 	};
 }
 
+const agentIdentities = new WeakMap<
+	SessionEntry,
+	{
+		threadId: string;
+		entries: SessionEntry[];
+		identity: ContextAgentIdentity | undefined;
+	}
+>();
+
 export function contextAgentIdentity(
 	ctx: Pick<ExtensionContext, "sessionManager">,
 ): ContextAgentIdentity {
 	const threadId = ctx.sessionManager.getSessionId();
+	const entries = ctx.sessionManager.getEntries();
 	let identity: ContextAgentIdentity | undefined;
+	const first = entries[0];
+	const cached = first && agentIdentities.get(first);
 	// Identity belongs to the session, not its active branch. Forks get a new identity.
-	for (const entry of ctx.sessionManager.getEntries()) {
-		if (entry.type !== "custom" || entry.customType !== CONTEXT_AGENT_ENTRY)
-			continue;
-		const value = entry.data as Partial<ContextAgentIdentity> | undefined;
-		if (value?.threadId !== threadId) continue;
-		if (identity)
-			throw new Error("Conflicting persisted Codex context identities");
-		identity = { ...parseContextAgentBinding(value), threadId };
+	if (
+		cached &&
+		cached.threadId === threadId &&
+		hasEntryPrefix(entries, cached.entries)
+	) {
+		identity = cached.identity;
+		if (entries.length > cached.entries.length) {
+			for (let i = cached.entries.length; i < entries.length; i++) {
+				const entry = entries[i]!;
+				if (entry.type !== "custom" || entry.customType !== CONTEXT_AGENT_ENTRY)
+					continue;
+				const value = entry.data as Partial<ContextAgentIdentity> | undefined;
+				if (value?.threadId !== threadId) continue;
+				if (identity)
+					throw new Error("Conflicting persisted Codex context identities");
+				identity = { ...parseContextAgentBinding(value), threadId };
+			}
+			for (let i = cached.entries.length; i < entries.length; i++) {
+				cached.entries.push(entries[i]!);
+			}
+			cached.identity = identity;
+		}
+	} else {
+		for (let i = 0; i < entries.length; i++) {
+			const entry = entries[i]!;
+			if (entry.type !== "custom" || entry.customType !== CONTEXT_AGENT_ENTRY)
+				continue;
+			const value = entry.data as Partial<ContextAgentIdentity> | undefined;
+			if (value?.threadId !== threadId) continue;
+			if (identity)
+				throw new Error("Conflicting persisted Codex context identities");
+			identity = { ...parseContextAgentBinding(value), threadId };
+		}
+		if (first)
+			agentIdentities.set(first, {
+				threadId,
+				entries: entries.slice(),
+				identity,
+			});
 	}
 	return canonicalContextIdentity(
 		identity ?? {

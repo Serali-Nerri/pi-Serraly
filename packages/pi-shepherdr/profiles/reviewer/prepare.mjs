@@ -1,24 +1,43 @@
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 
 const GIT_TIMEOUT_MS = 10_000;
 
 function runGit(cwd, args) {
-	const result = spawnSync("git", args, {
-		cwd,
-		encoding: "utf8",
-		maxBuffer: 1024 * 1024,
-		timeout: GIT_TIMEOUT_MS,
+	return new Promise((resolve, reject) => {
+		execFile(
+			"git",
+			args,
+			{
+				cwd,
+				encoding: "utf8",
+				maxBuffer: 1024 * 1024,
+				timeout: GIT_TIMEOUT_MS,
+			},
+			(error, stdout, stderr) => {
+				if (error) {
+					if (typeof error.code === "number" && !error.killed) {
+						resolve({
+							code: error.code,
+							stderr: (stderr ?? "").trim(),
+							stdout: (stdout ?? "").trim(),
+						});
+						return;
+					}
+					reject(error);
+					return;
+				}
+				resolve({
+					code: 0,
+					stderr: (stderr ?? "").trim(),
+					stdout: (stdout ?? "").trim(),
+				});
+			},
+		);
 	});
-	if (result.error) throw result.error;
-	return {
-		code: result.status ?? 1,
-		stderr: result.stderr.trim(),
-		stdout: result.stdout.trim(),
-	};
 }
 
-function gitString(cwd, args) {
-	const result = runGit(cwd, args);
+async function gitString(cwd, args) {
+	const result = await runGit(cwd, args);
 	if (result.code !== 0) {
 		throw new Error(
 			result.stderr ||
@@ -29,19 +48,9 @@ function gitString(cwd, args) {
 	return result.stdout;
 }
 
-function gitStringOrUndefined(cwd, args) {
-	const result = runGit(cwd, args);
+async function gitStringOrUndefined(cwd, args) {
+	const result = await runGit(cwd, args);
 	return result.code === 0 ? result.stdout : undefined;
-}
-
-function hasLocalBranch(cwd, branch) {
-	const result = runGit(cwd, [
-		"rev-parse",
-		"--verify",
-		"--quiet",
-		`refs/heads/${branch}`,
-	]);
-	return result.code === 0 && Boolean(result.stdout);
 }
 
 function selectBaseBranch(current, branches) {
@@ -63,60 +72,85 @@ function selectBaseBranch(current, branches) {
 	return current;
 }
 
-function resolveBaseRef(cwd, branch) {
-	if (runGit(cwd, ["check-ref-format", "--branch", branch]).code !== 0) {
+async function resolveBaseRef(cwd, branch) {
+	if (
+		(await runGit(cwd, ["check-ref-format", "--branch", branch])).code !== 0
+	) {
 		throw new Error(`base is not a valid branch name: ${branch}`);
 	}
 	const refs =
 		branch.startsWith("refs/heads/") || branch.startsWith("refs/remotes/")
 			? [branch]
 			: [`refs/heads/${branch}`, `refs/remotes/${branch}`];
-	for (const ref of refs) {
-		const result = runGit(cwd, [
-			"rev-parse",
-			"--verify",
-			"--quiet",
-			`${ref}^{commit}`,
-		]);
-		if (result.code === 0 && result.stdout) return ref;
+	const results = await Promise.all(
+		refs.map((ref) =>
+			runGit(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]),
+		),
+	);
+	for (let index = 0; index < refs.length; index += 1) {
+		const result = results[index];
+		if (result.code === 0 && result.stdout) return refs[index];
 	}
 	throw new Error(`base branch does not exist locally: ${branch}`);
 }
 
-function automaticBaseRef(root, current) {
+async function readLocalBaseRefs(root) {
+	const output = await gitString(root, [
+		"for-each-ref",
+		"--format=%(refname:short)\t%(upstream:trackshort)\t%(upstream)",
+		"refs/heads/dev",
+		"refs/heads/main",
+		"refs/heads/master",
+	]);
+	const refs = new Map();
+	if (!output) return refs;
+	for (const line of output.split("\n")) {
+		if (!line) continue;
+		const [name, tracking = "", upstream = ""] = line.split("\t");
+		if (name) refs.set(name, { tracking, upstream });
+	}
+	return refs;
+}
+
+function automaticBaseRefFrom(current, localRefs) {
 	const branch = selectBaseBranch(current, {
-		dev: hasLocalBranch(root, "dev"),
-		main: hasLocalBranch(root, "main"),
-		master: hasLocalBranch(root, "master"),
+		dev: localRefs.has("dev"),
+		main: localRefs.has("main"),
+		master: localRefs.has("master"),
 	});
 	if (!branch) return undefined;
 	const local = `refs/heads/${branch}`;
-	const [tracking, upstream] = gitString(root, [
-		"for-each-ref",
-		"--format=%(upstream:trackshort) %(upstream)",
-		local,
-	]).split(" ");
+	const info = localRefs.get(branch);
 	// Only "<" (strictly behind) allows a fast-forward without losing local work.
-	return tracking === "<" ? upstream : local;
+	return info?.tracking === "<" && info.upstream ? info.upstream : local;
 }
 
-function collectReviewContext(cwd, requestedBase) {
-	const root = gitString(cwd, ["rev-parse", "--show-toplevel"]);
-	const current = gitString(root, ["branch", "--show-current"]);
-	const baseRef = requestedBase
-		? resolveBaseRef(root, requestedBase)
-		: automaticBaseRef(root, current);
+async function collectReviewContext(root, requestedBase) {
+	const [current, status, baseRef] = requestedBase
+		? await Promise.all([
+				gitString(root, ["branch", "--show-current"]),
+				gitString(root, ["status", "--short", "--untracked-files=all"]),
+				resolveBaseRef(root, requestedBase),
+			])
+		: await Promise.all([
+				gitString(root, ["branch", "--show-current"]),
+				gitString(root, ["status", "--short", "--untracked-files=all"]),
+				readLocalBaseRefs(root),
+			]).then(([curr, st, localRefs]) => [
+				curr,
+				st,
+				automaticBaseRefFrom(curr, localRefs),
+			]);
 	const base =
 		requestedBase ?? baseRef?.replace(/^refs\/(heads|remotes)\//, "");
-	const status = gitString(root, [
-		"status",
-		"--short",
-		"--untracked-files=all",
-	]);
 	if (!baseRef) {
 		return { root, current: current || "HEAD", scope: "current-state", status };
 	}
-	const mergeBase = gitStringOrUndefined(root, ["merge-base", baseRef, "HEAD"]);
+	const mergeBase = await gitStringOrUndefined(root, [
+		"merge-base",
+		baseRef,
+		"HEAD",
+	]);
 	if (!mergeBase && requestedBase) {
 		throw new Error(`base branch ${requestedBase} has no merge base with HEAD`);
 	}
@@ -129,7 +163,12 @@ function collectReviewContext(cwd, requestedBase) {
 			...(base ? { base } : {}),
 		};
 	}
-	const diff = runGit(root, ["diff", "--quiet", mergeBase]);
+	const [diff, resolvedCurrent] = await Promise.all([
+		runGit(root, ["diff", "--quiet", mergeBase]),
+		current
+			? Promise.resolve(current)
+			: gitString(root, ["rev-parse", "--short", "HEAD"]),
+	]);
 	if (diff.code !== 0 && diff.code !== 1) {
 		throw new Error(
 			diff.stderr ||
@@ -138,7 +177,7 @@ function collectReviewContext(cwd, requestedBase) {
 	}
 	return {
 		root,
-		current: current || gitString(root, ["rev-parse", "--short", "HEAD"]),
+		current: resolvedCurrent,
 		scope: diff.code === 1 || status ? "base-diff" : "latest-commit",
 		status,
 		...(base ? { base } : {}),
@@ -150,18 +189,19 @@ function safeStatus(value) {
 	return value.replaceAll("</git_status>", "&lt;/git_status&gt;");
 }
 
-export function prepare(input) {
+export async function prepare(input) {
 	if (input.local === false) {
 		return input.base
 			? `Review base: ${input.base}\n\n${input.message}`
 			: input.message;
 	}
-	if (runGit(input.cwd, ["rev-parse", "--show-toplevel"]).code !== 0) {
+	const top = await runGit(input.cwd, ["rev-parse", "--show-toplevel"]);
+	if (top.code !== 0 || !top.stdout) {
 		return input.base
 			? `Review base: ${input.base}\n\n${input.message}`
 			: input.message;
 	}
-	const review = collectReviewContext(input.cwd, input.base);
+	const review = await collectReviewContext(top.stdout, input.base);
 	return [
 		"Review context:",
 		`Repository root: ${review.root}`,

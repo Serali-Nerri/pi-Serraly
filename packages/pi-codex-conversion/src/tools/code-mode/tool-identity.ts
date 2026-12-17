@@ -1,21 +1,30 @@
 import type { CodeModeToolDefinition, CodeModeToolIdentity } from "./types.ts";
 
 const DEFAULT_TOOL_NAMESPACE = "functions";
+const VALID_IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const globalNameCache = new Map<string, string>();
 
 export function codeModeGlobalName(toolKey: string): string {
-	let identifier = "";
-	let index = 0;
-	for (const character of toolKey) {
-		const valid =
-			character === "_" ||
-			character === "$" ||
-			(index === 0
-				? /[A-Za-z]/.test(character)
-				: /[A-Za-z0-9]/.test(character));
-		identifier += valid ? character : "_";
-		index += 1;
+	if (!toolKey) return "_";
+	const cached = globalNameCache.get(toolKey);
+	if (cached !== undefined) return cached;
+	let identifier: string;
+	if (VALID_IDENT_RE.test(toolKey)) {
+		identifier = toolKey;
+	} else {
+		const first = toolKey.charCodeAt(0);
+		const firstValid =
+			(first >= 65 && first <= 90) ||
+			(first >= 97 && first <= 122) ||
+			first === 95 ||
+			first === 36;
+		identifier =
+			(firstValid ? toolKey[0]! : "_") +
+			toolKey.slice(1).replace(/[^A-Za-z0-9_$]/g, "_");
 	}
-	return identifier || "_";
+	if (globalNameCache.size >= 4096) globalNameCache.clear();
+	globalNameCache.set(toolKey, identifier);
+	return identifier;
 }
 
 export function translateCodeModeUsage(

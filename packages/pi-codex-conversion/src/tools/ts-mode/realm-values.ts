@@ -35,108 +35,188 @@ export class RealmValues {
 			return Reflect.construct(constructor, args);
 		};
 		const copy = (value: unknown): unknown => {
-			if (typeof value === "symbol")
+			if (value === null || value === undefined) return value;
+			const kind = typeof value;
+			if (
+				kind === "string" ||
+				kind === "number" ||
+				kind === "boolean" ||
+				kind === "bigint"
+			)
+				return value;
+			if (kind === "symbol")
 				throw new Error(
 					"Symbols cannot be copied into a TS cell; use plain data instead",
 				);
-			if (
-				value === null ||
-				(typeof value !== "object" && typeof value !== "function")
-			)
-				return value;
-			if (typeof value === "function")
+			if (kind === "function")
 				throw new Error(
 					"Functions cannot be copied into a TS cell; use plain data instead",
 				);
+			const obj = value as object;
+			if (seen.has(obj)) return seen.get(obj);
+			if (Array.isArray(obj)) {
+				const len = obj.length;
+				const arr = create("Array", [len]) as unknown[];
+				seen.set(obj, arr);
+				let ownIndexCount = 0;
+				for (let i = 0; i < len; i++) {
+					if (Object.hasOwn(obj, i)) {
+						ownIndexCount++;
+						arr[i] = copy(obj[i]);
+					}
+				}
+				const keys = Object.keys(obj);
+				if (keys.length !== ownIndexCount) {
+					const target = arr as unknown as Record<string, unknown>;
+					for (let i = 0; i < keys.length; i++) {
+						const key = keys[i]!;
+						const idx = Number(key);
+						if (
+							Number.isInteger(idx) &&
+							idx >= 0 &&
+							idx < len &&
+							String(idx) === key
+						)
+							continue;
+						const copied = copy(Reflect.get(obj, key));
+						if (key === "__proto__") {
+							Object.defineProperty(target, key, {
+								value: copied,
+								enumerable: true,
+								writable: true,
+								configurable: true,
+							});
+						} else {
+							target[key] = copied;
+						}
+					}
+				}
+				return arr;
+			}
+			const proto: unknown = Object.getPrototypeOf(obj);
 			if (
-				types.isSharedArrayBuffer(value) ||
-				types.isWeakMap(value) ||
-				types.isWeakSet(value) ||
-				types.isPromise(value)
+				types.isSharedArrayBuffer(obj) ||
+				types.isWeakMap(obj) ||
+				types.isWeakSet(obj) ||
+				types.isPromise(obj)
 			)
 				throw new Error(
 					"This value cannot be copied into a TS cell; use settled plain data or ordinary containers instead",
 				);
-			if (seen.has(value)) return seen.get(value);
 			let result: object;
-			if (types.isMap(value)) {
+			if (proto === Object.prototype || proto === null) {
+				result = proto === null ? Object.create(null) : create("Object", []);
+				seen.set(obj, result);
+				const target = result as Record<string, unknown>;
+				const source = obj as Record<string, unknown>;
+				for (const key in source) {
+					if (!Object.hasOwn(source, key)) continue;
+					const copied = copy(source[key]);
+					if (key === "__proto__") {
+						Object.defineProperty(target, key, {
+							value: copied,
+							enumerable: true,
+							writable: true,
+							configurable: true,
+						});
+					} else {
+						target[key] = copied;
+					}
+				}
+				return result;
+			}
+			if (types.isMap(obj)) {
 				result = create("Map", []);
-				seen.set(value, result);
-				for (const [key, item] of value)
+				seen.set(obj, result);
+				for (const [key, item] of obj)
 					Map.prototype.set.call(result, copy(key), copy(item));
 				return result;
 			}
-			if (types.isSet(value)) {
+			if (types.isSet(obj)) {
 				result = create("Set", []);
-				seen.set(value, result);
-				for (const item of value) Set.prototype.add.call(result, copy(item));
+				seen.set(obj, result);
+				for (const item of obj) Set.prototype.add.call(result, copy(item));
 				return result;
 			}
-			if (types.isArrayBuffer(value)) {
-				result = create("ArrayBuffer", [value.byteLength]);
-				seen.set(value, result);
+			if (types.isArrayBuffer(obj)) {
+				result = create("ArrayBuffer", [obj.byteLength]);
+				seen.set(obj, result);
 				if (!types.isArrayBuffer(result))
 					throw new Error("TS could not receive binary data");
-				new Uint8Array(result).set(new Uint8Array(value));
+				new Uint8Array(result).set(new Uint8Array(obj));
 				return result;
 			}
-			if (ArrayBuffer.isView(value)) {
-				const buffer = copy(value.buffer);
+			if (ArrayBuffer.isView(obj)) {
+				if (Buffer.isBuffer(obj)) {
+					if (!types.isArrayBuffer(obj.buffer))
+						throw new Error(
+							"Shared buffers cannot be copied into a TS cell; use a fixed ArrayBuffer instead",
+						);
+					// Isolate Node's pooled 8 KiB Buffer slab: copy only the Buffer's slice.
+					const sliceBuffer = create("ArrayBuffer", [obj.byteLength]);
+					if (!types.isArrayBuffer(sliceBuffer))
+						throw new Error("TS could not receive binary data");
+					new Uint8Array(sliceBuffer).set(
+						new Uint8Array(obj.buffer, obj.byteOffset, obj.byteLength),
+					);
+					result = Buffer.from(sliceBuffer, 0, obj.byteLength);
+					seen.set(obj, result);
+					return result;
+				}
+				const buffer = copy(obj.buffer);
 				if (!types.isArrayBuffer(buffer))
 					throw new Error(
 						"Shared buffers cannot be copied into a TS cell; use a fixed ArrayBuffer instead",
 					);
-				if (Buffer.isBuffer(value))
-					result = Buffer.from(buffer, value.byteOffset, value.byteLength);
-				else if (types.isDataView(value))
-					result = create("DataView", [
-						buffer,
-						value.byteOffset,
-						value.byteLength,
-					]);
+				if (types.isDataView(obj))
+					result = create("DataView", [buffer, obj.byteOffset, obj.byteLength]);
 				else {
-					const name = Object.prototype.toString.call(value).slice(8, -1);
+					const name = Object.prototype.toString.call(obj).slice(8, -1);
 					result = create(name, [
 						buffer,
-						value.byteOffset,
-						Reflect.get(value, "length"),
+						obj.byteOffset,
+						Reflect.get(obj, "length"),
 					]);
 				}
-				seen.set(value, result);
+				seen.set(obj, result);
 				return result;
 			}
-			if (types.isDate(value)) result = create("Date", [value.getTime()]);
-			else if (types.isRegExp(value)) {
-				result = create("RegExp", [value.source, value.flags]);
-				Reflect.set(result, "lastIndex", value.lastIndex);
-			} else if (types.isNativeError(value)) {
-				const name = ERROR_NAMES.has(value.name) ? value.name : "Error";
+			if (types.isDate(obj)) result = create("Date", [obj.getTime()]);
+			else if (types.isRegExp(obj)) {
+				result = create("RegExp", [obj.source, obj.flags]);
+				Reflect.set(result, "lastIndex", obj.lastIndex);
+			} else if (types.isNativeError(obj)) {
+				const name = ERROR_NAMES.has(obj.name) ? obj.name : "Error";
 				result = create(
 					name,
-					name === "AggregateError" ? [[], value.message] : [value.message],
+					name === "AggregateError" ? [[], obj.message] : [obj.message],
 				);
-				seen.set(value, result);
+				seen.set(obj, result);
 				for (const key of ["name", "message", "stack", "cause", "errors"])
-					if (Object.hasOwn(value, key))
+					if (Object.hasOwn(obj, key))
 						Object.defineProperty(result, key, {
-							value: copy(Reflect.get(value, key)),
+							value: copy(Reflect.get(obj, key)),
 							writable: true,
 							configurable: true,
 						});
-			} else
-				result = Array.isArray(value)
-					? create("Array", [value.length])
-					: Object.getPrototypeOf(value) === null
-						? Object.create(null)
-						: create("Object", []);
-			seen.set(value, result);
-			for (const key of Object.keys(value))
-				Object.defineProperty(result, key, {
-					value: copy(Reflect.get(value, key)),
-					enumerable: true,
-					writable: true,
-					configurable: true,
-				});
+			} else {
+				result = create("Object", []);
+			}
+			seen.set(obj, result);
+			const target = result as Record<string, unknown>;
+			for (const key of Object.keys(obj)) {
+				const copied = copy(Reflect.get(obj, key));
+				if (key === "__proto__") {
+					Object.defineProperty(target, key, {
+						value: copied,
+						enumerable: true,
+						writable: true,
+						configurable: true,
+					});
+				} else {
+					target[key] = copied;
+				}
+			}
 			return result;
 		};
 		return copy(value);

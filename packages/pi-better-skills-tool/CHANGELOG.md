@@ -1,5 +1,11 @@
 # @howaboua/pi-better-skills-tool
 
+## 0.0.19
+
+- Pi now loads precompiled, minified JavaScript from npm instead of transpiling TypeScript at startup.
+
+  - Skill discovery and lookup avoid scanning the same package directories repeatedly.
+
 ## 0.0.18
 
 - Clarified session-start skill loading guidance and updated Code Mode integration for Codex Conversion 5.3.

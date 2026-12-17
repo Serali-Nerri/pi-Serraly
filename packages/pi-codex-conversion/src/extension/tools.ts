@@ -39,6 +39,7 @@ export function registerCodexTools(
 		});
 		pi.registerTool({
 			...createExecCommandTool(runtime.tracker, runtime.sessions, {
+				compact: config.prompt.heavySystemPromptOverwrite,
 				...renderOptions(config),
 				showOutputWhenCollapsed: true,
 			}),
@@ -46,6 +47,7 @@ export function registerCodexTools(
 		});
 		pi.registerTool({
 			...createWriteStdinTool(runtime.sessions, {
+				compact: config.prompt.heavySystemPromptOverwrite,
 				showOutputWhenCollapsed: true,
 			}),
 			...coreLoadout,

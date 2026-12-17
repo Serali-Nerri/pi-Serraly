@@ -1,5 +1,11 @@
 # @howaboua/pi-agent-comms
 
+## 0.2.2
+
+- Task boundary reminders now work on any context window, with new 64k and 128k presets. They show usage against actual capacity and prompt the agent to save missing or stale checkpoints. Reminders remain off by default.
+- Notes and History open and search faster in long sessions, especially after repeated note edits or context rollovers.
+- Agent Comms does less work at startup and between turns. The Board viewer skips unchanged updates.
+
 ## 0.2.1
 
 - Pi now loads precompiled, minified JavaScript from npm instead of transpiling TypeScript at startup.

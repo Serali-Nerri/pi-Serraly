@@ -8,6 +8,10 @@ import {
 	ResponsesInputCarriers,
 	toResponsesDeveloperItem,
 } from "@howaboua/pi-codex-wire/developer-carriers";
+import {
+	isNotebookExecutionMode,
+	isStatefulExecutionMode,
+} from "../adapter/activation/execution-mode.ts";
 import { syncAdapter } from "../adapter/activation/activation.ts";
 import {
 	isAdapterRuntime,
@@ -26,6 +30,7 @@ import {
 	TS_NOTEBOOK_TOOL_NAMES,
 } from "../adapter/activation/tool-set.ts";
 import { getPiCodexRuntimeShell } from "../adapter/prompt/runtime-shell.ts";
+import { initializeBashParser } from "../shell/bash.ts";
 import type { CodeModeRegistration } from "../tools/code-mode/tools.ts";
 import { mcpServerBindingLookup } from "../tools/code-mode/mcp-server-tools.ts";
 import type { CodexExtensionRuntime } from "./runtime.ts";
@@ -76,8 +81,10 @@ export function createCodexTurnLifecycle(
 		messages: readonly AgentMessage[],
 	): Promise<boolean> => {
 		const kind = resolveAdapterRuntimePlanForState(ctx, state).kind;
-		if (kind !== "ts" && kind !== "vm") return Promise.resolve(false);
-		const required = kind === "ts" ? TS_NOTEBOOK_TOOL_NAMES : EXEC_TOOL_NAMES;
+		if (!isStatefulExecutionMode(kind)) return Promise.resolve(false);
+		const required = isNotebookExecutionMode(kind)
+			? TS_NOTEBOOK_TOOL_NAMES
+			: EXEC_TOOL_NAMES;
 		const selectedTools = pi.getActiveTools();
 		if (!required.every((name) => selectedTools.includes(name)))
 			return Promise.resolve(false);
@@ -99,6 +106,7 @@ export function createCodexTurnLifecycle(
 			if (plan.kind !== state.bindingStatus?.kind)
 				state.bindingStatus = undefined;
 			if (!isAdapterRuntime(plan)) return;
+			await initializeBashParser();
 			prepareCodexSystemPrompt(event.systemPromptOptions, {
 				shell: getPiCodexRuntimeShell(ctx),
 				executionMode: plan.kind,
@@ -124,23 +132,17 @@ export function createCodexTurnLifecycle(
 					ctx,
 					findEffectiveNativeCheckpoint(event.messages, ctx),
 				);
-				await recordCodexContextBriefings(
-					pi,
-					ctx,
-					undefined,
-					runtime.projectContextMessages(ctx, event.messages),
-				);
 				let messages = runtime.projectContextMessages(ctx, event.messages);
+				const leafBeforeBriefings = ctx.sessionManager.getLeafId();
+				await recordCodexContextBriefings(pi, ctx, undefined, messages);
+				if (ctx.sessionManager.getLeafId() !== leafBeforeBriefings)
+					messages = runtime.projectContextMessages(ctx, event.messages);
 				const catalog = isAdapterRuntime(plan)
 					? codeMode.getTools(ctx)
 					: undefined;
 				if (
 					catalog &&
-					recordCodeModeToolkit(
-						pi,
-						ctx,
-						messages,
-						catalog,
+					recordCodeModeToolkit(pi, ctx, messages, catalog, () =>
 						codeMode.getPromptTools(ctx),
 					)
 				)
@@ -159,10 +161,17 @@ export function createCodexTurnLifecycle(
 				)
 					messages = runtime.projectContextMessages(ctx, event.messages);
 				// Runtime shell state follows the admitted conversation and other notices, never the static prefix.
-				if (shells.recordBriefing(ctx, messages))
+				if (
+					shells.recordBriefing(
+						ctx,
+						messages,
+						state.config.prompt.heavySystemPromptOverwrite,
+					)
+				)
 					messages = runtime.projectContextMessages(ctx, event.messages);
-				const required =
-					plan.kind === "ts" ? TS_NOTEBOOK_TOOL_NAMES : EXEC_TOOL_NAMES;
+				const required = isNotebookExecutionMode(plan.kind)
+					? TS_NOTEBOOK_TOOL_NAMES
+					: EXEC_TOOL_NAMES;
 				messages = projectCodeModeMcpSections(
 					messages,
 					catalog &&

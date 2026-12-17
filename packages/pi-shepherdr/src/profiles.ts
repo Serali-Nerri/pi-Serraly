@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import {
 	cp,
 	mkdir,
@@ -81,11 +81,31 @@ function optionalBoolean(value: unknown, field: string): boolean | undefined {
 	return value;
 }
 
-function readProfileFile(name: string, directory: string): ProfileFile {
-	const path = join(directory, "profile.json");
+interface CachedProfileFile {
+	mtimeMs: number;
+	size: number;
+	parsed: ProfileFile;
+}
+
+interface CachedProfile {
+	profileMtimeMs: number;
+	profileSize: number;
+	promptPath: string | undefined;
+	promptMtimeMs: number | undefined;
+	promptSize: number | undefined;
+	preparePath: string | undefined;
+	prepareMtimeMs: number | undefined;
+	prepareSize: number | undefined;
+	profile: AgentProfile;
+}
+
+const profileFileCache = new Map<string, CachedProfileFile>();
+const profileCache = new Map<string, CachedProfile>();
+
+function parseProfileJson(name: string, raw: string): ProfileFile {
 	let parsed: ProfileFile;
 	try {
-		parsed = JSON.parse(readFileSync(path, "utf8")) as ProfileFile;
+		parsed = JSON.parse(raw) as ProfileFile;
 	} catch (error) {
 		throw new Error(
 			`invalid ${name} profile: ${error instanceof Error ? error.message : String(error)}`,
@@ -112,7 +132,52 @@ function readProfileFile(name: string, directory: string): ProfileFile {
 	return parsed;
 }
 
-// Code/Notebook wait classification is synchronous; read live policy, not a cache.
+function readProfileFile(name: string, directory: string): ProfileFile {
+	const path = join(directory, "profile.json");
+	let metadata;
+	try {
+		metadata = statSync(path);
+	} catch (error) {
+		profileFileCache.delete(path);
+		throw new Error(
+			`invalid ${name} profile: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+	const cached = profileFileCache.get(path);
+	if (
+		cached &&
+		cached.mtimeMs === metadata.mtimeMs &&
+		cached.size === metadata.size
+	) {
+		return cached.parsed;
+	}
+	let raw: string;
+	try {
+		raw = readFileSync(path, "utf8");
+	} catch (error) {
+		profileFileCache.delete(path);
+		throw new Error(
+			`invalid ${name} profile: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+	const parsed = parseProfileJson(name, raw);
+	profileFileCache.set(path, {
+		mtimeMs: metadata.mtimeMs,
+		size: metadata.size,
+		parsed,
+	});
+	return parsed;
+}
+
+function cloneProfile(profile: AgentProfile): AgentProfile {
+	return {
+		...profile,
+		accepts: [...profile.accepts],
+		piArgs: [...profile.piArgs],
+	};
+}
+
+// Code/Notebook wait classification is synchronous; stat mtimeMs keeps policy live.
 export function loadAgentProfileBlocking(name: string): boolean | undefined {
 	if (!PROFILE_NAME.test(name))
 		throw new Error(`invalid agent profile: ${name}`);
@@ -124,7 +189,81 @@ async function readProfile(
 	name: string,
 	directory: string,
 ): Promise<AgentProfile> {
-	const parsed = readProfileFile(name, directory);
+	const path = join(directory, "profile.json");
+	let profileStat;
+	try {
+		profileStat = await stat(path);
+	} catch (error) {
+		profileCache.delete(directory);
+		profileFileCache.delete(path);
+		throw new Error(
+			`invalid ${name} profile: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+	const cached = profileCache.get(directory);
+	if (
+		cached &&
+		cached.profileMtimeMs === profileStat.mtimeMs &&
+		cached.profileSize === profileStat.size
+	) {
+		let valid = true;
+		if (cached.promptPath) {
+			try {
+				const promptStat = await stat(cached.promptPath);
+				if (
+					!promptStat.isFile() ||
+					promptStat.mtimeMs !== cached.promptMtimeMs ||
+					promptStat.size !== cached.promptSize
+				) {
+					valid = false;
+				}
+			} catch {
+				valid = false;
+			}
+		}
+		if (valid && cached.preparePath) {
+			try {
+				const prepareStat = await stat(cached.preparePath);
+				if (
+					!prepareStat.isFile() ||
+					prepareStat.mtimeMs !== cached.prepareMtimeMs ||
+					prepareStat.size !== cached.prepareSize
+				) {
+					valid = false;
+				}
+			} catch {
+				valid = false;
+			}
+		}
+		if (valid) return cloneProfile(cached.profile);
+	}
+
+	let parsed: ProfileFile;
+	const cachedFile = profileFileCache.get(path);
+	if (
+		cachedFile &&
+		cachedFile.mtimeMs === profileStat.mtimeMs &&
+		cachedFile.size === profileStat.size
+	) {
+		parsed = cachedFile.parsed;
+	} else {
+		let raw: string;
+		try {
+			raw = await readFile(path, "utf8");
+		} catch (error) {
+			profileCache.delete(directory);
+			profileFileCache.delete(path);
+			throw new Error(
+				`invalid ${name} profile: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+		parsed = parseProfileJson(name, raw);
+		profileFileCache.set(path, {
+			mtimeMs: profileStat.mtimeMs,
+			size: profileStat.size,
+			parsed,
+		});
+	}
 	const blocking = optionalBoolean(parsed.blocking, `${name}.blocking`);
 	const shareContext = optionalBoolean(
 		parsed.share_context,
@@ -142,13 +281,19 @@ async function readProfile(
 		? resolve(directory, promptPath)
 		: undefined;
 	const prepare = preparePath ? resolve(directory, preparePath) : undefined;
-	if (resolvedPromptPath && !(await stat(resolvedPromptPath)).isFile()) {
+	const promptStat = resolvedPromptPath
+		? await stat(resolvedPromptPath)
+		: undefined;
+	if (promptStat && !promptStat.isFile()) {
+		profileCache.delete(directory);
 		throw new Error(`${name}.prompt is not a file`);
 	}
-	if (prepare && !(await stat(prepare)).isFile()) {
+	const prepareStat = prepare ? await stat(prepare) : undefined;
+	if (prepareStat && !prepareStat.isFile()) {
+		profileCache.delete(directory);
 		throw new Error(`${name}.prepare is not a file`);
 	}
-	return {
+	const profile: AgentProfile = {
 		name,
 		description,
 		model,
@@ -168,6 +313,18 @@ async function readProfile(
 			: {}),
 		...(prepare ? { prepare } : {}),
 	};
+	profileCache.set(directory, {
+		profileMtimeMs: profileStat.mtimeMs,
+		profileSize: profileStat.size,
+		promptPath: resolvedPromptPath,
+		promptMtimeMs: promptStat?.mtimeMs,
+		promptSize: promptStat?.size,
+		preparePath: prepare,
+		prepareMtimeMs: prepareStat?.mtimeMs,
+		prepareSize: prepareStat?.size,
+		profile,
+	});
+	return cloneProfile(profile);
 }
 
 function hasCode(error: unknown, ...codes: string[]): boolean {

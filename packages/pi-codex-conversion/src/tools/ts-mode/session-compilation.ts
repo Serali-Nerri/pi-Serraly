@@ -5,7 +5,6 @@ import {
 	formatCodeModeToolContract,
 	isCodeModeToolListed,
 } from "../code-mode/execution-prompt.ts";
-import { commandOutputFormatterSource } from "../code-mode/command-output.ts";
 import { codeModeGlobalName } from "../code-mode/tool-identity.ts";
 import type { CodeModeToolDefinition } from "../code-mode/types.ts";
 import type { ExecutionClientOptions } from "../execution/runtime.ts";
@@ -18,7 +17,25 @@ import {
 } from "./imports.ts";
 import type { BindingRecipe, PortableState } from "./portable-state.ts";
 import { buildTsToolDeclarations } from "./tool-declarations.ts";
-import { tsGlobalDeclarations, type TsWorkerInput } from "./worker-protocol.ts";
+import {
+	tsGlobalDeclarations,
+	type TsWorkerInput,
+	type TsWorkerToolsConfig,
+} from "./worker-protocol.ts";
+
+const RESERVED_BINDINGS = new Set([
+	"tools",
+	"text",
+	"image",
+	"audio",
+	"content",
+	"generatedImage",
+	"notify",
+	"store",
+	"load",
+	"ALL_TOOLS",
+	"exit",
+]);
 
 /** Session compiler and import authority; resetting the heap does not close the compiler. */
 export class TsSessionCompilation {
@@ -27,6 +44,21 @@ export class TsSessionCompilation {
 	private readonly liveSourceModules = new Map<string, string>();
 	private compiler: TsCompiler | undefined;
 	private runtime: TsRuntime | undefined;
+	private baselineCache:
+		| {
+				bindingsRef: Record<string, BindingRecipe>;
+				declarations: string;
+				imports: string[];
+		  }
+		| undefined;
+	private toolsCache:
+		| {
+				toolsRef: readonly CodeModeToolDefinition[];
+				version: number;
+				config: TsWorkerToolsConfig;
+		  }
+		| undefined;
+	private nextToolsVersion = 0;
 
 	constructor(options: ExecutionClientOptions) {
 		this.options = options;
@@ -49,9 +81,11 @@ export class TsSessionCompilation {
 			"sessions",
 			randomUUID(),
 		);
+		this.baselineCache = undefined;
 	}
 	clearSourceModules(): void {
 		this.liveSourceModules.clear();
+		this.baselineCache = undefined;
 	}
 	async closeCompiler(): Promise<void> {
 		const compiler = this.compiler;
@@ -83,6 +117,58 @@ export class TsSessionCompilation {
 		});
 	}
 
+	private async baselineInfo(
+		compiler: TsCompiler,
+		bindings: Record<string, BindingRecipe>,
+	): Promise<{ declarations: string; imports: string[] }> {
+		if (this.baselineCache?.bindingsRef === bindings) {
+			return {
+				declarations: this.baselineCache.declarations,
+				imports: this.baselineCache.imports,
+			};
+		}
+		const values = Object.values(bindings);
+		const declarations = values.length
+			? values.map((binding) => binding.declaration).join("\n")
+			: "";
+		const imports = declarations
+			? await this.scanImports(compiler, declarations)
+			: [];
+		this.baselineCache = { bindingsRef: bindings, declarations, imports };
+		return { declarations, imports };
+	}
+
+	private getToolsConfig(tools: readonly CodeModeToolDefinition[]): {
+		version: number;
+		config: TsWorkerToolsConfig;
+	} {
+		if (this.toolsCache?.toolsRef === tools) {
+			return {
+				version: this.toolsCache.version,
+				config: this.toolsCache.config,
+			};
+		}
+		const version = ++this.nextToolsVersion;
+		const config: TsWorkerToolsConfig = {
+			toolNames: Object.fromEntries(
+				tools.map((tool) => [codeModeGlobalName(tool.name), tool.name]),
+			),
+			toolMetadata: tools.filter(isCodeModeToolListed).map((tool) => ({
+				name: codeModeGlobalName(tool.name),
+				description: formatCodeModeToolContract(tool),
+			})),
+			outputHints: Object.fromEntries(
+				tools.flatMap((tool) =>
+					"textOutput" in tool && tool.textOutput
+						? [[tool.name, tool.textOutput]]
+						: [],
+				),
+			),
+		};
+		this.toolsCache = { toolsRef: tools, version, config };
+		return { version, config };
+	}
+
 	async compile(
 		source: string,
 		start: PortableState,
@@ -93,21 +179,26 @@ export class TsSessionCompilation {
 	): Promise<TsWorkerInput> {
 		const compiler = await this.requireCompiler(signal);
 		importsOptions.compiler = compiler;
-		const baselineDeclarations = Object.values(start.bindings)
-			.map((binding) => binding.declaration)
-			.join("\n");
-		const imports = await resolveTsImports(
-			await this.scanImports(compiler, `${baselineDeclarations}\n${source}`),
-			importsOptions,
-		);
+		const baseline = await this.baselineInfo(compiler, start.bindings);
+		const sourceImports =
+			source.includes("import") || source.includes("export")
+				? await this.scanImports(compiler, source)
+				: [];
+		const allSpecifiers =
+			baseline.imports.length === 0
+				? sourceImports
+				: sourceImports.length === 0
+					? baseline.imports
+					: [...baseline.imports, ...sourceImports];
+		const imports = await resolveTsImports(allSpecifiers, importsOptions);
 		signal.throwIfAborted();
 		const compiled = await compiler
 			.compile({
 				source,
 				mode: isolated ? "isolated" : "live",
-				baselineDeclarations,
+				baselineDeclarations: baseline.declarations,
 				globalsDeclaration: `${tsGlobalDeclarations(start.bindings)}\n${buildTsToolDeclarations(tools)}`,
-				...imports,
+				moduleResolutions: imports.moduleResolutions,
 			})
 			.catch((error) => {
 				throw this.compilerFailure(error);
@@ -122,24 +213,10 @@ export class TsSessionCompilation {
 					.join("\n"),
 			);
 		signal.throwIfAborted();
-		const bindings: Record<string, BindingRecipe> = { ...start.bindings };
+		const bindings: Record<string, BindingRecipe> =
+			compiled.bindings.length > 0 ? { ...start.bindings } : start.bindings;
 		for (const binding of compiled.bindings) {
-			if (
-				binding.name.startsWith("__") ||
-				[
-					"tools",
-					"text",
-					"image",
-					"audio",
-					"content",
-					"generatedImage",
-					"notify",
-					"store",
-					"load",
-					"ALL_TOOLS",
-					"exit",
-				].includes(binding.name)
-			)
+			if (binding.name.startsWith("__") || RESERVED_BINDINGS.has(binding.name))
 				throw new Error(
 					`TS binding ${binding.name} is reserved; choose another name`,
 				);
@@ -187,26 +264,14 @@ export class TsSessionCompilation {
 		bindings: Record<string, BindingRecipe>,
 		tools: CodeModeToolDefinition[],
 	): TsWorkerInput {
+		const { version, config } = this.getToolsConfig(tools);
 		return {
 			mode: "live",
 			state,
 			javascript: "",
 			bindings,
-			toolNames: Object.fromEntries(
-				tools.map((tool) => [codeModeGlobalName(tool.name), tool.name]),
-			),
-			toolMetadata: tools.filter(isCodeModeToolListed).map((tool) => ({
-				name: codeModeGlobalName(tool.name),
-				description: formatCodeModeToolContract(tool),
-			})),
-			outputHints: Object.fromEntries(
-				tools.flatMap((tool) =>
-					"textOutput" in tool && tool.textOutput
-						? [[tool.name, tool.textOutput]]
-						: [],
-				),
-			),
-			commandFormatter: commandOutputFormatterSource,
+			toolsVersion: version,
+			tools: config,
 			maxStateBytes: (this.options.maxHeapMiB * 1024 * 1024) / 8,
 		};
 	}
@@ -257,20 +322,24 @@ export class TsSessionCompilation {
 				);
 		}
 		const compiler = await this.requireCompiler();
-		const baselineDeclarations = Object.values(state.bindings)
-			.map((binding) => binding.declaration)
-			.join("\n");
-		const imports = await resolveTsImports(
-			await this.scanImports(compiler, baselineDeclarations),
-			{ ...this.importOptions, compiler },
-		);
-		const result = await compiler.compile({
+		const baseline = await this.baselineInfo(compiler, state.bindings);
+		const imports = await resolveTsImports(baseline.imports, {
+			...this.importOptions,
+			compiler,
+		});
+		const contentOccupied = Object.hasOwn(state.bindings, "content");
+		const audioOccupied =
+			Object.hasOwn(state.bindings, "audio") &&
+			state.bindings["audio"]?.kind !== "type";
+		const result = await compiler.check({
 			source: `const __checkpointData = await ${checkpoint.snapshot}(${name}); const __checkpointValue: typeof ${name} = await ${checkpoint.restore}(__checkpointData);`,
-			baselineDeclarations,
+			baselineDeclarations: baseline.declarations,
+			contentOccupied,
+			audioOccupied,
 			globalsDeclaration:
 				tsGlobalDeclarations(state.bindings) +
 				"\ndeclare const tools: Record<string, unknown>;",
-			...imports,
+			moduleResolutions: imports.moduleResolutions,
 		});
 		if (!result.ok)
 			throw new Error(
@@ -278,22 +347,26 @@ export class TsSessionCompilation {
 			);
 	}
 	async validateDeclarations(state: PortableState): Promise<void> {
-		const baselineDeclarations = Object.values(state.bindings)
-			.map((binding) => binding.declaration)
-			.join("\n");
-		if (!baselineDeclarations) return;
 		const compiler = await this.requireCompiler();
-		const imports = await resolveTsImports(
-			await this.scanImports(compiler, baselineDeclarations),
-			{ ...this.importOptions, compiler },
-		);
-		const result = await compiler.compile({
+		const baseline = await this.baselineInfo(compiler, state.bindings);
+		if (!baseline.declarations) return;
+		const imports = await resolveTsImports(baseline.imports, {
+			...this.importOptions,
+			compiler,
+		});
+		const contentOccupied = Object.hasOwn(state.bindings, "content");
+		const audioOccupied =
+			Object.hasOwn(state.bindings, "audio") &&
+			state.bindings["audio"]?.kind !== "type";
+		const result = await compiler.check({
 			source: "",
-			baselineDeclarations,
+			baselineDeclarations: baseline.declarations,
+			contentOccupied,
+			audioOccupied,
 			globalsDeclaration:
 				tsGlobalDeclarations(state.bindings) +
 				"\ndeclare const tools: Record<string, unknown>;",
-			...imports,
+			moduleResolutions: imports.moduleResolutions,
 		});
 		if (!result.ok)
 			throw new Error(

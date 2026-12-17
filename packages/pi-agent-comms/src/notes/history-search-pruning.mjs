@@ -1,43 +1,89 @@
-import { open } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { StringDecoder } from "node:string_decoder";
 
-/** @typedef {{file:string; sessionId:string; generation:string; size:number; surviving:Set<string>; excluded:Set<string>}} PrunedHistory */
+/** @typedef {{pruned:false; file:string; sessionId:string; dev:bigint; ino:bigint; size:bigint; mtimeNs:bigint; ctimeNs:bigint}} UnprunedCache */
+/** @typedef {{pruned:true; file:string; sessionId:string; generation:string; byteSize:number; dev:bigint; ino:bigint; size:bigint; mtimeNs:bigint; ctimeNs:bigint; surviving:Set<string>; excluded:Set<string>}} PrunedHistory */
+/** @typedef {UnprunedCache | PrunedHistory} PruningCache */
 
 /** The live SessionManager still contains old text until restart. Read the committed
  * source so later indexing, settings toggles and /reload cannot resurrect its terms.
  */
 export function createHistoryPruning() {
-	/** @type {PrunedHistory | undefined} */
+	/** @type {PruningCache | undefined} */
 	let cached;
 	const empty = () => false;
 	/** @param {import("./sqlite.mjs").Database} db
 	 * @param {string} sessionId
 	 * @param {string | undefined} file
-	 * @returns {Promise<(id:string) => boolean>}
+	 * @returns {Promise<{excluded:(id:string) => boolean; modified:boolean}>}
 	 */
 	return async (db, sessionId, file) => {
-		if (!file) return empty;
+		if (!file) return { excluded: empty, modified: false };
+		let initialStat;
+		try {
+			initialStat = await stat(file, { bigint: true });
+		} catch (error) {
+			// A new Pi session may not have flushed its first message yet.
+			if (error instanceof Error && "code" in error && error.code === "ENOENT")
+				return { excluded: empty, modified: false };
+			throw error;
+		}
+		if (
+			cached &&
+			cached.file === file &&
+			cached.sessionId === sessionId &&
+			cached.dev === initialStat.dev &&
+			cached.ino === initialStat.ino &&
+			cached.size === initialStat.size &&
+			cached.mtimeNs === initialStat.mtimeNs &&
+			cached.ctimeNs === initialStat.ctimeNs
+		) {
+			return {
+				excluded: cached.pruned ? exclusion(cached) : empty,
+				modified: false,
+			};
+		}
 		let input;
 		try {
 			input = await open(file, "r");
 		} catch (error) {
-			// A new Pi session may not have flushed its first message yet.
 			if (error instanceof Error && "code" in error && error.code === "ENOENT")
-				return empty;
+				return { excluded: empty, modified: false };
 			throw error;
 		}
 		try {
-			const { size } = await input.stat();
-			if (!size) return empty;
-			let header;
-			for await (const entry of records(input, 0, size)) {
-				header = entry;
-				break;
+			const info = await input.stat({ bigint: true });
+			const byteSize = Number(info.size);
+			if (!byteSize) {
+				cached = {
+					pruned: false,
+					file,
+					sessionId,
+					dev: info.dev,
+					ino: info.ino,
+					size: info.size,
+					mtimeNs: info.mtimeNs,
+					ctimeNs: info.ctimeNs,
+				};
+				return { excluded: empty, modified: false };
 			}
+			const header = await readFirstRecord(input, byteSize);
 			if (header?.type !== "session" || header.id !== sessionId)
 				throw new Error("History source identity changed");
 			const marker = header.notesPruning;
-			if (marker === undefined) return empty;
+			if (marker === undefined) {
+				cached = {
+					pruned: false,
+					file,
+					sessionId,
+					dev: info.dev,
+					ino: info.ino,
+					size: info.size,
+					mtimeNs: info.mtimeNs,
+					ctimeNs: info.ctimeNs,
+				};
+				return { excluded: empty, modified: false };
+			}
 			if (
 				marker?.version !== 1 ||
 				marker.sessionId !== sessionId ||
@@ -45,27 +91,41 @@ export function createHistoryPruning() {
 			)
 				throw new Error("Invalid history pruning marker");
 			const previous =
-				cached?.file === file &&
+				cached?.pruned &&
+				cached.file === file &&
 				cached.sessionId === sessionId &&
 				cached.generation === marker.generation &&
-				cached.size <= size
+				cached.byteSize <= byteSize
 					? cached
 					: undefined;
 			const incremental = previous !== undefined;
-			if (previous?.size === size) return exclusion(previous);
+			if (previous?.byteSize === byteSize) {
+				previous.dev = info.dev;
+				previous.ino = info.ino;
+				previous.size = info.size;
+				previous.mtimeNs = info.mtimeNs;
+				previous.ctimeNs = info.ctimeNs;
+				return { excluded: exclusion(previous), modified: false };
+			}
 			/** @type {PrunedHistory} */
 			const source = previous ?? {
+				pruned: true,
 				file,
 				sessionId,
 				generation: marker.generation,
-				size: 0,
+				byteSize: 0,
+				dev: info.dev,
+				ino: info.ino,
+				size: info.size,
+				mtimeNs: info.mtimeNs,
+				ctimeNs: info.ctimeNs,
 				surviving: new Set(),
 				excluded: new Set(),
 			};
 			// A failed suffix scan invalidates mutated cache sets. Ordinary appends
 			// scan only their suffix, not the full session or every indexed document.
 			cached = undefined;
-			for await (const entry of records(input, source.size, size)) {
+			for await (const entry of records(input, source.byteSize, byteSize)) {
 				if (!incremental && entry.type === "session") continue;
 				if (typeof entry.id !== "string" || source.surviving.has(entry.id))
 					throw new Error("Invalid history source entry identity");
@@ -79,8 +139,14 @@ export function createHistoryPruning() {
 				)
 					source.excluded.add(entry.id);
 			}
-			source.size = size;
+			source.byteSize = byteSize;
+			source.dev = info.dev;
+			source.ino = info.ino;
+			source.size = info.size;
+			source.mtimeNs = info.mtimeNs;
+			source.ctimeNs = info.ctimeNs;
 			const excluded = exclusion(source);
+			let modified = false;
 			if (!incremental) {
 				const removeTerms = db.prepare(
 					"DELETE FROM history_terms WHERE rowid = ?",
@@ -97,20 +163,52 @@ export function createHistoryPruning() {
 						if (!excluded(row.item_id)) continue;
 						removeTerms.run(row.id);
 						removeDocument.run(row.id);
+						modified = true;
 					}
 				}).immediate();
 			}
 			cached = source;
-			return excluded;
+			return { excluded, modified };
 		} finally {
 			await input.close();
 		}
 	};
 }
 
+/** Read only the first JSONL line without allocating a 64KB buffer on unpruned sessions.
+ * @param {import("node:fs/promises").FileHandle} input
+ * @param {number} size
+ */
+async function readFirstRecord(input, size) {
+	const chunkSize = Math.min(4096, size);
+	const buffer = Buffer.allocUnsafe(chunkSize);
+	const decoder = new StringDecoder("utf8");
+	let pending = "";
+	for (let position = 0; position < size;) {
+		const { bytesRead } = await input.read(
+			buffer,
+			0,
+			Math.min(buffer.length, size - position),
+			position,
+		);
+		if (!bytesRead)
+			throw new Error("History source changed during reconciliation");
+		position += bytesRead;
+		pending += decoder.write(buffer.subarray(0, bytesRead));
+		const end = pending.indexOf("\n");
+		if (end >= 0) return JSON.parse(pending.slice(0, end));
+	}
+	pending += decoder.end();
+	if (pending.length)
+		throw new Error(
+			"History source has an incomplete record; retry after the turn completes",
+		);
+	return undefined;
+}
+
 /** @param {import("node:fs/promises").FileHandle} input @param {number} start @param {number} size */
 async function* records(input, start, size) {
-	const buffer = Buffer.alloc(64 * 1024);
+	const buffer = Buffer.allocUnsafe(64 * 1024);
 	const decoder = new StringDecoder("utf8");
 	let pending = "";
 	for (let position = start; position < size;) {

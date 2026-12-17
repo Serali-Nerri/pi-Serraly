@@ -1,7 +1,11 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { isPreferredToolkitModel } from "../prompt/model-support.ts";
 import type { CodexConversionConfig } from "./config.ts";
-import type { ExecutionMode } from "./execution-mode.ts";
+import {
+	executionModeIssue,
+	isNotebookExecutionMode,
+	type ExecutionMode,
+} from "./execution-mode.ts";
 import { getModelScopeOverride } from "./model-scope.ts";
 import type { AdapterState } from "./state.ts";
 import {
@@ -19,6 +23,7 @@ interface RuntimePlanBase {
 export interface InactiveRuntimePlan extends RuntimePlanBase {
 	kind: "inactive";
 	missingToolNames?: string[];
+	modeIssue?: string;
 	toolNames: [];
 	autoReasoning: false;
 }
@@ -52,6 +57,15 @@ export function resolveAdapterRuntimePlan(
 	const base = { ownedToolNames: ALL_CODEX_ADAPTER_TOOL_NAMES };
 	if (!active)
 		return { ...base, kind: "inactive", toolNames: [], autoReasoning: false };
+	const modeIssue = executionModeIssue(kind);
+	if (modeIssue)
+		return {
+			...base,
+			kind: "inactive",
+			toolNames: [],
+			autoReasoning: false,
+			modeIssue,
+		};
 	const supportsMidConvoEffort = Boolean(
 		(model.compat as { supportsMidConvoEffort?: boolean } | undefined)
 			?.supportsMidConvoEffort,
@@ -59,7 +73,11 @@ export function resolveAdapterRuntimePlan(
 	return {
 		...base,
 		kind,
-		toolNames: [...(kind === "ts" ? TS_NOTEBOOK_TOOL_NAMES : EXEC_TOOL_NAMES)],
+		toolNames: [
+			...(isNotebookExecutionMode(kind)
+				? TS_NOTEBOOK_TOOL_NAMES
+				: EXEC_TOOL_NAMES),
+		],
 		nestedToolNames: NESTED_ADAPTER_TOOL_NAMES,
 		autoReasoning:
 			config.tools.autoReasoning && model.reasoning && supportsMidConvoEffort,

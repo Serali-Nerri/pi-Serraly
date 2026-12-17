@@ -1,5 +1,4 @@
 import { isUtf8 } from "node:buffer";
-import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -345,35 +344,6 @@ const nativeMagic = {
 	win32: ["4d5a"],
 };
 
-// Existing PCC apply_patch binaries only. Rebuild with --remap-path-prefix
-// and retire the matching entries when publishing clean binaries.
-const applyPatchPathDebt = new Map([
-	[
-		"darwin-arm64/apply_patch",
-		"09979026e1c8cdbd3095352bc541bc0fa9b4a4eb631c21549b493b8d92661ac2",
-	],
-	[
-		"darwin-x64/apply_patch",
-		"5433e4f7ce9e50298110274ad6e2ce61e71cf26b60050f8cdd634fad617c0757",
-	],
-	[
-		"linux-arm64/apply_patch",
-		"f56bd2b078866a7318f672080e4c1a1a03ceb71c8b0cb78eb686f748b3c33678",
-	],
-	[
-		"linux-x64/apply_patch",
-		"b3879d3d15f55b4e6d5a1e121dd6ce3592c32da5e9e3ca877101d226db436eeb",
-	],
-	[
-		"win32-arm64/apply_patch.exe",
-		"d6c0f84593f4857e545139804eb4c98c6f92153f3005f957436a46dcc106e461",
-	],
-	[
-		"win32-x64/apply_patch.exe",
-		"9d03789b87348f19ac9049e6760e8a2ae2cc509046f5ee31397e73cc77afa63b",
-	],
-]);
-
 function firstPrivatePath(text) {
 	for (const match of text.matchAll(homePaths)) {
 		const prefix = match[1];
@@ -414,19 +384,9 @@ async function checkPackedPath(pkg, path, platform) {
 			if (index !== undefined) offset = 2 * index + alignment;
 		}
 	}
-	const debtPrefix = "src/tools/apply-patch/bin/";
-	const sha =
-		pkg.name === "pi-codex-conversion" && path.startsWith(debtPrefix)
-			? applyPatchPathDebt.get(path.slice(debtPrefix.length))
-			: undefined;
-	if (sha !== undefined) {
-		if (text || createHash("sha256").update(bytes).digest("hex") !== sha)
-			throw new Error(
-				`${label}: retained binary does not match the pinned path-debt SHA-256`,
-			);
-	} else if (offset !== undefined) {
+	if (offset !== undefined) {
 		throw new Error(
-			`${label} (byte ${offset}): private absolute home path in unpinned packed binary`,
+			`${label} (byte ${offset}): private absolute home path in packed binary`,
 		);
 	}
 }

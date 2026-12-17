@@ -6,16 +6,18 @@ import type { CommsFeature } from "../guidance.js";
 import type { OpenSettings } from "../settings-navigation.js";
 import { resolvePiBoardServer } from "./config.js";
 import { binding } from "./identity.js";
-import { BoardRuntime } from "./runtime/coordinator.js";
 import { acquireBoard } from "./runtime/index.js";
-import { openBoardSettings } from "./settings/panel.js";
 
 export async function createBoardFeature(
 	pi: ExtensionAPI,
 	openSettings?: OpenSettings,
 ): Promise<CommsFeature> {
-	const board = await acquireBoard(pi, () => new BoardRuntime(pi));
+	const board = await acquireBoard(pi, async () => {
+		const { BoardRuntime } = await import("./runtime/coordinator.js");
+		return new BoardRuntime(pi);
+	});
 	const open = async (ctx: ExtensionContext) => {
+		const { openBoardSettings } = await import("./settings/panel.js");
 		return openBoardSettings(pi, ctx, board, Boolean(openSettings));
 	};
 	pi.registerCommand("board", {

@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
 	type CatalogSkill,
@@ -81,8 +81,21 @@ interface SkillReferenceIndex {
 
 type ReadSelection = SkillSelection | ReferenceSelection;
 type ReferenceCatalog = Map<CatalogSkill, SkillReferenceIndex>;
+export type PackageFileCache = Map<CatalogSkill, string[]>;
 
-export function packageFiles(skill: CatalogSkill): string[] {
+export function packageFiles(
+	skill: CatalogSkill,
+	fileCache: PackageFileCache = new Map(),
+): string[] {
+	return getPackageFiles(skill, fileCache);
+}
+
+function getPackageFiles(
+	skill: CatalogSkill,
+	fileCache: PackageFileCache,
+): string[] {
+	const cached = fileCache.get(skill);
+	if (cached) return cached;
 	const root = realpathSync(skill.directory);
 	const paths: string[] = [];
 	const visitedDirectories = new Set<string>();
@@ -126,21 +139,29 @@ export function packageFiles(skill: CatalogSkill): string[] {
 	}
 
 	visit(skill.directory);
-	return paths.sort((left, right) => {
+	paths.sort((left, right) => {
 		if (left === skill.path) return -1;
 		if (right === skill.path) return 1;
 		return left.localeCompare(right);
 	});
+	fileCache.set(skill, paths);
+	return paths;
 }
 
-function formatSkillPaths(skill: CatalogSkill): string {
-	const paths = packageFiles(skill);
+function formatSkillPaths(
+	skill: CatalogSkill,
+	fileCache: PackageFileCache,
+): string {
+	const paths = getPackageFiles(skill, fileCache);
 	return `---\nSkill paths (${paths.length}):\n${paths.map((path) => `- ${path}`).join("\n")}`;
 }
 
-function referenceFiles(skill: CatalogSkill): string[] {
+function referenceFiles(
+	skill: CatalogSkill,
+	fileCache: PackageFileCache,
+): string[] {
 	const skillPath = resolve(skill.path);
-	return packageFiles(skill).filter(
+	return getPackageFiles(skill, fileCache).filter(
 		(path) =>
 			resolve(path) !== skillPath &&
 			path.toLowerCase().endsWith(".md") &&
@@ -151,6 +172,7 @@ function referenceFiles(skill: CatalogSkill): string[] {
 function referencesForSkill(
 	skill: CatalogSkill,
 	catalog: ReferenceCatalog,
+	fileCache: PackageFileCache,
 ): SkillReferenceIndex {
 	const existing = catalog.get(skill);
 	if (existing) return existing;
@@ -158,7 +180,7 @@ function referencesForSkill(
 	const referencesRoot = resolve(skill.directory, "references");
 	const byQualified = new Map<string, ReferenceEntry>();
 	const byShort = new Map<string, ReferenceEntry>();
-	const files = referenceFiles(skill);
+	const files = referenceFiles(skill, fileCache);
 	const inReferences = files.filter((path) => isWithin(referencesRoot, path));
 	const outsideReferences = files.filter(
 		(path) => !isWithin(referencesRoot, path),
@@ -193,9 +215,14 @@ function findReference(
 	skill: CatalogSkill,
 	name: string,
 	catalog: ReferenceCatalog,
+	fileCache: PackageFileCache,
 	preferQualified = false,
 ): ReferenceSelection | undefined {
-	const { byQualified, byShort } = referencesForSkill(skill, catalog);
+	const { byQualified, byShort } = referencesForSkill(
+		skill,
+		catalog,
+		fileCache,
+	);
 	if (isAbsolute(name)) {
 		const requested = resolve(name);
 		const matched = [...byQualified.values()].find(
@@ -233,6 +260,24 @@ function findReference(
 	return undefined;
 }
 
+function mightContainReference(skill: CatalogSkill, name: string): boolean {
+	const normalized = stripPathPrefix(normalizedPath(name), "./");
+	const skillRelative = stripPathPrefix(normalized, `${skill.name}/`);
+	if (!skillRelative || skillRelative.split("/").some((seg) => seg === ".."))
+		return false;
+	for (const stem of referenceCandidates(name, skill)) {
+		for (const extension of [".md", ".MD", ".Md", ".mD"]) {
+			const file = stem + extension;
+			if (
+				existsSync(join(skill.directory, file)) ||
+				existsSync(join(skill.directory, "references", file))
+			)
+				return true;
+		}
+	}
+	return false;
+}
+
 function unknownReferenceForSkill(name: string, skill: CatalogSkill): never {
 	throw new Error(
 		`Unknown reference "${name}" for skill "${skill.name}". Use "read ${skill.name}" to inspect its reference paths`,
@@ -243,6 +288,7 @@ function resolveExplicitSelection(
 	skills: CatalogSkill[],
 	name: string,
 	catalog: ReferenceCatalog,
+	fileCache: PackageFileCache,
 ): ReadSelection | undefined {
 	const normalized = stripPathPrefix(normalizedPath(name), "./");
 	const lowered = normalized.toLowerCase();
@@ -251,7 +297,7 @@ function resolveExplicitSelection(
 		if (!lowered.startsWith(skillPrefix)) continue;
 		const requested = normalized.slice(skillPrefix.length);
 		if (requested.toLowerCase() === "skill.md") return { kind: "skill", skill };
-		const matched = findReference(skill, requested, catalog, true);
+		const matched = findReference(skill, requested, catalog, fileCache, true);
 		if (matched) return matched;
 		const missingName = requested.toLowerCase().startsWith("references/")
 			? requested.slice("references/".length)
@@ -260,9 +306,11 @@ function resolveExplicitSelection(
 	}
 	if (!isAbsolute(name)) return undefined;
 	const requestedPath = resolve(name);
+	if (!existsSync(requestedPath)) return undefined;
 	for (const skill of skills) {
 		if (requestedPath === resolve(skill.path)) return { kind: "skill", skill };
-		const reference = findReference(skill, requestedPath, catalog);
+		if (!isWithin(resolve(skill.directory), requestedPath)) continue;
+		const reference = findReference(skill, requestedPath, catalog, fileCache);
 		if (reference) return reference;
 	}
 	return undefined;
@@ -272,10 +320,11 @@ function resolvePrimarySelection(
 	skills: CatalogSkill[],
 	name: string,
 	catalog: ReferenceCatalog,
+	fileCache: PackageFileCache,
 ): ReadSelection {
 	const direct = findSkillByName(skills, name);
 	if (direct) return { kind: "skill", skill: direct };
-	const explicit = resolveExplicitSelection(skills, name, catalog);
+	const explicit = resolveExplicitSelection(skills, name, catalog, fileCache);
 	if (explicit) return explicit;
 	throw new Error(
 		`Unknown skill "${name}". Available: ${skills.map((skill) => skill.name).join(", ") || "none"}`,
@@ -287,6 +336,7 @@ function resolveAdditionalSelection(
 	name: string,
 	selectedSkill: CatalogSkill,
 	catalog: ReferenceCatalog,
+	fileCache: PackageFileCache,
 ): ReadSelection {
 	const exactSkill = skills.find((skill) => skill.name === name);
 	if (exactSkill) return { kind: "skill", skill: exactSkill };
@@ -295,21 +345,26 @@ function resolveAdditionalSelection(
 		(skill) => normalized === `${skill.name.toLowerCase()}/skill.md`,
 	);
 	if (explicitSkillDoc) return { kind: "skill", skill: explicitSkillDoc };
-	const local = findReference(selectedSkill, name, catalog);
+	const local = findReference(selectedSkill, name, catalog, fileCache);
 	if (local) return local;
-	const explicit = resolveExplicitSelection(skills, name, catalog);
+	const explicit = resolveExplicitSelection(skills, name, catalog, fileCache);
 	if (explicit) return explicit;
-	const references = skills.flatMap((skill) => {
-		const reference = findReference(skill, name, catalog);
-		return reference ? [reference] : [];
-	});
-	if (references.length === 1) return references[0] as ReferenceSelection;
-	if (references.length > 1) {
-		throw new Error(
-			`Ambiguous reference "${name}". Use one of: ${references
-				.map((reference) => `${reference.skill.name}/${reference.qualified}`)
-				.join(", ")}`,
-		);
+	if (!isAbsolute(name)) {
+		const references: ReferenceSelection[] = [];
+		for (const skill of skills) {
+			if (skill === selectedSkill) continue;
+			if (!catalog.has(skill) && !mightContainReference(skill, name)) continue;
+			const reference = findReference(skill, name, catalog, fileCache);
+			if (reference) references.push(reference);
+		}
+		if (references.length === 1) return references[0] as ReferenceSelection;
+		if (references.length > 1) {
+			throw new Error(
+				`Ambiguous reference "${name}". Use one of: ${references
+					.map((reference) => `${reference.skill.name}/${reference.qualified}`)
+					.join(", ")}`,
+			);
+		}
 	}
 	throw new Error(
 		`Unknown skill or reference "${name}". Use "list" for skill names or "read <skill>" to inspect reference paths`,
@@ -350,7 +405,10 @@ function readSkillBody(skill: CatalogSkill): string {
 	return body;
 }
 
-function formatSelections(selections: ReadSelection[]): SkillReadOutput {
+function formatSelections(
+	selections: ReadSelection[],
+	fileCache: PackageFileCache,
+): SkillReadOutput {
 	const referencesOnly = selections.every(({ kind }) => kind === "reference");
 	const oneSkill =
 		new Set(selections.map(({ skill }) => skill.name)).size === 1;
@@ -389,7 +447,8 @@ function formatSelections(selections: ReadSelection[]): SkillReadOutput {
 			start,
 			end: Buffer.byteLength(result.output),
 		});
-		if (kind === "skill") result.output += `\n\n${formatSkillPaths(skill)}`;
+		if (kind === "skill")
+			result.output += `\n\n${formatSkillPaths(skill, fileCache)}`;
 		else sources.push(`- ${path}`);
 	}
 	if (sources.length)
@@ -403,7 +462,8 @@ export function readSkillPackage(
 	selectors: string[],
 ): SkillReadOutput {
 	const catalog: ReferenceCatalog = new Map();
-	const primary = resolvePrimarySelection(skills, name, catalog);
+	const fileCache: PackageFileCache = new Map();
+	const primary = resolvePrimarySelection(skills, name, catalog, fileCache);
 	let selectedSkill = primary.skill;
 	const additional: ReadSelection[] = [];
 	for (const selector of selectors) {
@@ -413,6 +473,7 @@ export function readSkillPackage(
 			selector,
 			selectedSkill,
 			catalog,
+			fileCache,
 		);
 		additional.push(selection);
 		if (selection.kind === "skill") selectedSkill = selection.skill;
@@ -424,5 +485,5 @@ export function readSkillPackage(
 			? additional
 			: [primary, ...additional],
 	);
-	return formatSelections(selections);
+	return formatSelections(selections, fileCache);
 }

@@ -19,7 +19,6 @@ import { isWindowCheckpoint } from "./window-checkpoint.js";
 import {
 	messageWindowDetails,
 	renderTaskBoundaryReminder,
-	taskBoundaryEligible,
 	WINDOW_MESSAGE,
 	type WindowDetails,
 	windowDetails,
@@ -34,7 +33,15 @@ export {
 } from "./window-message.js";
 
 export class Windows {
-	current: WindowIdentity | undefined;
+	private _current: WindowIdentity | undefined;
+	private restoredKey: string | undefined;
+	get current(): WindowIdentity | undefined {
+		return this._current;
+	}
+	set current(value: WindowIdentity | undefined) {
+		this._current = value;
+		this.restoredKey = undefined;
+	}
 	private identityEntry:
 		| Extract<SessionEntry, { type: "custom_message" }>
 		| undefined;
@@ -50,43 +57,49 @@ export class Windows {
 	private nativeKeptEntry: string | undefined;
 	private reminders = new Set<string>();
 	restore(entries: readonly SessionEntry[]): void {
-		this.current = undefined;
+		const key = `${entries.length}:${entries[0]?.id ?? ""}:${entries.at(-1)?.id ?? ""}`;
+		if (this.restoredKey === key) return;
+		this._current = undefined;
 		this.identityEntry = undefined;
 		this.compactedSinceBoundary = false;
 		this.nativeKeptEntry = undefined;
 		this.reminders.clear();
-		for (const entry of entries) {
+		let seenCompaction = false;
+		for (let i = entries.length - 1; i >= 0; i--) {
+			const entry = entries[i]!;
+			if (entry.type === "compaction") {
+				if (isWindowCheckpoint(entry)) {
+					if (this.nativeKeptEntry === undefined)
+						this.nativeKeptEntry = entry.firstKeptEntryId;
+				} else {
+					// Compaction frees capacity, but does not create a new window identity.
+					this.compactedSinceBoundary = true;
+					seenCompaction = true;
+				}
+				continue;
+			}
+			if (entry.type !== "custom_message") continue;
 			const details = windowDetails(entry);
+			if (!details) continue;
 			if (
-				entry.type === "custom_message" &&
-				(details?.kind === "window" || details?.kind === "identity")
+				!this.identityEntry &&
+				(details.kind === "window" || details.kind === "identity")
 			)
 				this.identityEntry = entry;
-			if (details?.kind === "window") {
-				this.current = details.identity;
-				if (details.trim) {
-					this.compactedSinceBoundary = false;
-					this.nativeKeptEntry = undefined;
-				}
+			if (details.kind === "window") {
+				if (!this._current) this._current = details.identity;
+				if (details.trim) break;
 			} else if (
-				details &&
-				(details.kind === "reminder" ||
-					details.kind === "urgent" ||
-					details.kind === "task-boundary")
-			)
+				details.kind === "task-boundary" ||
+				(!seenCompaction &&
+					(details.kind === "reminder" || details.kind === "urgent"))
+			) {
 				this.reminders.add(
 					`${details.identity.currentWindowId}:${details.kind}`,
 				);
-			if (entry.type === "compaction" && !isWindowCheckpoint(entry)) {
-				// Compaction frees capacity, but does not create a new window identity.
-				this.reminders = new Set(
-					[...this.reminders].filter((key) => key.endsWith(":task-boundary")),
-				);
-				this.compactedSinceBoundary = true;
 			}
-			if (entry.type === "compaction" && isWindowCheckpoint(entry))
-				this.nativeKeptEntry = entry.firstKeptEntryId;
 		}
+		this.restoredKey = key;
 	}
 	next(): WindowIdentity {
 		const id = randomUUID();
@@ -148,13 +161,14 @@ export class Windows {
 			!kind &&
 			taskBoundaryReminder &&
 			!this.reminders.has(`${this.current.currentWindowId}:task-boundary`) &&
-			taskBoundaryEligible(ctx, taskBoundaryReminder)
+			contextWindow - remainingTokens >= taskBoundaryReminder
 		)
 			kind = "task-boundary";
 		if (!kind) return;
 		this.reminders.add(`${this.current.currentWindowId}:${kind}`);
 		if (kind === "urgent")
 			this.reminders.add(`${this.current.currentWindowId}:reminder`);
+		this.restoredKey = undefined;
 		return {
 			type: "custom_message",
 			customType: WINDOW_MESSAGE,
@@ -162,7 +176,7 @@ export class Windows {
 				kind === "task-boundary"
 					? renderTaskBoundaryReminder(
 							contextWindow - remainingTokens,
-							taskBoundaryReminder,
+							contextWindow,
 						)
 					: `<context_window_reminder>\n${kind === "urgent" ? "Urgent: " : ""}${remainingPercent}% context left; save checkpoint via notes→new_context ${kind === "urgent" ? "now, before other work" : "before continuing work"}.\n</context_window_reminder>`,
 			display: true,
@@ -313,20 +327,28 @@ export class Windows {
 			return projected ? [projected] : [];
 		});
 	}
-	projectBranch(entries: readonly SessionEntry[]): SessionEntry[] {
+	private branchCut(entries: readonly SessionEntry[]): {
+		boundary: number;
+		tail: WindowDetails["tail"];
+		first: number;
+		start: number;
+	} {
 		let boundary = -1;
 		let summarized = false;
 		let tail: WindowDetails["tail"];
-		for (let i = 0; i < entries.length; i++) {
-			const details = windowDetails(entries[i]!);
+		for (let i = entries.length - 1; i >= 0; i--) {
+			const entry = entries[i]!;
+			// Normal Pi/PCC compaction has already chosen its own checkpoint.
+			if (entry.type === "compaction" && !isWindowCheckpoint(entry)) {
+				summarized = true;
+				continue;
+			}
+			const details = windowDetails(entry);
 			if (details?.kind === "window" && details.trim) {
 				boundary = i;
 				tail = details.tail;
-				summarized = false;
+				break;
 			}
-			// Normal Pi/PCC compaction has already chosen its own checkpoint.
-			if (entries[i]!.type === "compaction" && !isWindowCheckpoint(entries[i]!))
-				summarized = true;
 		}
 		let first = -1;
 		if (tail)
@@ -338,6 +360,30 @@ export class Windows {
 				if (windowDetails(entries[i]!)?.trim) break;
 			}
 		const start = summarized ? 0 : first >= 0 ? first : Math.max(0, boundary);
+		return { boundary, tail, first, start };
+	}
+	firstKeptEntryId(entries: readonly SessionEntry[]): string | undefined {
+		for (let i = entries.length - 1; i >= 0; i--) {
+			const entry = entries[i]!;
+			if (entry.type === "compaction" && !isWindowCheckpoint(entry)) {
+				return entries[0]?.id;
+			}
+			const details = windowDetails(entry);
+			if (details?.kind === "window" && details.trim) {
+				const tail = details.tail;
+				if (tail) {
+					for (let j = i - 1; j >= 0; j--) {
+						if (entries[j]!.id === tail.firstKeptEntryId) return entries[j]!.id;
+						if (windowDetails(entries[j]!)?.trim) break;
+					}
+				}
+				return entry.id;
+			}
+		}
+		return entries[0]?.id;
+	}
+	projectBranch(entries: readonly SessionEntry[]): SessionEntry[] {
+		const { boundary, tail, first, start } = this.branchCut(entries);
 		const complete =
 			tail?.mode === "full" && first >= 0
 				? completeTailCalls(

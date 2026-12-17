@@ -62,8 +62,9 @@ export function planVmCell(
 			parseError: withMissingClosingBraceHint(source, error),
 		};
 	}
-	const bindings = scriptBindings(program);
-	if (!containsAwait(program)) return { awaited: false, source, bindings };
+	const bindings = scriptBindings(program, source);
+	if (!source.includes("await") || !containsAwait(program))
+		return { awaited: false, source, bindings };
 	return {
 		awaited: true,
 		source: compileModule(source, program, bindings, bound),
@@ -264,7 +265,7 @@ function declaredEarly(error: unknown): boolean {
 	);
 }
 
-function scriptBindings(program: Syntax): VmBindings {
+function scriptBindings(program: Syntax, source: string): VmBindings {
 	const lexical: string[] = [];
 	const functions: string[] = [];
 	for (const statement of statements(program)) {
@@ -281,29 +282,56 @@ function scriptBindings(program: Syntax): VmBindings {
 		}
 	}
 	const vars: string[] = [];
-	walk(program, 0, (node, depth) => {
-		if (
-			depth === 0 &&
-			node.type === "VariableDeclaration" &&
-			node.kind === "var"
-		) {
-			for (const declarator of node.declarations ?? [])
-				vars.push(...namesIn(declarator["id"]));
-		}
-	});
+	if (source.includes("var")) {
+		walk(program, 0, (node, depth) => {
+			if (
+				depth === 0 &&
+				node.type === "VariableDeclaration" &&
+				node.kind === "var"
+			) {
+				for (const declarator of node.declarations ?? [])
+					vars.push(...namesIn(declarator["id"]));
+			}
+		});
+	}
 	return { lexical, vars: unique(vars), functions };
 }
 
 function containsAwait(node: Syntax): boolean {
 	let found = false;
-	walk(node, 0, (child, depth) => {
+	const scan = (current: Syntax, depth: number): void => {
+		if (found) return;
 		if (
 			depth === 0 &&
-			(child.type === "AwaitExpression" ||
-				(child.type === "ForOfStatement" && child.await === true))
-		)
+			(current.type === "AwaitExpression" ||
+				(current.type === "ForOfStatement" && current.await === true))
+		) {
 			found = true;
-	});
+			return;
+		}
+		const next = FUNCTION.has(current.type) ? depth + 1 : depth;
+		for (const key in current) {
+			if (
+				key === "type" ||
+				key === "start" ||
+				key === "end" ||
+				key === "loc" ||
+				key === "range" ||
+				key === "raw"
+			)
+				continue;
+			const value = current[key];
+			if (Array.isArray(value)) {
+				for (let i = 0; i < value.length && !found; i++) {
+					const item = value[i];
+					if (isSyntax(item)) scan(item, next);
+				}
+			} else if (isSyntax(value)) {
+				scan(value, next);
+			}
+		}
+	};
+	scan(node, 0);
 	return found;
 }
 
@@ -340,21 +368,41 @@ function walk(
 ): void {
 	visit(node, depth);
 	const next = FUNCTION.has(node.type) ? depth + 1 : depth;
-	for (const value of Object.values(node)) {
+	for (const key in node) {
+		if (
+			key === "type" ||
+			key === "start" ||
+			key === "end" ||
+			key === "loc" ||
+			key === "range" ||
+			key === "raw"
+		)
+			continue;
+		const value = node[key];
 		if (Array.isArray(value)) {
-			for (const item of value) if (isSyntax(item)) walk(item, next, visit);
+			for (let i = 0; i < value.length; i++) {
+				const item = value[i];
+				if (isSyntax(item)) walk(item, next, visit);
+			}
 		} else if (isSyntax(value)) walk(value, next, visit);
 	}
 }
 
 function apply(source: string, edits: Edit[]): string {
-	let out = source;
-	for (const edit of [...edits].sort(
-		(left, right) => right.start - left.start || right.end - left.end,
-	)) {
-		out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
+	if (edits.length === 0) return source;
+	const sorted = [...edits].sort(
+		(left, right) => left.start - right.start || left.end - right.end,
+	);
+	const parts: string[] = [];
+	let cursor = 0;
+	for (let i = 0; i < sorted.length; i++) {
+		const edit = sorted[i]!;
+		if (edit.start > cursor) parts.push(source.slice(cursor, edit.start));
+		if (edit.text) parts.push(edit.text);
+		cursor = edit.end;
 	}
-	return out;
+	if (cursor < source.length) parts.push(source.slice(cursor));
+	return parts.join("");
 }
 
 function slice(node: Syntax, source: string): string {

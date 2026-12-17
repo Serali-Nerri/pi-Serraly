@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import {
 	basename,
 	dirname,
@@ -159,16 +159,33 @@ export function discoverCustomToolsFromDirectories(
 	};
 }
 
+const dirEntriesCache = new Map<string, { mtimeMs: number; paths: string[] }>();
+const parsedFileCache = new Map<
+	string,
+	{
+		mtimeMs: number;
+		size: number;
+		tool: CustomToolDefinition | undefined;
+		error?: CustomToolDiscoveryError;
+	}
+>();
+
 function customToolPaths(
 	dir: string,
 	errors: CustomToolDiscoveryError[],
 ): string[] {
 	try {
-		return readdirSync(dir, { withFileTypes: true })
+		const info = statSync(dir);
+		const cached = dirEntriesCache.get(dir);
+		if (cached && cached.mtimeMs === info.mtimeMs) return cached.paths;
+		const paths = readdirSync(dir, { withFileTypes: true })
 			.filter((entry) => entry.isFile() && entry.name.endsWith(".toml"))
 			.sort((left, right) => left.name.localeCompare(right.name))
 			.map((entry) => join(dir, entry.name));
+		dirEntriesCache.set(dir, { mtimeMs: info.mtimeMs, paths });
+		return paths;
 	} catch (error) {
+		dirEntriesCache.delete(dir);
 		if (
 			error &&
 			typeof error === "object" &&
@@ -186,28 +203,46 @@ function loadCustomTool(
 	path: string,
 	errors: CustomToolDiscoveryError[],
 ): CustomToolDefinition | undefined {
+	let mtimeMs: number | undefined;
+	let size: number | undefined;
 	try {
-		return parseCustomTool(path, readFileSync(path, "utf8"));
+		const info = statSync(path);
+		mtimeMs = info.mtimeMs;
+		size = info.size;
+		const cached = parsedFileCache.get(path);
+		if (cached && cached.mtimeMs === mtimeMs && cached.size === size) {
+			if (cached.error) errors.push(cached.error);
+			return cached.tool;
+		}
+		const tool = parseCustomTool(path, readFileSync(path, "utf8"));
+		parsedFileCache.set(path, { mtimeMs, size, tool });
+		return tool;
 	} catch (error) {
 		const detail = error instanceof Error ? error.message : String(error);
 		const message = detail.startsWith(`${path}:`)
 			? detail
 			: `${path}: ${detail}`;
 		const name = basename(path, extname(path));
-		errors.push({ path, message });
-		if (!TOOL_NAME_PATTERN.test(name)) {
-			return undefined;
+		const discoveryError: CustomToolDiscoveryError = { path, message };
+		errors.push(discoveryError);
+		const tool: CustomToolDefinition | undefined = TOOL_NAME_PATTERN.test(name)
+			? {
+					name,
+					usage: "Disabled: fix this tool's TOML definition before calling it",
+					description: message,
+					deferLoading: true,
+					command: "",
+					args: [],
+					input: "arg",
+					sourcePath: path,
+					disabledReason: message,
+				}
+			: undefined;
+		if (mtimeMs !== undefined && size !== undefined) {
+			parsedFileCache.set(path, { mtimeMs, size, tool, error: discoveryError });
+		} else {
+			parsedFileCache.delete(path);
 		}
-		return {
-			name,
-			usage: "Disabled: fix this tool's TOML definition before calling it",
-			description: message,
-			deferLoading: true,
-			command: "",
-			args: [],
-			input: "arg",
-			sourcePath: path,
-			disabledReason: message,
-		};
+		return tool;
 	}
 }

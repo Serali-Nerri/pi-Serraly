@@ -130,7 +130,7 @@ export function createExecBridgeClient(
 		number,
 		{ resolve: (value: BridgeResponse) => void; reject: (error: Error) => void }
 	>();
-	let bridgeLineBuffer = "";
+	let bridgeLineParts: string[] = [];
 	let bridgeStderr = "";
 	let bridgeStdoutDecoder = new StringDecoder("utf8");
 	let bridgeStderrDecoder = new StringDecoder("utf8");
@@ -166,13 +166,27 @@ export function createExecBridgeClient(
 	}
 
 	function handleStdout(data: Buffer): void {
-		bridgeLineBuffer += bridgeStdoutDecoder.write(data);
-		for (;;) {
-			const newline = bridgeLineBuffer.indexOf("\n");
-			if (newline === -1) break;
-			const line = bridgeLineBuffer.slice(0, newline);
-			bridgeLineBuffer = bridgeLineBuffer.slice(newline + 1);
+		const chunk = bridgeStdoutDecoder.write(data);
+		if (chunk.length === 0) return;
+		let start = 0;
+		let newline = chunk.indexOf("\n", start);
+		if (newline === -1) {
+			bridgeLineParts.push(chunk);
+			return;
+		}
+		while (newline !== -1) {
+			const segment = chunk.slice(start, newline);
+			const line =
+				bridgeLineParts.length > 0
+					? `${bridgeLineParts.join("")}${segment}`
+					: segment;
+			if (bridgeLineParts.length > 0) bridgeLineParts = [];
 			processBridgeLine(line);
+			start = newline + 1;
+			newline = chunk.indexOf("\n", start);
+		}
+		if (start < chunk.length) {
+			bridgeLineParts.push(chunk.slice(start));
 		}
 	}
 
@@ -185,7 +199,7 @@ export function createExecBridgeClient(
 				`Shell execution is unavailable on ${process.platform}-${process.arch}. Ask the user to repair the installation.`,
 			);
 		bridgeClosing = false;
-		bridgeLineBuffer = "";
+		bridgeLineParts = [];
 		bridgeStderr = "";
 		bridgeResponded = false;
 		bridgeStdoutDecoder = new StringDecoder("utf8");
@@ -206,8 +220,15 @@ export function createExecBridgeClient(
 			);
 		});
 		bridge.on("close", (code, signal) => {
-			bridgeLineBuffer += bridgeStdoutDecoder.end();
-			if (bridgeLineBuffer.trim()) processBridgeLine(bridgeLineBuffer);
+			const trailing = bridgeStdoutDecoder.end();
+			if (trailing.length > 0) bridgeLineParts.push(trailing);
+			if (bridgeLineParts.length > 0) {
+				const remaining = bridgeLineParts.join("");
+				bridgeLineParts = [];
+				for (const line of remaining.split("\n")) {
+					if (line.trim()) processBridgeLine(line);
+				}
+			}
 			bridgeStderr = appendBoundedText(bridgeStderr, bridgeStderrDecoder.end());
 			rejectPending(
 				new Error(
@@ -217,7 +238,7 @@ export function createExecBridgeClient(
 				),
 			);
 			bridge = undefined;
-			bridgeLineBuffer = "";
+			bridgeLineParts = [];
 			bridgeStderr = "";
 		});
 		bridge.on("error", (error) =>

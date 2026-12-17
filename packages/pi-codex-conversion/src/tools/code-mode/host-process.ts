@@ -66,20 +66,22 @@ export class CodeModeHostProcess {
 		const child = this.child;
 		if (!child?.stdin.writable)
 			throw new Error("Code-mode host is not running");
-		const payload = Buffer.from(JSON.stringify(message));
-		if (payload.length > MAX_FRAME_BYTES)
+		const json = JSON.stringify(message);
+		const byteLength = Buffer.byteLength(json, "utf8");
+		if (byteLength > MAX_FRAME_BYTES)
 			throw new Error(`Code-mode frame exceeds ${MAX_FRAME_BYTES} bytes`);
-		const header = Buffer.allocUnsafe(4);
-		header.writeUInt32LE(payload.length);
-		const frame = Buffer.concat([header, payload]);
-		if (this.queuedWriteBytes + frame.length > MAX_QUEUED_WRITE_BYTES)
+		const frameLength = 4 + byteLength;
+		if (this.queuedWriteBytes + frameLength > MAX_QUEUED_WRITE_BYTES)
 			throw new Error(
 				`Code-mode write queue exceeds ${MAX_QUEUED_WRITE_BYTES} bytes`,
 			);
-		this.queuedWriteBytes += frame.length;
+		const frame = Buffer.allocUnsafe(frameLength);
+		frame.writeUInt32LE(byteLength, 0);
+		frame.write(json, 4, byteLength, "utf8");
+		this.queuedWriteBytes += frameLength;
 		child.stdin.write(frame, (error) => {
 			if (this.child !== child) return;
-			this.queuedWriteBytes = Math.max(0, this.queuedWriteBytes - frame.length);
+			this.queuedWriteBytes = Math.max(0, this.queuedWriteBytes - frameLength);
 			if (error) this.onFailure(error);
 		});
 	}

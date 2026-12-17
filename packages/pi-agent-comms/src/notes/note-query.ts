@@ -5,18 +5,23 @@ import {
 import {
 	assertCursorKeys,
 	BROWSE_PAGE_LIMIT,
+	countCodePoints,
 	decodeCursor,
 	encodeCursor,
 	packPage,
 	readCursorInt,
-	sliceCharsToFitBytes,
+	sliceStringToFitBytes,
 } from "@howaboua/agent-comms-core/paging";
 import {
 	MAX_BROWSE_BYTES,
 	MAX_READ_BYTES,
 } from "@howaboua/agent-comms-core/response";
-import { caseFold } from "unicode-case-folding";
 import { minuteTimestamp } from "../timestamps.js";
+import {
+	type CaseFoldMatcher,
+	createCaseFoldMatcher,
+	fastCaseFold,
+} from "./case-fold.js";
 import type { NoteRevision } from "./store.js";
 
 const SNIPPET_RADIUS = 80;
@@ -80,9 +85,11 @@ export function normalizeNoteParams(
 
 function buildSnippets(
 	content: string,
-	foldedQuery: string,
+	matcher: CaseFoldMatcher,
 ): { match_count: number; snippets: string[] } {
-	const foldedContent = caseFold(content);
+	if (!matcher.matches(content)) return { match_count: 0, snippets: [] };
+	const foldedQuery = matcher.foldedQuery;
+	const foldedContent = fastCaseFold(content);
 	let count = 0;
 	let pos = 0;
 	const snippets: string[] = [];
@@ -136,8 +143,8 @@ export function readNotes(
 		const path = params["path"] as string;
 		const note = notes.get(path);
 		if (!note) throw new Error(`Note not found: ${root}${path}`);
-		const chars = Array.from(note.text);
-		const start = offsetCursor(params["cursor"], chars.length, "o");
+		const totalChars = countCodePoints(note.text);
+		const start = offsetCursor(params["cursor"], totalChars, "o");
 		const updatedAt = minuteTimestamp(note.updatedAt);
 		const shellBytes = Buffer.byteLength(
 			JSON.stringify({
@@ -146,15 +153,15 @@ export function readNotes(
 				updated_at: updatedAt,
 				content: "",
 				has_more: true,
-				next_cursor: encodeCursor({ o: chars.length }),
+				next_cursor: encodeCursor({ o: totalChars }),
 			}),
 		);
-		const sliced = sliceCharsToFitBytes(
-			chars,
+		const sliced = sliceStringToFitBytes(
+			note.text,
 			start,
 			Math.max(512, MAX_READ_BYTES - shellBytes - 64),
 		);
-		const hasMore = sliced.nextOffset < chars.length;
+		const hasMore = sliced.hasMore;
 		return {
 			path: `${root}${note.path}`,
 			agent,
@@ -169,19 +176,23 @@ export function readNotes(
 
 	if (action === "list_files_by_prefix" || action === "list") {
 		const prefix = String(params["prefix"] ?? "");
-		const all = [...notes.values()]
-			.filter((note) => note.path.startsWith(prefix))
-			.sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path))
-			.map((note) => ({
-				path: `${root}${note.path}`,
-				agent,
-				updated_at: minuteTimestamp(note.updatedAt),
-				bytes: Buffer.byteLength(note.text, "utf8"),
-			}));
-		const start = offsetCursor(params["cursor"], all.length, "i");
-		const page = all.slice(start, start + BROWSE_PAGE_LIMIT + 1);
+		const matching: NoteRevision[] = [];
+		for (const note of notes.values()) {
+			if (!prefix || note.path.startsWith(prefix)) matching.push(note);
+		}
+		matching.sort(
+			(a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path),
+		);
+		const start = offsetCursor(params["cursor"], matching.length, "i");
+		const page = matching.slice(start, start + BROWSE_PAGE_LIMIT + 1);
+		const mapped = page.slice(0, BROWSE_PAGE_LIMIT).map((note) => ({
+			path: `${root}${note.path}`,
+			agent,
+			updated_at: minuteTimestamp(note.updatedAt),
+			bytes: Buffer.byteLength(note.text, "utf8"),
+		}));
 		const packed = packPage(
-			page.slice(0, BROWSE_PAGE_LIMIT),
+			mapped,
 			BROWSE_PAGE_LIMIT,
 			page.length > BROWSE_PAGE_LIMIT,
 			MAX_BROWSE_BYTES,
@@ -200,16 +211,22 @@ export function readNotes(
 	const query = params["query"];
 	if (typeof query !== "string" || !query.trim())
 		throw new Error("notes search requires nonblank query");
-	const foldedQuery = caseFold(query.trim());
+	const start = offsetCursor(params["cursor"], Number.MAX_SAFE_INTEGER, "i");
+	const matcher = createCaseFoldMatcher(query.trim());
 	const prefix = String(params["path_prefix"] ?? "");
-	const sorted = [...notes.values()]
-		.filter((note) => note.path.startsWith(prefix))
-		.sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
+	const sorted: NoteRevision[] = [];
+	for (const note of notes.values()) {
+		if (!prefix || note.path.startsWith(prefix)) sorted.push(note);
+	}
+	sorted.sort(
+		(a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path),
+	);
+	const needed = start + BROWSE_PAGE_LIMIT + 1;
 	const hits = [];
 	for (const note of sorted) {
 		const canonical = `${root}${note.path}`;
-		const contentHit = buildSnippets(note.text, foldedQuery);
-		const pathMatch = caseFold(canonical).includes(foldedQuery);
+		const contentHit = buildSnippets(note.text, matcher);
+		const pathMatch = matcher.matches(canonical);
 		if (contentHit.match_count === 0 && !pathMatch) continue;
 		hits.push({
 			path: canonical,
@@ -219,8 +236,9 @@ export function readNotes(
 			match_count: contentHit.match_count + (pathMatch ? 1 : 0),
 			snippets: contentHit.snippets,
 		});
+		if (hits.length >= needed) break;
 	}
-	const start = offsetCursor(params["cursor"], hits.length, "i");
+	if (start > hits.length) throw new Error("Invalid notes cursor");
 	const page = hits.slice(start, start + BROWSE_PAGE_LIMIT + 1);
 	const packed = packPage(
 		page.slice(0, BROWSE_PAGE_LIMIT),

@@ -36,15 +36,32 @@ export function run(action) {
 	return queue;
 }
 
+const etagCache = new Map();
+const MAX_ETAG_ENTRIES = 64;
+
+function rememberEtag(key, etag, data) {
+	if (etagCache.has(key)) etagCache.delete(key);
+	else if (etagCache.size >= MAX_ETAG_ENTRIES) {
+		const oldest = etagCache.keys().next().value;
+		if (oldest !== undefined) etagCache.delete(oldest);
+	}
+	etagCache.set(key, { etag, data });
+}
+
 export async function api(path, params = {}) {
 	const url = new URL(path, location.origin);
 	for (const [key, value] of Object.entries(params))
 		if (value) url.searchParams.set(key, value);
+	const cacheKey = url.href;
+	const cached = etagCache.get(cacheKey);
+	const headers = { Authorization: `Bearer ${token}` };
+	if (cached) headers["If-None-Match"] = cached.etag;
 	const response = await fetch(url, {
-		headers: { Authorization: `Bearer ${token}` },
+		headers,
 		cache: "no-store",
 		signal: AbortSignal.timeout(10_000),
 	});
+	if (response.status === 304 && cached) return cached.data;
 	const data = await response.json();
 	if (!response.ok) {
 		if (response.status === 401) $("live").checked = false;
@@ -54,6 +71,8 @@ export async function api(path, params = {}) {
 				: `Request failed (${response.status}).`,
 		);
 	}
+	const etag = response.headers.get("etag");
+	if (etag) rememberEtag(cacheKey, etag, data);
 	return data;
 }
 
@@ -77,7 +96,7 @@ export function threadParams() {
 	};
 }
 export function same(a, b) {
-	return JSON.stringify(a) === JSON.stringify(b);
+	return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
 export function setChanged(value) {

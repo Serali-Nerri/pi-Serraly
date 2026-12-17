@@ -6,6 +6,7 @@ export interface ExecOutputSessionState {
 	buffer: string;
 	bufferStartOffset: number;
 	emittedOffset: number;
+	unreadGapOffset?: number | undefined;
 }
 
 function maxCharsForTokens(
@@ -14,47 +15,83 @@ function maxCharsForTokens(
 	return Math.max(256, maxOutputTokens * 4);
 }
 
+// oxlint-disable-next-line no-control-regex -- Intentionally matches terminal controls or rejects control characters at the boundary.
+const OSC_SEQUENCE_RE = /\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)/g;
+// oxlint-disable-next-line no-control-regex -- Intentionally matches terminal controls or rejects control characters at the boundary.
+const CSI_SEQUENCE_RE = /\u001B\[[0-?]*[ -/]*[@-~]/g;
+// oxlint-disable-next-line no-control-regex -- Intentionally matches terminal controls or rejects control characters at the boundary.
+const ESC_TWO_BYTE_RE = /\u001B[@-_]/g;
+const BINARY_CONTROL_CHAR_RE =
+	// oxlint-disable-next-line no-control-regex -- Intentionally strips disallowed binary control bytes while preserving tab/LF/CR.
+	/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFF9-\uFFFB]/;
+const BINARY_CONTROL_CHARS_GLOBAL_RE =
+	// oxlint-disable-next-line no-control-regex -- Intentionally strips disallowed binary control bytes while preserving tab/LF/CR.
+	/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFF9-\uFFFB]+/g;
+// oxlint-disable-next-line no-control-regex -- Fast-path check for control characters handled or stripped by terminal rendering.
+const TERMINAL_CONTROL_OR_EDIT_RE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
+
+function stripDcsSequences(text: string): string {
+	if (!text.includes("\u001B\\")) return text;
+	let result = "";
+	let cursor = 0;
+	let searchFrom = 0;
+	while (searchFrom < text.length) {
+		const esc = text.indexOf("\u001B", searchFrom);
+		if (esc === -1 || esc + 1 >= text.length) break;
+		const next = text.charCodeAt(esc + 1);
+		// 'P' (80), '_' (95), 'X' (88), '^' (94)
+		if (next === 80 || next === 95 || next === 88 || next === 94) {
+			const st = text.indexOf("\u001B\\", esc + 2);
+			if (st === -1) break;
+			result += text.slice(cursor, esc);
+			cursor = st + 2;
+			searchFrom = cursor;
+		} else {
+			searchFrom = esc + 1;
+		}
+	}
+	if (cursor === 0) return text;
+	return result + text.slice(cursor);
+}
+
 function stripTerminalControlSequences(text: string): string {
-	const withoutOscAndDcs = text
-		// oxlint-disable-next-line no-control-regex -- Intentionally matches terminal controls or rejects control characters at the boundary.
-		.replace(/\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)/g, "")
-		// oxlint-disable-next-line no-control-regex -- Intentionally matches terminal controls or rejects control characters at the boundary.
-		.replace(/\u001B[P_X^][\s\S]*?\u001B\\/g, "");
-	return (
-		withoutOscAndDcs
-			// oxlint-disable-next-line no-control-regex -- Intentionally matches terminal controls or rejects control characters at the boundary.
-			.replace(/\u001B\[[0-?]*[ -/]*[@-~]/g, "")
-			// oxlint-disable-next-line no-control-regex -- Intentionally matches terminal controls or rejects control characters at the boundary.
-			.replace(/\u001B[@-_]/g, "")
-			.replaceAll("\u001B", "")
-	);
+	if (!text.includes("\u001B")) return text;
+	let stripped = text.includes("\u001B]")
+		? text.replace(OSC_SEQUENCE_RE, "")
+		: text;
+	stripped = stripDcsSequences(stripped);
+	if (!stripped.includes("\u001B")) return stripped;
+	return stripped
+		.replace(CSI_SEQUENCE_RE, "")
+		.replace(ESC_TWO_BYTE_RE, "")
+		.replaceAll("\u001B", "");
 }
 
 function sanitizeBinaryOutput(text: string): string {
-	return Array.from(text)
-		.filter((char) => {
-			const code = char.codePointAt(0);
-			if (code === undefined) return false;
-			if (code === 0x09 || code === 0x0a || code === 0x0d) return true;
-			if (code <= 0x1f) return false;
-			if (code >= 0xfff9 && code <= 0xfffb) return false;
-			return true;
-		})
-		.join("");
+	if (!BINARY_CONTROL_CHAR_RE.test(text)) return text;
+	return text.replace(BINARY_CONTROL_CHARS_GLOBAL_RE, "");
 }
 
 export function normalizePipeOutput(text: string): string {
-	return sanitizeBinaryOutput(stripTerminalControlSequences(text))
-		.replace(/\r\n/g, "\n")
-		.replace(/\r/g, "\n");
+	let normalized = text.includes("\u001B")
+		? stripTerminalControlSequences(text)
+		: text;
+	normalized = sanitizeBinaryOutput(normalized);
+	if (normalized.includes("\r")) {
+		normalized = normalized.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+	}
+	return normalized;
 }
 
 export function renderTerminalOutput(text: string): string {
+	if (!TERMINAL_CONTROL_OR_EDIT_RE.test(text)) return text;
+	const stripped = stripTerminalControlSequences(text);
+	if (!TERMINAL_CONTROL_OR_EDIT_RE.test(stripped)) return stripped;
 	let committed = "";
 	let line: string[] = [];
 	let cursor = 0;
 
-	for (const char of stripTerminalControlSequences(text)) {
+	for (const char of stripped) {
 		const code = char.codePointAt(0);
 		if (
 			code === undefined ||
@@ -94,9 +131,30 @@ export function truncateToTail(
 	maxChars: number,
 ): { output: string; removed: number } {
 	let start = Math.max(0, text.length - maxChars);
-	if (start > 0 && start < text.length && /[\uDC00-\uDFFF]/.test(text[start]!))
-		start += 1;
+	if (start > 0 && start < text.length) {
+		const code = text.charCodeAt(start);
+		if (code >= 0xdc00 && code <= 0xdfff) start += 1;
+	}
 	return { output: text.slice(start), removed: start };
+}
+
+export function sliceTailLines(
+	text: string,
+	maxLines: number,
+): { text: string; truncated: boolean } {
+	if (maxLines <= 0) return { text: "", truncated: text.length > 0 };
+	let pos = text.length;
+	let linesFound = 0;
+	while (pos > 0) {
+		const nl = text.lastIndexOf("\n", pos - 1);
+		if (nl === -1) return { text, truncated: false };
+		linesFound += 1;
+		if (linesFound >= maxLines) {
+			return { text: text.slice(nl + 1), truncated: true };
+		}
+		pos = nl;
+	}
+	return { text, truncated: false };
 }
 
 export function generateChunkId(): string {
@@ -106,7 +164,7 @@ export function generateChunkId(): string {
 export function truncateOutput(
 	text: string,
 	maxOutputTokens?: number,
-	originalCharCount = text.length,
+	originalCharCount: number | null = text.length,
 ): {
 	output: string;
 	original_token_count?: number | undefined;
@@ -114,14 +172,15 @@ export function truncateOutput(
 } {
 	if (text.length === 0 && originalCharCount === 0) return { output: "" };
 	const maxChars = maxCharsForTokens(maxOutputTokens);
-	const originalTokenCount = Math.ceil(
-		Math.max(text.length, originalCharCount) / 4,
-	);
 	const output =
 		text.length <= maxChars ? text : truncateToTail(text, maxChars).output;
+	// The native ring reports missing chunks, not their byte lengths.
+	if (originalCharCount === null) return { output, truncated: true };
 	return {
 		output,
-		original_token_count: originalTokenCount,
+		original_token_count: Math.ceil(
+			Math.max(text.length, originalCharCount) / 4,
+		),
 		...(output.length < originalCharCount ? { truncated: true } : {}),
 	};
 }
@@ -129,13 +188,15 @@ export function truncateOutput(
 function outputSince(
 	session: ExecOutputSessionState,
 	offset: number,
-): { text: string; originalCharCount: number; endOffset: number } {
+): { text: string; originalCharCount: number | null } {
 	const endOffset = session.bufferStartOffset + session.buffer.length;
 	const startOffset = Math.max(offset, session.bufferStartOffset);
 	return {
 		text: session.buffer.slice(startOffset - session.bufferStartOffset),
-		originalCharCount: Math.max(0, endOffset - offset),
-		endOffset,
+		originalCharCount:
+			session.unreadGapOffset !== undefined && session.unreadGapOffset >= offset
+				? null
+				: Math.max(0, endOffset - offset),
 	};
 }
 
@@ -143,17 +204,17 @@ export function consumeOutput(
 	session: ExecOutputSessionState,
 	maxOutputTokens?: number,
 ): ReturnType<typeof truncateOutput> {
-	const output = outputSince(session, session.emittedOffset);
-	session.emittedOffset = output.endOffset;
-	return truncateOutput(output.text, maxOutputTokens, output.originalCharCount);
+	const result = peekUnconsumedOutput(session, maxOutputTokens);
+	session.emittedOffset = session.bufferStartOffset + session.buffer.length;
+	session.unreadGapOffset = undefined;
+	return result;
 }
 
 export function peekUnconsumedOutput(
 	session: ExecOutputSessionState,
 	maxOutputTokens?: number,
 ): ReturnType<typeof truncateOutput> {
-	const output = outputSince(session, session.emittedOffset);
-	return truncateOutput(output.text, maxOutputTokens, output.originalCharCount);
+	return peekOutputSince(session, session.emittedOffset, maxOutputTokens);
 }
 
 export function peekOutputSince(

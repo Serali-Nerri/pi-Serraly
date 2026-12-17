@@ -1,5 +1,7 @@
 import { createConnection } from "node:net";
 
+const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
+
 // The helper talks to its own Core, never to a guessed socket or another host.
 export function localCore(socketPath) {
 	const connections = new Set();
@@ -8,13 +10,17 @@ export function localCore(socketPath) {
 		if (closed) throw new Error("Core connection closed");
 		const socket = createConnection(socketPath);
 		connections.add(socket);
-		let buffer = "";
+		/** @type {Buffer[]} */
+		let chunks = [];
+		let bufferedBytes = 0;
 		let ended = false;
 		const finish = () => {
 			if (ended) return;
 			ended = true;
 			clearTimeout(timer);
 			connections.delete(socket);
+			chunks = [];
+			bufferedBytes = 0;
 			socket.destroy();
 		};
 		const failed = (error = new Error("Core connection closed")) => {
@@ -26,7 +32,6 @@ export function localCore(socketPath) {
 			() => failed(new Error("Core connection timed out")),
 			timeoutMs,
 		);
-		socket.setEncoding("utf8");
 		socket.on("connect", () =>
 			socket.write(
 				JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) + "\n",
@@ -37,17 +42,32 @@ export function localCore(socketPath) {
 		socket.on("data", (chunk) => {
 			try {
 				timer.refresh();
-				buffer += chunk;
-				for (;;) {
-					const end = buffer.indexOf("\n");
-					if (
-						Buffer.byteLength(end < 0 ? buffer : buffer.slice(0, end)) >
-						32 * 1024 * 1024
-					)
+				let offset = 0;
+				while (offset < chunk.length && !ended) {
+					const end = chunk.indexOf(0x0a, offset);
+					if (end < 0) {
+						const slice = offset === 0 ? chunk : chunk.subarray(offset);
+						bufferedBytes += slice.length;
+						if (bufferedBytes > MAX_RESPONSE_BYTES)
+							throw new Error("Core response exceeded its size limit");
+						if (slice.length > 0) chunks.push(slice);
+						break;
+					}
+					const segment = chunk.subarray(offset, end);
+					const totalBytes = bufferedBytes + segment.length;
+					if (totalBytes > MAX_RESPONSE_BYTES)
 						throw new Error("Core response exceeded its size limit");
-					if (end < 0 || ended) break;
-					const value = JSON.parse(buffer.slice(0, end));
-					buffer = buffer.slice(end + 1);
+					let lineBuffer;
+					if (chunks.length === 0) {
+						lineBuffer = segment;
+					} else {
+						chunks.push(segment);
+						lineBuffer = Buffer.concat(chunks, totalBytes);
+						chunks = [];
+					}
+					bufferedBytes = 0;
+					offset = end + 1;
+					const value = JSON.parse(lineBuffer.toString("utf8"));
 					if (value.jsonrpc !== "2.0") throw new Error("Invalid Core response");
 					if (value.error)
 						throw Object.assign(

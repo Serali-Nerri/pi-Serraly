@@ -14,6 +14,7 @@ import {
 	type Static,
 } from "@earendil-works/pi-schema";
 import { getExperimentalToolSampling } from "../tool-sampling.ts";
+import { isNotebookExecutionMode } from "../../adapter/activation/execution-mode.ts";
 import type { SharedCodeModeRuntime } from "../execution/runtime.ts";
 import { notebookRenderers } from "./notebook-rendering.ts";
 import type {
@@ -96,6 +97,22 @@ Hooks=fn(event); dependencies MUST be restorable. startup→once/fresh restored 
 checkpoint registration: ONE binding, NO hook; named durable helpers snapshot(value)→portable current data, restore(data)→rebuilt value; either async. Restorers ALSO for profiles/isolated cells; reconnect can cause external effects. Restore failure→block execution, preserve checkpoint; recovery→unpin reported names
 Normal cells share bindings/closures/modules. Snapshots retain supported data/helper definitions, report skipped live-only values. Live errors can leave mutations; external effects including tools/files NEVER roll back. Isolated cells→checkpoint copy→saved candidate; live state unchanged UNTIL explicit candidate load REPLACES live session`;
 
+const PSYCHOSCRIPT_NOTEBOOK_USAGE = `Native {"input":"<JSON action object>"}; nested tools.notebook({action,...})
+status query?:string→live bindings (resident/offloaded)/active cells
+list query?:string→profiles/isolated candidates
+checkpoint→trim cold large bindings to disk + durable snapshot
+save name:string→durable profile snapshot
+load name:string→REPLACE live session from named profile or candidate-*
+pin names:string[]→protect bindings from release/prune (no hooks or custom checkpoint helpers; supported bindings snapshot automatically)
+unpin names:string[]→remove release/prune protection; keep live bindings
+release names:string[]→clear and unload unpinned bindings
+prune query:string→clear and unload unpinned glob matches
+restart→restore last durable checkpoint; later unsaved changes LOST
+diagnostics→runtime health, resident/offloaded counts, disk blob stats
+reset→discard session state; named profiles survive
+query: case-insensitive * and ? globs. Lifecycle changes/save/checkpoint→IDLE cells. Inside exec ONLY: status(no query), list, diagnostics.
+Normal cells share bindings/closures/classes/TypedArrays; cold large bindings offload to disk and fault back on access. Isolated cells→checkpoint copy→saved candidate; live state unchanged UNTIL explicit candidate load REPLACES live session`;
+
 type NotebookToolParameters = {
 	action: string;
 	query?: string | undefined;
@@ -149,8 +166,10 @@ export function registerNotebookTool(
 			_onUpdate,
 			ctx,
 		) {
-			if (runtime.executionKind(ctx) !== "ts")
-				throw new Error("Notebook controls require TS Notebook");
+			if (!isNotebookExecutionMode(runtime.executionKind(ctx)))
+				throw new Error(
+					"Notebook controls require TS Notebook or Psychoscript Notebook",
+				);
 			let action: unknown;
 			if (params.input !== undefined) {
 				try {
@@ -164,7 +183,15 @@ export function registerNotebookTool(
 			}
 			if (action === undefined || notebookDiscovery.check(action))
 				return {
-					content: [{ type: "text", text: NOTEBOOK_USAGE }],
+					content: [
+						{
+							type: "text",
+							text:
+								runtime.executionKind(ctx) === "psychoscript-notebook"
+									? PSYCHOSCRIPT_NOTEBOOK_USAGE
+									: NOTEBOOK_USAGE,
+						},
+					],
 					details: { action: "discovery" },
 				};
 			const result = await runtime.controlNotebook(
@@ -200,7 +227,11 @@ export function createNotebookControlProxy(
 		async invoke(input, context, signal) {
 			if (input === undefined || notebookDiscovery.check(input))
 				return {
-					message: NOTEBOOK_USAGE,
+					message:
+						runtime.executionKind(context.extensionContext) ===
+						"psychoscript-notebook"
+							? PSYCHOSCRIPT_NOTEBOOK_USAGE
+							: NOTEBOOK_USAGE,
 					details: { action: "discovery" },
 				};
 			const request = parseNotebookRequest(input, "tools.notebook()");

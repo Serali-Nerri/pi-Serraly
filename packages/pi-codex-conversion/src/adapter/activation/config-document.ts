@@ -20,75 +20,92 @@ import {
 
 export const SETTINGS_VERSION = 1;
 
-const section = (fields: Properties) => opt(obj(fields, { open: true }));
-const values = (...choices: (string | number)[]) =>
-	opt(union(choices.map((choice) => lit(choice))));
-const flag = opt(bool());
-const string = opt(str());
-const shortcuts = {
-	backgroundShellToggleShortcut: string,
-	backgroundShellPrevShortcut: string,
-	backgroundShellNextShortcut: string,
-	backgroundShellCloseShortcut: string,
-};
-const settingsDocument = compile(
-	obj(
-		{
-			settingsVersion: values(0, SETTINGS_VERSION),
-			executionMode: values("normal", "code", "ts", "vm", "js", "notebook"),
-			toolkitScope: opt(
-				union([
-					nul(),
-					obj(
-						{
-							mode: values("automatic", "all", "selected"),
-							modelOverrides: opt(map(map(union([bool(), nul()])))),
-						},
-						{ open: true },
+let compiledSettingsDocument: ReturnType<typeof compile> | undefined;
+
+function getSettingsDocumentValidator(): ReturnType<typeof compile> {
+	if (compiledSettingsDocument) return compiledSettingsDocument;
+	const section = (fields: Properties) => opt(obj(fields, { open: true }));
+	const values = (...choices: (string | number)[]) =>
+		opt(union(choices.map((choice) => lit(choice))));
+	const flag = opt(bool());
+	const string = opt(str());
+	const shortcuts = {
+		backgroundShellToggleShortcut: string,
+		backgroundShellPrevShortcut: string,
+		backgroundShellNextShortcut: string,
+		backgroundShellCloseShortcut: string,
+	};
+	compiledSettingsDocument = compile(
+		obj(
+			{
+				settingsVersion: values(0, SETTINGS_VERSION),
+				executionMode: values(
+					"normal",
+					"code",
+					"ts",
+					"vm",
+					"js",
+					"notebook",
+					"psychoscript",
+					"psychoscript-notebook",
+					"psycho",
+					"psycho-notebook",
+				),
+				toolkitScope: opt(
+					union([
+						nul(),
+						obj(
+							{
+								mode: values("automatic", "all", "selected"),
+								modelOverrides: opt(map(map(union([bool(), nul()])))),
+							},
+							{ open: true },
+						),
+					]),
+				),
+				ui: section({
+					toolDetails: values("minimal", "compact", "preview"),
+					toolkitStatusLine: opt(union([bool(), nul()])),
+					toolRenaming: flag,
+					backgroundShellWidget: flag,
+					...shortcuts,
+					compactTools: opt(
+						union([bool(), lit("off"), lit("on"), lit("minimal")]),
 					),
-				]),
-			),
-			ui: section({
-				toolDetails: values("minimal", "compact", "preview"),
-				toolkitStatusLine: opt(union([bool(), nul()])),
-				toolRenaming: flag,
-				backgroundShellWidget: flag,
-				...shortcuts,
-				compactTools: opt(
-					union([bool(), lit("off"), lit("on"), lit("minimal")]),
-				),
-				codeModeDetails: flag,
-			}),
-			prompt: section({
-				heavySystemPromptOverwrite: opt(union([bool(), lit("gpt")])),
-				currentTimeReminderMinutes: values(0, 30, 60),
-			}),
-			tools: section({
-				autoReasoning: flag,
-				viewImageFallback: flag,
-				imageDescriptionModel: opt(
-					union([obj({ provider: str(), model: str() }), nul()]),
-				),
-				customRustBinariesDir: string,
-				applyPatchOnly: flag,
-				viewImageOnly: flag,
-			}),
-			notebook: section({
-				journals: values("off", "week", "on"),
-				checkpointCleanup: values("never", "month", "week"),
-				maxHeapMiB: opt(
-					int({
-						minimum: MIN_NOTEBOOK_HEAP_MIB,
-						maximum: MAX_NOTEBOOK_HEAP_MIB,
-					}),
-				),
-				plainCommandOutput: flag,
-				profile: string,
-			}),
-		},
-		{ open: true },
-	),
-);
+					codeModeDetails: flag,
+				}),
+				prompt: section({
+					heavySystemPromptOverwrite: opt(union([bool(), lit("gpt")])),
+					currentTimeReminderMinutes: values(0, 30, 60),
+				}),
+				tools: section({
+					autoReasoning: flag,
+					viewImageFallback: flag,
+					imageDescriptionModel: opt(
+						union([obj({ provider: str(), model: str() }), nul()]),
+					),
+					customRustBinariesDir: string,
+					applyPatchOnly: flag,
+					viewImageOnly: flag,
+				}),
+				notebook: section({
+					journals: values("off", "week", "on"),
+					checkpointCleanup: values("never", "month", "week"),
+					maxHeapMiB: opt(
+						int({
+							minimum: MIN_NOTEBOOK_HEAP_MIB,
+							maximum: MAX_NOTEBOOK_HEAP_MIB,
+						}),
+					),
+					plainCommandOutput: flag,
+					profile: string,
+				}),
+			},
+			{ open: true },
+		),
+	);
+	return compiledSettingsDocument;
+}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
 	return !!value && typeof value === "object" && !Array.isArray(value);
@@ -112,7 +129,7 @@ export function assertWritableConfig(document: Record<string, unknown>): void {
 }
 
 export function assertConfigDocument(document: Record<string, unknown>): void {
-	if (!settingsDocument.check(document))
+	if (!getSettingsDocumentValidator().check(document))
 		throw new Error(
 			"The settings contain invalid values. Check the file before saving it",
 		);

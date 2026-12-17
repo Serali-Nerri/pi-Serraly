@@ -1,22 +1,60 @@
 import type { Component } from "@earendil-works/pi-tui";
 import type { RenderedImage } from "./render-content.js";
-import type { RuntimeToolTrace } from "./types.js";
+import type {
+	CodeModeRenderContext,
+	CodeModeRenderTheme,
+	ProgrammaticCodeModeToolDefinition,
+	RuntimeToolResult,
+	RuntimeToolTrace,
+} from "./types.js";
 
 const MAX_NESTED_RENDER_STATES = 512;
 const MAX_NESTED_RENDER_BYTES = 32 * 1024 * 1024;
 const MAX_ESTIMATE_NODES = 4_096;
+
+export interface RenderedTraceEntry {
+	name: string;
+	status: RuntimeToolTrace["status"];
+	preview: boolean;
+	error: string | undefined;
+	toolCallId: string;
+	programmatic: ProgrammaticCodeModeToolDefinition | undefined;
+	inputRevision: symbol | undefined;
+	traceInput: unknown;
+	result: WeakRef<RuntimeToolResult> | undefined;
+	expanded: boolean;
+	isPartial: boolean;
+	showImages: boolean;
+	theme: CodeModeRenderTheme;
+	cwd: string;
+	keyHint: CodeModeRenderContext["keyHint"];
+	keyText: CodeModeRenderContext["keyText"];
+	components: Component[];
+	visibleTraceText: string[];
+	visibleTraceErrors: string[];
+}
 
 export interface NestedRenderState {
 	state: Record<string, unknown>;
 	callComponent?: Component | undefined;
 	resultComponent?: Component | undefined;
 	images?: RenderedImage[];
+	rendered?: RenderedTraceEntry | undefined;
+	invalidate?: (() => void) | undefined;
+	onTraceInvalidate?:
+		| ((traceId: string, propagate?: () => void) => void)
+		| undefined;
+	traceInvalidate?: (() => void) | undefined;
 }
 
 interface CapturedRenderValues {
 	input?: unknown;
+	inputRevision?: symbol;
 	result?: RuntimeToolTrace["result"];
 }
+
+const EMPTY_CAPTURED_RENDER_VALUES: Readonly<CapturedRenderValues> =
+	Object.freeze({});
 
 export class CodeModeNestedRenderStore {
 	private readonly states = new Map<string, CapturedRenderValues>();
@@ -28,14 +66,22 @@ export class CodeModeNestedRenderStore {
 		this.maxBytes = Math.max(0, maxBytes);
 	}
 
-	get(traceId: string): CapturedRenderValues {
+	get(traceId: string): Readonly<CapturedRenderValues> {
+		const existing = this.states.get(traceId);
+		if (!existing) return EMPTY_CAPTURED_RENDER_VALUES;
+		this.states.delete(traceId);
+		this.states.set(traceId, existing);
+		return existing;
+	}
+
+	private ensure(traceId: string): CapturedRenderValues {
 		const existing = this.states.get(traceId);
 		if (existing) {
 			this.states.delete(traceId);
 			this.states.set(traceId, existing);
 			return existing;
 		}
-		const created = {};
+		const created: CapturedRenderValues = {};
 		this.states.set(traceId, created);
 		this.weights.set(traceId, 0);
 		this.trim();
@@ -43,8 +89,9 @@ export class CodeModeNestedRenderStore {
 	}
 
 	captureInput(traceId: string, input: unknown): void {
-		const state = this.get(traceId);
+		const state = this.ensure(traceId);
 		state.input = input;
+		state.inputRevision = Symbol();
 		this.rebalance(traceId);
 	}
 
@@ -52,7 +99,7 @@ export class CodeModeNestedRenderStore {
 		traceId: string,
 		result: NonNullable<RuntimeToolTrace["result"]>,
 	): void {
-		const state = this.get(traceId);
+		const state = this.ensure(traceId);
 		// The bounded trace already holds the summary for an audio result.
 		// Do not retain a second, full-size copy for custom renderers.
 		state.result =

@@ -27,8 +27,9 @@ export async function createNotesRuntime(pi: ExtensionAPI, store: NotesStore) {
 	const dir = join(getAgentDir(), "notes-compaction");
 	const search = new HistorySearch(join(dir, "history-search.sqlite"));
 	const lifecycle = new NotesLifecycle(pi, store);
-	const checkpoints = new WindowCheckpoints((entries) =>
-		lifecycle.windows.projectBranch(entries),
+	const checkpoints = new WindowCheckpoints(
+		(entries) => lifecycle.windows.projectBranch(entries),
+		(entries) => lifecycle.windows.firstKeptEntryId(entries),
 	);
 	lifecycle.commitWindow = (ctx) => checkpoints.restore(ctx);
 	let refreshNested = () => {};

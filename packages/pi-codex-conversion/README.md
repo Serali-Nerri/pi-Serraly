@@ -9,20 +9,20 @@ For the argument and token numbers, read [How I gave Pi 17 tools without loading
 ## What you get
 
 - Codex-shaped shell, patch and image tools
-- tools composed in one-shot JavaScript, conversation-local VM Code or a persistent TypeScript notebook
+- tools composed in JavaScript cells or persistent notebooks, with optional strict TypeScript checks
 - foreground, background and interactive shell sessions with resumable output
 - optional image descriptions for text-only models using a vision model you choose
 - compact Pi-native rendering, status and background-shell controls
 
 Pi keeps its sessions, project context, skills and UI. The model gets the dialect it already knows.
 
-Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
+Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.4) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
 
 With both extensions installed, select **GPT-6.3 Astra** and ask it to listen to a local file. For example, "Where does the guitar come in on `demo.wav`?" Pi sends the recording to the model and keeps it in the session history.
 
 `read_audio` is available when the current model and provider accept audio tool results. It reads WAV, MP3, M4A, WebM and Ogg files. Keep clips under 46.5 MiB, or under 24 MiB if you run VM Code on Bun. Split recordings longer than 20 minutes first.
 
-Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1) for realtime voice, dictation and remote browser control, or `@thelya/pi-codex-imagegen` for image generation. Web search is an external extension.
+Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.4) for realtime voice, dictation and remote browser control, or `@thelya/pi-codex-imagegen` for image generation. Web search is an external extension.
 
 ## Install
 
@@ -32,19 +32,19 @@ pi install npm:@thelya/pi-codex-conversion
 
 For a local install, register `packages/pi-codex-conversion` from the prepared installation workspace described in the repository's `docs/development.md` (本地安装工作区).
 
-Requires Pi 1.10.0 or newer and Node.js 24.0 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
+Requires Pi 1.10.0 or newer and Node.js 24.0 or newer (both [Psychoscript modes](#psychoscript) also support Bun 1.4+). Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
 
-Open `/codex` after installation. Scoped models use **VM Code** by default.
+Open `/pcc` after installation. Scoped models use **VM Code** by default.
 
-**My recommended setup:** select **TS Notebook** under **General** and enable **Compact system prompt**. With [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1) installed, I also choose **Codex V2** compaction.
+**My recommended setup:** select **TS Notebook** under **General** and enable **Compact system prompt**. With [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.4) installed, I also choose **Codex V2** compaction.
 
 ## Upgrading
 
 In 5.3.0, integrations using `@thelya/pi-codex-conversion/code-mode` must replace `discovery: "help"` with `discovery: "empty"`. See [Building an integration](#extension-apis).
 
-Provider features that previously lived in this package now require [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/codex-provider` for those settings. The tools and prompts stay here.
+Provider features that previously lived in this package now require [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.4). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/openai-codex` for those settings. The tools and prompts stay here.
 
-Built-in voice and dictation have moved to [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.1). Use `/live-voice` there.
+Built-in voice and dictation have moved to [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice/v/0.1.4). Use `/live-voice` there.
 
 Saved **Structured** settings switch to **VM Code** automatically. If your old settings enable Notes, install Agent Comms or explicitly set `compaction.continuity` to `"compaction"` in the legacy settings file.
 
@@ -56,19 +56,21 @@ Saved **Structured** settings switch to **VM Code** automatically. If your old s
 <details>
 <summary><strong>Modes</strong></summary>
 
-Choose an execution mode under `/codex` → **General**:
+Choose an execution mode under `/pcc` → **General**:
 
-| Mode | How the model uses tools |
-| --- | --- |
-| **VM Code** | Composes tools in one JavaScript context kept for the conversation. |
-| **Code** | Composes tools in one-shot JavaScript cells through `exec`, with `wait` for longer work. |
-| **TS Notebook** | Uses a persistent TypeScript notebook with strict checking before execution and Node APIs. |
+| Mode                      | How the model uses tools                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **VM Code**               | Composes tools in one JavaScript context kept for the conversation.                                  |
+| **Code**                  | Composes tools in one-shot JavaScript cells through `exec`, with `wait` for longer work.             |
+| **Psychoscript Code**     | Reuses JavaScript bindings between calls and moves large idle values to disk.                        |
+| **Psychoscript Notebook** | Accepts TypeScript syntax without type checking. Supports checkpoints and concurrent isolated cells. |
+| **TS Notebook**           | Uses a persistent TypeScript notebook with strict checking before execution and Node APIs.           |
 
 Code starts fresh for each cell. VM Code keeps `let`, `const`, `function` and `class` bindings for the conversation, without notebook controls or a saved heap. TS Notebook retains state between cells and provides notebook management controls. See [execution modes](#code-mode-and-custom-tools) below.
 
 Under **Model scope**, choose **Automatic (Codex and GPT)**, **All providers**, or **Selected models**. Use **Current model** to turn Codex tools **On** or **Off** for the model selected in Pi. **Default** follows the scope. With **Selected models**, only models with an **On** rule use Codex tools. Other models keep Pi's default tool behaviour.
 
-Pi tool allowlists and exclusions still apply. VM Code and Code require `exec` and `wait`. TS Notebook also requires `notebook`. If a required tool is unavailable, Codex tools stay inactive.
+Pi tool allowlists and exclusions still apply. All modes require `exec` and `wait`. Both notebooks also require `notebook`. If a required tool is unavailable, Codex tools stay inactive.
 
 The Codex toolset reads and searches through `exec_command` and edits with `apply_patch`. When callable, those tools hide Pi's `read`, `bash`, `find`, `grep`, and `ls` or `edit` and `write`, respectively. If a replacement is unavailable, the corresponding selected Pi tools remain available inside `exec`.
 
@@ -81,15 +83,15 @@ Background shells survive context compaction and Notes rollover. The agent recei
 <details>
 <summary><strong>Settings</strong></summary>
 
-`/codex` saves changes immediately. Changes made during a run apply after it settles.
+`/pcc` saves changes immediately. Changes made during a run apply after it settles.
 
-| Tab | Covers |
-| --- | --- |
+| Tab     | Covers                                                                             |
+| ------- | ---------------------------------------------------------------------------------- |
 | General | Settings scope, execution mode, model scope, compact system prompt, time reminders |
-| Tools | Auto reasoning, image description fallback and model |
-| Display | Status line, custom tool labels, tool details, background shells |
+| Tools   | Auto reasoning, image description fallback and model                               |
+| Display | Status line, custom tool labels, tool details, background shells                   |
 
-Open a tab directly with commands such as `/codex tools` or `/codex display`.
+Open a tab directly with commands such as `/pcc tools` or `/pcc display`.
 
 ### Global or project settings
 
@@ -121,7 +123,7 @@ Press **Ctrl+O** to expand tool output and see the available source, output and 
 <a name="context-management"></a>
 <a name="cache-diagnostics"></a>
 
-For compaction, cache diagnostics and usage, see [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.1). For notes, history, context-window rollover and shared agent context, install Agent Comms and use `/notes`; see its `docs/NOTES.md` guide.
+For compaction, cache diagnostics and usage, see [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider/v/0.1.4). For notes, history, context-window rollover and shared agent context, install Agent Comms and use `/notes`; see its `docs/NOTES.md` guide.
 
 <a name="code-mode-and-custom-tools"></a>
 
@@ -133,6 +135,14 @@ Code downloads its runtime on first use. TS Notebook reuses matching installed p
 In TS Notebook, ask your agent to inspect, save, load or clean up notebook state. **Restart and cancellation do not undo file changes or other external tool effects.**
 
 The old Deno Notebook mode setting now selects TS Notebook, but Deno notebooks and profiles are not imported or deleted.
+
+### Psychoscript
+
+Both modes run confined JavaScript. Use tools for host operations. Large idle values move to disk in either mode. Choose **Psychoscript Notebook** to save and restore checkpoints or run isolated cells. Choose **TS Notebook** instead if you need type checking or Node APIs.
+
+Reset clears the current notebook’s bindings. It keeps named profiles and leaves shared data on disk because another live notebook may still need it.
+
+If the Psychoscript modes are missing from `/pcc`, run Pi under Node.js 24+ or Bun 1.4+ and reinstall Pi Codex Conversion with optional dependencies enabled. If you already saved a Psychoscript mode, Codex tools stay inactive until you meet those requirements or choose another mode under **General**. Your saved choice is preserved.
 
 ### TS Notebook
 
@@ -169,7 +179,7 @@ Existing QuickJS Code settings (`js`) select VM Code automatically. Use **Code**
 
 ### Extension tools and MCP
 
-Installed Pi tools and enabled MCP servers are available inside Code, VM Code and TS Notebook. Configure MCP servers through Pi. Existing permissions, tool restrictions and disabled servers still apply.
+Installed Pi tools and enabled MCP servers are available in all execution modes. Configure MCP servers through Pi. Existing permissions, tool restrictions and disabled servers still apply.
 
 When `view_media` is active, PCC hides its own `view_image` tool and restores it when you switch back.
 

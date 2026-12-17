@@ -13,10 +13,7 @@ import {
 } from "../context-briefings.ts";
 import { admitCustomTurn } from "@howaboua/pi-codex-wire/developer-delivery";
 import { withCodexDeveloperMessageDetails } from "../developer-messages.ts";
-import {
-	formatShellControlGuidance,
-	SHELL_COMPLETION_GUIDANCE,
-} from "../tools/exec/format.ts";
+import { shellGuidance } from "../tools/exec/format.ts";
 import type {
 	ExecSessionCompletion,
 	ExecSessionManager,
@@ -32,6 +29,7 @@ export interface CodexShellLifecycle {
 	recordBriefing(
 		ctx: ExtensionContext,
 		messages: readonly AgentMessage[],
+		compact: boolean,
 	): boolean;
 }
 
@@ -295,7 +293,7 @@ export function registerCodexShellLifecycle(
 	});
 
 	return {
-		recordBriefing(ctx, messages) {
+		recordBriefing(ctx, messages, compact) {
 			if (disposed || ctx.signal?.aborted || !isActive(ctx)) return false;
 			const owner = activate(ctx);
 			if (
@@ -325,7 +323,7 @@ export function registerCodexShellLifecycle(
 				id,
 				owner: "shells",
 				key: owner.sessionId,
-				content: `Background shells in this session:\n${lines.join("\n")}\n${SHELL_COMPLETION_GUIDANCE} ${formatShellControlGuidance()}`,
+				content: `Background shells:\n${lines.join("\n")}\n${shellGuidance(compact, true)}`,
 			});
 			owner.briefingId = id;
 			return true;

@@ -8,11 +8,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import {
-	getAgentDir,
-	loadSkills,
-	loadSkillsFromDir,
-} from "@earendil-works/pi-coding-agent";
+import { getAgentDir, loadSkills } from "@earendil-works/pi-coding-agent";
 import { parseSkillDocument, validateSkill } from "./skill-document.js";
 
 const SKILL_FILENAME = "SKILL.md";
@@ -99,14 +95,18 @@ function loadSkill(
 	directory: string,
 	packageName: string,
 	category: SkillCategory,
-	hiddenPaths: ReadonlySet<string>,
+	hiddenNames: Set<string>,
 ): CatalogSkill | null | undefined {
 	const path = skillFileIn(directory);
 	if (!path) return undefined;
-	if (hiddenPaths.has(resolve(path))) return null;
 	const document = parseSkillDocument(readFileSync(path, "utf8"), packageName);
+	const name = document.frontmatter.name || packageName.split("/").at(-1) || "";
+	if (document.frontmatter.disableModelInvocation) {
+		if (name) hiddenNames.add(name);
+		return null;
+	}
 	const skill = {
-		name: document.frontmatter.name || packageName.split("/").at(-1) || "",
+		name,
 		description: document.frontmatter.description ?? "",
 		packageName,
 		category,
@@ -135,10 +135,7 @@ function sortSkills(skills: CatalogSkill[]): CatalogSkill[] {
 
 function discoverDirectoryCatalog(root: string): DirectoryCatalog {
 	if (!existsSync(root)) return { skills: [], hiddenNames: new Set() };
-	const loaded = loadSkillsFromDir({ dir: root, source: "skills-tool" }).skills;
-	const hidden = loaded.filter((skill) => skill.disableModelInvocation);
-	const hiddenPaths = new Set(hidden.map((skill) => resolve(skill.filePath)));
-	const hiddenNames = new Set(hidden.map((skill) => skill.name));
+	const hiddenNames = new Set<string>();
 	const skills: CatalogSkill[] = [];
 	for (const entry of directoryEntries(root)) {
 		const directory = join(root, entry.name);
@@ -148,7 +145,7 @@ function discoverDirectoryCatalog(root: string): DirectoryCatalog {
 			directory,
 			entry.name,
 			undefined,
-			hiddenPaths,
+			hiddenNames,
 		);
 		if (directSkill !== undefined) {
 			if (directSkill) skills.push(directSkill);
@@ -166,7 +163,7 @@ function discoverDirectoryCatalog(root: string): DirectoryCatalog {
 				childDirectory,
 				`${entry.name}/${child.name}`,
 				entry.name,
-				hiddenPaths,
+				hiddenNames,
 			);
 			if (skill) skills.push(skill);
 		}

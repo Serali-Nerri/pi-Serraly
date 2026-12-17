@@ -15,6 +15,7 @@ import {
 	ExecutePatchError,
 	type ExecutePatchFailure,
 	type ExecutePatchResult,
+	type ParsedPatchAction,
 } from "../../patch/types.ts";
 import { getBundledToolBinaryPath } from "../native/binary.ts";
 import { parseSingleJsonLine, runBundledTool } from "../native/runner.ts";
@@ -45,12 +46,17 @@ function inferPatchFailures(
 	patchText: string,
 	result: ExecutePatchResult,
 	errorMessage: string,
+	parsedActions?: readonly ParsedPatchAction[] | undefined,
 ): ExecutePatchFailure[] {
-	let actions;
-	try {
-		actions = parsePatchActions({ text: patchText });
-	} catch {
-		return [];
+	let actions: readonly ParsedPatchAction[];
+	if (parsedActions) {
+		actions = parsedActions;
+	} else {
+		try {
+			actions = parsePatchActions({ text: patchText });
+		} catch {
+			return [];
+		}
 	}
 	const applied = new Set([
 		...result.changedFiles,
@@ -167,6 +173,18 @@ function sourcePathsFromPatchHeaders(patchText: string): string[] | undefined {
 	// The final marker was trimmed above, as in StreamingPatchParser::finish.
 	for (let index = 1; index < lines.length - 1; index += 1) {
 		const originalLine = lines[index]!;
+		if (section === "add" && originalLine.startsWith("+")) {
+			continue;
+		}
+		if (
+			section === "update" &&
+			(originalLine === "" ||
+				originalLine.startsWith(" ") ||
+				originalLine.startsWith("+") ||
+				originalLine.startsWith("-"))
+		) {
+			continue;
+		}
 		const line = trimRustWhitespace(originalLine, section === "update");
 		if (line === "*** End Patch") return undefined;
 
@@ -187,17 +205,9 @@ function sourcePathsFromPatchHeaders(patchText: string): string[] | undefined {
 			sawEnvironmentId = true;
 			continue;
 		}
-		if (section === "add") {
-			if (!originalLine.startsWith("+")) return undefined;
-			continue;
-		}
-		if (section === "delete") return undefined;
+		if (section === "add" || section === "delete") return undefined;
 
 		if (
-			originalLine === "" ||
-			originalLine.startsWith(" ") ||
-			originalLine.startsWith("+") ||
-			originalLine.startsWith("-") ||
 			line === "@@" ||
 			line.startsWith("@@ ") ||
 			line === "*** End of File" ||
@@ -230,11 +240,13 @@ export async function executePatchWithRust({
 	patchText,
 	signal,
 	customRustBinariesDir,
+	parsedActions,
 }: {
 	cwd: string;
 	patchText: string;
 	signal?: AbortSignal | undefined;
 	customRustBinariesDir?: string | undefined;
+	parsedActions?: readonly ParsedPatchAction[] | undefined;
 }): Promise<ExecutePatchResult> {
 	const binary = getBundledToolBinaryPath(
 		"apply_patch",
@@ -272,6 +284,7 @@ export async function executePatchWithRust({
 		patchText,
 		parsed.result,
 		errorMessage,
+		parsedActions,
 	);
 	throw new ExecutePatchError(errorMessage, parsed.result, failures);
 }

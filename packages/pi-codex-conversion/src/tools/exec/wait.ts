@@ -47,6 +47,9 @@ export function waitForExitOrInactivity(
 	let hardTimer: ReturnType<typeof setTimeout> | undefined;
 	let lastUpdateAt = 0;
 	let outputVersion = session.outputVersion;
+	let lastEmittedOutputVersion = session.outputVersion;
+	let lastEmittedCompleted =
+		session.exitCode !== undefined && session.exitCode !== null;
 	return new Promise((resolvePromise) => {
 		let abortCleanup: (() => void) | undefined;
 		let done = false;
@@ -64,10 +67,22 @@ export function waitForExitOrInactivity(
 			resolvePromise(Date.now() - startedAt);
 		};
 		const emitUpdate = (force = false) => {
+			if (!onUpdate) return;
+			const completed =
+				session.exitCode !== undefined && session.exitCode !== null;
+			if (
+				!force &&
+				session.outputVersion === lastEmittedOutputVersion &&
+				completed === lastEmittedCompleted
+			) {
+				return;
+			}
 			const now = Date.now();
 			if (!force && now - lastUpdateAt < 250) return;
 			lastUpdateAt = now;
-			onUpdate?.(now - startedAt);
+			lastEmittedOutputVersion = session.outputVersion;
+			lastEmittedCompleted = completed;
+			onUpdate(now - startedAt);
 		};
 		const onWake = () => {
 			if (session.exitCode === undefined || session.exitCode === null) {

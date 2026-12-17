@@ -292,10 +292,11 @@ export function createQueryExecutor(
 		}
 
 		const localRaw = { ...raw };
+		const aliases = contextAgentNames(identity);
 		for (const key of ["path", "prefix", "path_prefix", "agent"]) {
 			const value = localRaw[key];
 			if (typeof value !== "string") continue;
-			const alias = contextAgentNames(identity).find(
+			const alias = aliases.find(
 				(name) =>
 					value === name ||
 					value === `${name}/notes` ||

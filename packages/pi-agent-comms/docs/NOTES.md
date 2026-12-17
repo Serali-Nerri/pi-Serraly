@@ -38,7 +38,7 @@ Code and Notebook also accept `await tools.new_context(...)` after an awaited no
 
 Reminders arrive at 85% and 90% context use. With normal compaction off, `/compact` opens a Notes window. If there is no eligible save, it asks the agent to save a checkpoint first. Instructions after `/compact` guide that checkpoint. The new window waits for your next prompt. Overflow recovery still uses Pi's normal compaction.
 
-For models with context windows larger than 272k tokens, **Task-boundary reminder** in `/notes` nudges the agent to roll over between tasks once usage reaches `250k`, `500k`, or `750k` tokens (off by default). Set `notes.taskBoundaryReminder` in `pi-agent-comms.json` for a custom integer token count. Existing thresholds carry over as custom values if they no longer match a preset.
+**Task-boundary reminder** in `/notes` works on any window size. Choose `64k`, `128k`, `250k`, `500k`, or `750k` tokens, or set a custom integer token count in `pi-agent-comms.json`. Off by default. Once usage reaches the threshold, the reminder prompts the agent to save a missing or stale checkpoint and start a fresh window when switching focus or finishing work.
 
 Set **Rollover tail** to **Conversation** to keep user messages, attachments and assistant replies since the last completed Notes save on the selected branch in this window. **Full** also keeps complete tool-call groups, reasoning and extension messages. The carried conversation stays in its original order. It does not start another turn. With **Off** (the default), no tail is carried and only a save in the latest completed turn qualifies.
 

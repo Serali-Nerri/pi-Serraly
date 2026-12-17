@@ -29,11 +29,9 @@ interface CreateViewImageToolOptions {
 	promptSnippet?: boolean | undefined;
 }
 
-type ViewImageParameters = ReturnType<typeof createViewImageParameters>;
+const VIEW_IMAGE_PARAMETERS = obj({ path: str() }, { open: true });
 
-function createViewImageParameters() {
-	return obj({ path: str() }, { open: true });
-}
+type ViewImageParameters = typeof VIEW_IMAGE_PARAMETERS;
 
 export function parseViewImageParams(params: unknown): ViewImageParams {
 	if (
@@ -81,7 +79,7 @@ function prepareViewImageArguments(args: unknown): Record<string, unknown> {
 	return prepared;
 }
 
-async function executeRustViewImageContent(
+async function loadViewImageContent(
 	params: ViewImageParams,
 	cwd: string,
 	signal: AbortSignal | undefined,
@@ -118,13 +116,13 @@ async function executeRustViewImageContent(
 	return imageContent;
 }
 
-async function executeRustViewImage(
+async function executeViewImage(
 	params: ViewImageParams,
 	cwd: string,
 	signal: AbortSignal | undefined,
 	customRustBinariesDir?: string | undefined,
 ): Promise<AgentToolResult<unknown>> {
-	const imageContent = await executeRustViewImageContent(
+	const imageContent = await loadViewImageContent(
 		params,
 		cwd,
 		signal,
@@ -136,21 +134,19 @@ async function executeRustViewImage(
 export function createViewImageTool(
 	options: CreateViewImageToolOptions = {},
 ): ToolDefinition<ViewImageParameters> {
-	const parameters = createViewImageParameters();
-
 	return {
 		name: "view_image",
 		label: "view_image",
 		description: "View image",
 		...(options.promptSnippet === false ? {} : { promptSnippet: "View image" }),
-		parameters,
+		parameters: VIEW_IMAGE_PARAMETERS,
 		prepareArguments: prepareViewImageArguments,
 		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 			const typedParams = parseViewImageParams(params);
 			if (!supportsViewImageInputs(ctx.model)) {
 				const describe = options.describeForTextModels;
 				if (!describe) throw new Error(VIEW_IMAGE_UNSUPPORTED_MESSAGE);
-				const image = await executeRustViewImageContent(
+				const image = await loadViewImageContent(
 					typedParams,
 					ctx.cwd,
 					signal,
@@ -177,7 +173,7 @@ export function createViewImageTool(
 					},
 				};
 			}
-			return executeRustViewImage(
+			return executeViewImage(
 				typedParams,
 				ctx.cwd,
 				signal,

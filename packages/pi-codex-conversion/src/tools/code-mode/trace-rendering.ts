@@ -47,6 +47,7 @@ export function renderTraceAndOutput(
 	images: OuterImages,
 	renderStore: CodeModeNestedRenderStore,
 	traceStates: Map<string, NestedRenderState>,
+	onTraceInvalidate?: (traceId: string, propagate?: () => void) => void,
 ): Component {
 	const view = localExpansion(context, options.expanded);
 	if (traces) {
@@ -64,7 +65,7 @@ export function renderTraceAndOutput(
 		);
 	const byName = new Map(tools.map((tool) => [tool.name, tool]));
 	const container = new Container();
-	const match = matchEmittedImages(images);
+	const match = images.length > 0 ? matchEmittedImages(images) : undefined;
 	if (droppedTraceCount > 0) {
 		container.addChild(
 			new Text(
@@ -91,6 +92,7 @@ export function renderTraceAndOutput(
 			traceStates,
 			visibleTraceText,
 			visibleTraceErrors,
+			onTraceInvalidate,
 		);
 		const block = new Container();
 		for (const component of rendered) block.addChild(component);
@@ -111,40 +113,91 @@ function renderTrace(
 	theme: CodeModeRenderTheme,
 	context: CodeModeRenderContext | undefined,
 	images: OuterImages,
-	match: ReturnType<typeof matchEmittedImages>,
+	match: ReturnType<typeof matchEmittedImages> | undefined,
 	renderStore: CodeModeNestedRenderStore,
 	traceStates: Map<string, NestedRenderState>,
 	visibleTraceText: Set<string>,
 	visibleTraceErrors: Set<string>,
+	onTraceInvalidate:
+		| ((traceId: string, propagate?: () => void) => void)
+		| undefined,
 ): Component[] {
 	// Pi owns script-emitted images; nested view_image calls are title/path only.
 	const showResult = trace.name !== "view_image";
 	const programmatic =
 		!trace.preview && isProgrammaticTool(tool) ? tool : undefined;
 	const captured = renderStore.get(trace.id);
-	const renderState = traceStates.get(trace.id) ?? { state: {} };
-	traceStates.set(trace.id, renderState);
+	let renderState = traceStates.get(trace.id);
+	if (!renderState) {
+		renderState = { state: {} };
+		traceStates.set(trace.id, renderState);
+	}
+	renderState.invalidate = context?.invalidate;
+	renderState.onTraceInvalidate = onTraceInvalidate;
 	const rendererResult = withoutEmittedImages(
 		captured.result ?? restoreEmittedTraceImages(trace, images),
 		match,
 	);
 	const rendererInput = captured.input ?? trace.input;
+	const toolCallId = trace.nativeCallIds?.at(-1) ?? trace.id;
+	const preview = Boolean(trace.preview);
+	const showImages = context?.showImages ?? true;
+	const cwd = context?.cwd ?? "";
+	const cached = renderState.rendered;
+	if (
+		cached &&
+		cached.name === trace.name &&
+		cached.status === trace.status &&
+		cached.preview === preview &&
+		cached.error === trace.error &&
+		cached.toolCallId === toolCallId &&
+		cached.programmatic === programmatic &&
+		cached.inputRevision === captured.inputRevision &&
+		Object.is(cached.traceInput, trace.input) &&
+		(rendererResult
+			? sameRuntimeToolResult(cached.result?.deref(), rendererResult)
+			: !cached.result) &&
+		cached.expanded === options.expanded &&
+		cached.isPartial === options.isPartial &&
+		cached.showImages === showImages &&
+		cached.theme === theme &&
+		cached.cwd === cwd &&
+		cached.keyHint === context?.keyHint &&
+		cached.keyText === context?.keyText
+	) {
+		for (const text of cached.visibleTraceText) visibleTraceText.add(text);
+		for (const error of cached.visibleTraceErrors)
+			visibleTraceErrors.add(error);
+		return cached.components;
+	}
+	const traceId = trace.id;
+	const traceState = renderState;
+	const traceInvalidate =
+		traceState.traceInvalidate ??
+		(traceState.traceInvalidate = () => {
+			if (traceState.onTraceInvalidate) {
+				traceState.onTraceInvalidate(traceId, traceState.invalidate);
+			} else {
+				traceState.rendered = undefined;
+				traceState.invalidate?.();
+			}
+		});
 	const partial = trace.status === "running" || trace.status === "blocked";
 	const renderContext: CodeModeNestedRenderContext = {
 		...(context?.keyHint ? { keyHint: context.keyHint } : {}),
 		...(context?.keyText ? { keyText: context.keyText } : {}),
-		toolCallId: trace.nativeCallIds?.at(-1) ?? trace.id,
-		cwd: context?.cwd ?? "",
+		toolCallId,
+		cwd,
 		state: renderState.state,
 		executionStarted: true,
 		argsComplete: true,
 		isPartial: partial,
 		expanded: options.expanded,
-		showImages: context?.showImages ?? true,
+		showImages,
 		isError: trace.status === "error",
 		isBlocked: trace.status === "blocked",
 		args: rendererInput,
-		invalidate: context?.invalidate ?? (() => undefined),
+		invalidate: traceInvalidate,
 	};
 	let call: Component;
 	try {
@@ -160,6 +213,8 @@ function renderTrace(
 		call = renderGenericTraceCall(trace, theme, options.expanded);
 	}
 	const components = [call];
+	const localVisibleText = new Set<string>();
+	const localVisibleErrors = new Set<string>();
 	const fullResult =
 		!trace.preview &&
 		options.expanded &&
@@ -174,7 +229,7 @@ function renderTrace(
 			(rendererResult && traceResultText(rendererResult)) ||
 			`${trace.name} failed`;
 		components.push(new Text(theme.fg("error", error), 4, 0));
-		visibleTraceErrors.add(error);
+		localVisibleErrors.add(error);
 	} else if (showResult && rendererResult && programmatic?.renderResult) {
 		try {
 			const resultComponent = programmatic.renderResult(
@@ -202,7 +257,7 @@ function renderTrace(
 				programmatic.textOutput &&
 				resultComponent instanceof Text
 			)
-				recordVisibleShellOutput(trace, rendererResult, visibleTraceText, true);
+				recordVisibleShellOutput(trace, rendererResult, localVisibleText, true);
 		} catch {
 			renderState.resultComponent = undefined;
 			// An extension renderer must not break the whole transcript.
@@ -218,8 +273,8 @@ function renderTrace(
 		// Custom renderers can omit or transform text; only the full generic
 		// renderer proves which bytes are visible.
 		if (fullResult && text) {
-			visibleTraceText.add(text);
-			recordVisibleShellOutput(trace, rendererResult, visibleTraceText);
+			localVisibleText.add(text);
+			recordVisibleShellOutput(trace, rendererResult, localVisibleText);
 		}
 		components.push(
 			renderGenericTraceResult(
@@ -238,14 +293,42 @@ function renderTrace(
 		rendererResult &&
 		context?.showImages !== false
 	) {
-		const images = rendererResult.content.filter(
+		const traceImages = rendererResult.content.filter(
 			(item) => item.type === "image",
 		);
-		if (images.length)
+		if (traceImages.length)
 			components.push(
-				renderTextAndImages("", images, theme, (renderState.images ??= [])),
+				renderTextAndImages(
+					"",
+					traceImages,
+					theme,
+					(renderState.images ??= []),
+				),
 			);
 	}
+	for (const text of localVisibleText) visibleTraceText.add(text);
+	for (const error of localVisibleErrors) visibleTraceErrors.add(error);
+	renderState.rendered = {
+		name: trace.name,
+		status: trace.status,
+		preview,
+		error: trace.error,
+		toolCallId,
+		programmatic,
+		inputRevision: captured.inputRevision,
+		traceInput: trace.input,
+		result: rendererResult && new WeakRef(rendererResult),
+		expanded: options.expanded,
+		isPartial: options.isPartial,
+		showImages,
+		theme,
+		cwd,
+		keyHint: context?.keyHint,
+		keyText: context?.keyText,
+		components,
+		visibleTraceText: [...localVisibleText],
+		visibleTraceErrors: [...localVisibleErrors],
+	};
 	return components;
 }
 
@@ -293,15 +376,40 @@ function recordVisibleShellOutput(
 
 function withoutEmittedImages(
 	result: RuntimeToolResult | undefined,
-	match: ReturnType<typeof matchEmittedImages>,
+	match: ReturnType<typeof matchEmittedImages> | undefined,
 ): RuntimeToolResult | undefined {
-	if (!result) return undefined;
+	if (!result || !match) return result;
 	const content = result.content.filter(
 		(item) => item.type !== "image" || match(item) < 0,
 	);
 	return content.length === result.content.length
 		? result
 		: { ...result, content };
+}
+
+function sameRuntimeToolResult(
+	a: RuntimeToolResult | undefined,
+	b: RuntimeToolResult | undefined,
+): boolean {
+	if (a === b) return true;
+	if (!a || !b) return false;
+	if (a.terminate !== b.terminate || a.details !== b.details) return false;
+	if (a.content.length !== b.content.length) return false;
+	for (let i = 0; i < a.content.length; i++) {
+		const left = a.content[i]!;
+		const right = b.content[i]!;
+		if (left === right) continue;
+		if (left.type !== right.type) return false;
+		if (left.type === "text" && right.type === "text") {
+			if (left.text !== right.text) return false;
+		} else if (left.type === "image" && right.type === "image") {
+			if (left.mimeType !== right.mimeType || left.data !== right.data)
+				return false;
+		} else {
+			return false;
+		}
+	}
+	return true;
 }
 
 function renderGenericTraceCall(

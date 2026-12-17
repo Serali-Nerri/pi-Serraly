@@ -35,25 +35,46 @@ type BriefingRequest =
 			pending: Promise<void>[];
 	  };
 
+const briefingRegistry = new WeakMap<
+	ExtensionAPI,
+	{ handlers: CodexContextBriefingHandler[] }
+>();
+
 export function registerContextBriefing(
 	pi: ExtensionAPI,
 	record: CodexContextBriefingHandler,
 ) {
+	const existing = briefingRegistry.get(pi);
+	if (existing) {
+		if (!existing.handlers.includes(record)) existing.handlers.push(record);
+		return;
+	}
+	const handlers: CodexContextBriefingHandler[] = [record];
+	briefingRegistry.set(pi, { handlers });
 	const unsubscribe = pi.events.on(BRIEFING_CHANNEL, (value) => {
 		const request = value as BriefingRequest | undefined;
-		if (request?.protocol === 1 && request.action === "record")
-			request.pending.push(
-				record(request.ctx, request.windowId, request.messages),
-			);
+		if (request?.protocol === 1 && request.action === "record") {
+			for (const handler of handlers) {
+				request.pending.push(
+					handler(request.ctx, request.windowId, request.messages),
+				);
+			}
+		}
 	});
-	pi.on("session_shutdown", unsubscribe);
+	pi.on("session_shutdown", () => {
+		unsubscribe();
+		briefingRegistry.delete(pi);
+	});
 	pi.on("context_with_system", async (event, ctx) => {
 		const request: BriefingRequest = { protocol: 1, action: "available" };
 		pi.events.emit(BRIEFING_CHANNEL, request);
 		if (request.available === true) return;
 		try {
-			await record(ctx, undefined, event.messages);
-			return { messages: projectNative(ctx, event.messages) };
+			for (const handler of handlers) {
+				await handler(ctx, undefined, event.messages);
+			}
+			const projected = projectNative(ctx, event.messages);
+			return projected === event.messages ? undefined : { messages: projected };
 		} catch (error) {
 			ctx.abort();
 			throw error;
@@ -181,7 +202,14 @@ function projectNative(
 	ctx: ExtensionContext,
 	messages: NativeMessage[],
 ): NativeMessage[] {
-	const entries = ctx.sessionManager.getBranch().map((entry) => {
+	const branch = ctx.sessionManager.getBranch();
+	if (
+		!branch.some(
+			(entry) => entry.type === "custom" && entry.customType === BRIEFING,
+		)
+	)
+		return messages;
+	const entries = branch.map((entry) => {
 		if (entry.type !== "custom" || entry.customType !== BRIEFING) return entry;
 		const briefing = readBriefing(entry.data);
 		return {

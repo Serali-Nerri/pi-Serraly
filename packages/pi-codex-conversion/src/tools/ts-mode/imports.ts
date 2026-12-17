@@ -24,8 +24,10 @@ export interface TsImportOptions {
 
 export interface TsImportResolutions {
 	moduleResolutions: Map<string, string>;
-	runtimeSpecifiers: Map<string, string>;
 }
+
+const immutableNpmTypeCache = new Map<string, string | null>();
+const immutableNpmRuntimeCache = new Map<string, string>();
 
 async function importLocation(
 	specifier: string,
@@ -122,8 +124,17 @@ async function resolveRawImport(
 	compiler?: { api: API; runtime: TsRuntime },
 	mode: "import" | "require" = "import",
 ): Promise<string> {
+	const isNpm = specifier.startsWith("npm:");
+	const npmCacheKey = isNpm ? `${options.cacheDir}\0${mode}\0${specifier}` : "";
+	if (isNpm) {
+		const cached = immutableNpmRuntimeCache.get(npmCacheKey);
+		if (cached) {
+			options.onNpmImport?.(specifier);
+			return cached;
+		}
+	}
 	const location = await importLocation(specifier, options);
-	return runtimeLocation(
+	const resolved = await runtimeLocation(
 		location.bare,
 		location.cwd,
 		options.signal,
@@ -136,6 +147,8 @@ async function resolveRawImport(
 		},
 		mode,
 	);
+	if (isNpm) immutableNpmRuntimeCache.set(npmCacheKey, resolved);
+	return resolved;
 }
 
 export async function resolveTsRuntimeImport(
@@ -154,12 +167,32 @@ export async function resolveTsImports(
 	options: TsImportOptions,
 ): Promise<TsImportResolutions> {
 	const moduleResolutions = new Map<string, string>();
-	const runtimeSpecifiers = new Map<string, string>();
+	if (specifiers.length === 0) return { moduleResolutions };
+
+	const unique = [...new Set(specifiers)];
+	const toResolve: string[] = [];
+	for (let i = 0; i < unique.length; i++) {
+		const specifier = unique[i]!;
+		if (isBuiltin(specifier)) continue;
+		if (specifier.startsWith("npm:")) {
+			const cacheKey = `${options.cacheDir}\0${specifier}`;
+			const cached = immutableNpmTypeCache.get(cacheKey);
+			if (cached !== undefined) {
+				options.onNpmImport?.(specifier);
+				if (cached !== null) moduleResolutions.set(specifier, cached);
+				continue;
+			}
+		}
+		toResolve.push(specifier);
+	}
+	if (toResolve.length === 0) return { moduleResolutions };
+
+	const localTsSources: string[] = [];
 	const graphOptions = {
 		...options,
 		sourceModules: options.sourceModules ?? new Map<string, string>(),
 	};
-	if (specifiers.length === 0) return { moduleResolutions, runtimeSpecifiers };
+
 	await withTsImportApi(options, async (api, runtime) => {
 		const { ModuleKind, ModuleResolutionKind } = runtime.api;
 		const resolver = await api.createModuleResolver({
@@ -168,54 +201,66 @@ export async function resolveTsImports(
 			allowJs: true,
 		});
 		try {
-			for (const specifier of new Set(specifiers)) {
+			for (const specifier of toResolve) {
 				const { cwd, bare } = await importLocation(specifier, options);
 				const builtin = isBuiltin(bare);
 				const typeName = bare.startsWith("file:") ? fileURLToPath(bare) : bare;
 				const types = (
 					await resolver.resolveModuleName(typeName, cwd, ModuleKind.ESNext)
 				).resolvedModule;
-				if (types) moduleResolutions.set(specifier, types.resolvedFileName);
+				if (types) {
+					moduleResolutions.set(specifier, types.resolvedFileName);
+					if (specifier.startsWith("npm:")) {
+						immutableNpmTypeCache.set(
+							`${options.cacheDir}\0${specifier}`,
+							types.resolvedFileName,
+						);
+						continue;
+					}
+					// Only local TS source modules need transitive npm type discovery.
+					if (/(?<!\.d)\.(?:ts|mts|cts)$/.test(types.resolvedFileName)) {
+						localTsSources.push(pathToFileURL(types.resolvedFileName).href);
+					}
+					continue;
+				}
 				// Node built-ins are ambient declarations supplied by @types/node.
-				if (!types && !builtin && /\.(?:ts|mts|cts)$/.test(typeName)) {
+				if (!builtin && /\.(?:ts|mts|cts)$/.test(typeName)) {
 					const path = resolve(cwd, typeName);
 					await access(path);
 					moduleResolutions.set(specifier, path);
+					if (!/\.d\.(?:ts|mts|cts)$/.test(path)) {
+						localTsSources.push(pathToFileURL(path).href);
+					}
+					continue;
 				}
-				try {
-					runtimeSpecifiers.set(
-						specifier,
-						await runtimeLocation(
-							bare,
-							cwd,
-							options.signal,
-							async () => types?.resolvedFileName,
-						),
-					);
-				} catch (error) {
-					options.signal?.throwIfAborted();
-					// Type-only packages/exports need no executable entry. A value import still
-					// resolves through the runtime bridge and reports the original failure.
-					if (!types) throw error;
+				if (builtin) continue;
+				// No types resolved: verify runtime resolution exists (e.g. untyped JS or missing package).
+				const runtimeUrl = await runtimeLocation(
+					bare,
+					cwd,
+					options.signal,
+					async () => undefined,
+				);
+				if (specifier.startsWith("npm:")) {
+					immutableNpmTypeCache.set(`${options.cacheDir}\0${specifier}`, null);
+				}
+				if (tsImportSourcePath(runtimeUrl)) {
+					localTsSources.push(runtimeUrl);
 				}
 			}
 		} finally {
 			await resolver.dispose();
 		}
 	});
-	for (const [specifier, runtime] of runtimeSpecifiers) {
-		if (tsImportSourcePath(runtime))
-			runtimeSpecifiers.set(
-				specifier,
-				await compileTsImportSource(
-					runtime,
-					graphOptions,
-					resolveRawImport,
-					(name, path) => moduleResolutions.set(name, path),
-				),
-			);
+	for (const sourceUrl of localTsSources) {
+		await compileTsImportSource(
+			sourceUrl,
+			graphOptions,
+			resolveRawImport,
+			(name, path) => moduleResolutions.set(name, path),
+		);
 	}
-	return { moduleResolutions, runtimeSpecifiers };
+	return { moduleResolutions };
 }
 
 function tsImportSourcePath(url: string): string | undefined {

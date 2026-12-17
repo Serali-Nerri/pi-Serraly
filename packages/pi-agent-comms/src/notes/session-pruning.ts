@@ -85,6 +85,14 @@ async function commitSessionPruning(
 	try {
 		output = await open(temp, "wx", plan.source.mode & 0o777);
 		const file = output;
+		let pendingChunks: string[] = [];
+		let pendingChars = 0;
+		const flush = async () => {
+			if (!pendingChunks.length) return;
+			await file.writeFile(pendingChunks.join(""));
+			pendingChunks = [];
+			pendingChars = 0;
+		};
 		await scanSession(plan.path, plan.source.size, async (entry, raw) => {
 			const transformed =
 				entry.type === "session"
@@ -97,10 +105,12 @@ async function commitSessionPruning(
 							},
 						}
 					: transformPruningEntry(plan, entry);
-			await file.writeFile(
-				`${transformed === entry ? raw : JSON.stringify(transformed)}\n`,
-			);
+			const line = `${transformed === entry ? raw : JSON.stringify(transformed)}\n`;
+			pendingChunks.push(line);
+			pendingChars += line.length;
+			if (pendingChars >= 64 * 1024) await flush();
 		});
+		await flush();
 		await file.sync();
 		await file.close();
 		output = undefined;

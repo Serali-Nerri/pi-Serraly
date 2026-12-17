@@ -28,6 +28,7 @@ import {
 	bindingDependencies,
 	compactState,
 	emptyState,
+	samePortableState,
 	type BindingRecipe,
 	type PortableCapture,
 	type PortableState,
@@ -107,7 +108,6 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 			syncProject: () => this.syncProject(),
 			restart: async () => {
 				await this.resetKernel(this.durable);
-				await this.compilation.closeCompiler();
 			},
 			reset: async () => {
 				const project = await this.requireStorage().readProject();
@@ -312,6 +312,11 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 				"TS session is shutting down; wait for it to finish before executing",
 			);
 		const id = this.contextKey(context);
+		if (this.identity === id) {
+			await this.preparing;
+			if (this.isClosing()) throw new Error("TS session is shutting down");
+			if (this.identity === id) return;
+		}
 		const prepared = this.preparing.then(async () => {
 			if (this.phase === "closing")
 				throw new Error("TS session is shutting down");
@@ -370,23 +375,49 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 			);
 			const bindings = input.bindings;
 			const outcome = await this.kernel.launch(execution, input, this.delegate);
-			const candidate = outcome.state;
-			candidate.imports = [
-				...new Set([...start.imports, ...execution.usedImports]),
-			];
+			const unchanged =
+				outcome.kind === "live-done" && outcome.unchanged === true;
+			const hasNewImports =
+				execution.usedImports.size > 0 &&
+				[...execution.usedImports].some(
+					(spec) => !start.imports.includes(spec),
+				);
+			const mergedImports = hasNewImports
+				? [...new Set([...start.imports, ...execution.usedImports])]
+				: undefined;
+			const candidate = unchanged
+				? mergedImports
+					? { ...this.durable, imports: mergedImports }
+					: this.durable
+				: mergedImports
+					? { ...outcome.state, imports: mergedImports }
+					: outcome.state;
 			cell.controller.signal.throwIfAborted();
 			await this.transaction(async () => {
 				if (generation !== this.generation || cell.controller.signal.aborted)
 					throw new Error("TS cell was cancelled");
 				if (execution.isolated) {
 					const name = `candidate-${cell.id}`;
-					await this.storage?.write(candidate, name);
+					await this.storage?.write(
+						candidate,
+						name,
+						hasNewImports ? undefined : outcome.stateBytes,
+					);
 					cell.emit([
 						{
 							type: "input_text",
 							text: `Isolated result saved as ${name}. Live notebook unchanged. Loading the candidate replaces the live session and discards live-only values and later changes.`,
 						},
 					]);
+					return;
+				}
+				if (unchanged && !hasNewImports && start.bindings === bindings) {
+					execution.worker?.acknowledgeCheckpoint();
+					this.kernel.recordOutcome(outcome);
+					if (outcome.skipped.length)
+						cell.emit([
+							{ type: "input_text", text: formatSkipped(outcome).trimStart() },
+						]);
 					return;
 				}
 				this.state = {
@@ -422,9 +453,13 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 					]);
 					return;
 				}
-				compactState(candidate);
-				await this.storage?.write(candidate);
+				await this.storage?.write(
+					candidate,
+					"committed",
+					hasNewImports ? undefined : outcome.stateBytes,
+				);
 				this.durable = candidate;
+				execution.worker?.acknowledgeCheckpoint();
 				if (outcome.kind === "live-done" && outcome.skipped.length)
 					cell.emit([
 						{ type: "input_text", text: formatSkipped(outcome).trimStart() },
@@ -590,8 +625,17 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 
 	private async syncProject(): Promise<string | undefined> {
 		if (!this.storage) return undefined;
+		if (
+			this.durable.pins.length === 0 &&
+			this.observedProject.pins.length === 0
+		) {
+			return undefined;
+		}
 		try {
 			const candidate = selectProjectPins(this.durable);
+			if (samePortableState(this.observedProject, candidate)) {
+				return undefined;
+			}
 			await this.compilation.validateDeclarations(candidate);
 			const result = await this.storage.mergeProject(
 				this.observedProject,

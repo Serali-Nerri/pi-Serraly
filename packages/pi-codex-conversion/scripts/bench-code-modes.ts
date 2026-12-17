@@ -14,6 +14,8 @@ import type {
 } from "../src/tools/code-mode/types.ts";
 import { TsNotebookClient } from "../src/tools/ts-mode/client.ts";
 import { VmCodeClient } from "../src/tools/vm-mode/client.ts";
+import { PsychoscriptCodeClient } from "../src/tools/psychoscript-mode/client.ts";
+import { PsychoscriptNotebookClient } from "../src/tools/psychoscript-mode/notebook-client.ts";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const CALLS = Number(process.env["BENCH_CALLS"] ?? 500);
@@ -197,11 +199,21 @@ async function openMode(
 			}),
 		};
 	if (mode === "TS Notebook") return { code: new TsNotebookClient(options) };
+	if (mode === "Psychoscript Code")
+		return { code: new PsychoscriptCodeClient(options) };
+	if (mode === "Psychoscript Notebook")
+		return { code: new PsychoscriptNotebookClient(options) };
 	const vm = new VmCodeClient(options);
 	return { code: vm, workerHeap: async () => vm.sampleHeapUsedBytes() };
 }
 
-const MODES = ["Code", "TS Notebook", "VM Code"];
+const MODES = [
+	"Code",
+	"TS Notebook",
+	"VM Code",
+	"Psychoscript Code",
+	"Psychoscript Notebook",
+];
 const requested = process.argv[2] === "--mode" ? process.argv[3] : undefined;
 
 if (requested) {

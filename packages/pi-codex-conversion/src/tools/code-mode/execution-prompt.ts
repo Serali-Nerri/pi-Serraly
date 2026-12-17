@@ -180,11 +180,21 @@ export function buildCodeModeToolsPrompt(
 						"exec runs TypeScript with persistent bindings, values, and modules across cells. Imports, npm, Node, and Web APIs are available.",
 						"exec=persistent TS; bindings/values/modules persist across cells; imports/npm/Node/Web APIs available",
 					)
-				: prose(
-						"Each exec call runs in a fresh JavaScript context without console, imports, Node, or browser APIs.",
-						"exec=fresh restricted JS; no console/imports/Node/browser APIs",
-					),
-		executionKind !== "code"
+				: executionKind === "psychoscript"
+					? prose(
+							"exec uses one confined Psychoscript JavaScript session for the conversation. Top-level declarations persist across cells and may be redeclared. Large idle bindings spill to disk automatically. Node, imports, fetch, and timers are unavailable.",
+							"exec=one confined Psychoscript JS session; top-level bindings persist and may redeclare; large idle bindings spill to disk; no Node/imports/fetch/timers",
+						)
+					: executionKind === "psychoscript-notebook"
+						? prose(
+								"exec runs confined erasable TypeScript in a persistent Psychoscript session with durable checkpoints and automatic cold-binding disk offloading. Type annotations, interfaces, and generics are erased; enum, decorators, imports, Node, and fetch are unavailable. Top-level declarations may be redeclared.",
+								"exec=confined erasable TS in persistent Psychoscript session; durable checkpoints + auto disk offload; top-level bindings may redeclare; no enum/decorators/imports/Node/fetch",
+							)
+						: prose(
+								"Each exec call runs in a fresh JavaScript context without console, imports, Node, or browser APIs.",
+								"exec=fresh restricted JS; no console/imports/Node/browser APIs",
+							),
+		executionKind === "vm" || executionKind === "ts"
 			? prose(
 					"Top-level const/let/class bindings cannot be redeclared; wrap one-off cells in a block and declare top-level bindings only for cross-cell reuse with specific, task-descriptive names.",
 					"Top-level const/let/class cannot redeclare; wrap one-off cells in a block; top-level→cross-cell reuse only with specific, task-descriptive names",

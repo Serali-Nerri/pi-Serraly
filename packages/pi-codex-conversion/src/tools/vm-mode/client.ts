@@ -52,6 +52,9 @@ export class VmCodeClient implements CodeModeExecutionClient {
 	private readonly store = new VmStore();
 	private closing: Promise<void> | undefined;
 	private switching: Promise<void> = Promise.resolve();
+	private cachedToolsRef: CodeModeToolDefinition[] | undefined;
+	private cachedToolDefs: VmTool[] = [];
+	private cachedToolsVersion = 0;
 
 	constructor(
 		options: CodeModeClientOptions,
@@ -117,13 +120,13 @@ export class VmCodeClient implements CodeModeExecutionClient {
 			inflight: 0,
 		};
 		this.active = execution;
-		const definitions = toolDefinitions(tools);
+		const { definitions, version } = this.getToolDefinitions(tools);
 		this.delegate.bindCell(
 			cell.id,
 			cell.context,
 			new Map(tools.map((tool) => [tool.name, tool])),
 		);
-		execution.done = this.run(execution, definitions);
+		execution.done = this.run(execution, definitions, version);
 		return this.observeWithAbort(
 			execution,
 			directToolYieldTime(parsed.code, tools) ??
@@ -241,33 +244,62 @@ export class VmCodeClient implements CodeModeExecutionClient {
 		}
 	}
 
-	private async run(execution: Execution, tools: VmTool[]): Promise<void> {
+	private getToolDefinitions(tools: CodeModeToolDefinition[]): {
+		definitions: VmTool[];
+		version: number;
+	} {
+		if (this.cachedToolsRef === tools) {
+			return {
+				definitions: this.cachedToolDefs,
+				version: this.cachedToolsVersion,
+			};
+		}
+		this.cachedToolsRef = tools;
+		this.cachedToolDefs = toolDefinitions(tools);
+		this.cachedToolsVersion++;
+		return {
+			definitions: this.cachedToolDefs,
+			version: this.cachedToolsVersion,
+		};
+	}
+
+	private async run(
+		execution: Execution,
+		tools: VmTool[],
+		toolsVersion: number,
+	): Promise<void> {
 		const { cell } = execution;
 		try {
 			this.kernel ??= VmKernel.create(this.heapMiB);
 			execution.kernel = this.kernel;
 			cell.controller.signal.throwIfAborted();
-			const outcome = await execution.kernel.execute(
-				{ source: cell.source, tools, store: this.store.snapshot() },
-				{
-					output: (items) => cell.emit(items),
-					notify: (text) => this.delegate.notifyDirect(cell.id, text),
-					store: (key, json) => this.store.set(key, json),
-					cancel: () => {
-						this.delegate.cancelCell(cell.id);
-					},
-					request: async (id, name, value) => {
-						execution.inflight++;
-						cell.setBlocked(`vm-${id}`, true);
-						try {
-							return await this.delegate.invokeDirect(cell.id, id, name, value);
-						} finally {
-							execution.inflight--;
-							cell.setBlocked(`vm-${id}`, false);
-						}
-					},
+			const sendStore = !execution.kernel.storeSynced;
+			const sendTools = execution.kernel.toolsVersion !== toolsVersion;
+			const input = {
+				source: cell.source,
+				...(sendTools ? { tools } : {}),
+				...(sendStore ? { store: this.store.snapshot() } : {}),
+			};
+			execution.kernel.storeSynced = true;
+			execution.kernel.toolsVersion = toolsVersion;
+			const outcome = await execution.kernel.execute(input, {
+				output: (items) => cell.emit(items),
+				notify: (text) => this.delegate.notifyDirect(cell.id, text),
+				store: (key, json) => this.store.set(key, json),
+				cancel: () => {
+					this.delegate.cancelCell(cell.id);
 				},
-			);
+				request: async (id, name, value) => {
+					execution.inflight++;
+					cell.setBlocked(`vm-${id}`, true);
+					try {
+						return await this.delegate.invokeDirect(cell.id, id, name, value);
+					} finally {
+						execution.inflight--;
+						cell.setBlocked(`vm-${id}`, false);
+					}
+				},
+			});
 			if (execution.kernel.failed)
 				throw new Error(
 					outcome.error ||

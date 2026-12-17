@@ -13,10 +13,13 @@ function record(value) {
 }
 
 const READ_CHUNK_BYTES = 64 * 1024;
+const ANCHOR_BYTES = 64 * 1024;
+const MID_ANCHOR_BYTES = 4 * 1024;
 const SESSION_CACHE_MAX_ENTRIES = 32;
 const SESSION_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 /** @typedef {{leaf:string|undefined,entries:Record<string,unknown>[],result:import("../types.js").SessionView}} ViewSummary */
-/** @type {Map<string,{mtimeMs:number,ctimeMs:number,ino:number,dev:number,size:number,digest:string,terminated:boolean,summary:ViewSummary,bytes:number}>} */
+/** @typedef {{headDigest:string,tailDigest:string,midOffset:number,midDigest:string}} PrefixAnchor */
+/** @type {Map<string,{mtimeMs:number,ctimeMs:number,ino:number,dev:number,size:number,anchor:PrefixAnchor,terminated:boolean,summary:ViewSummary,bytes:number}>} */
 const sessionCache = new Map();
 let sessionCacheBytes = 0;
 
@@ -107,33 +110,154 @@ export function extensionMessageKey(value) {
 	return JSON.stringify([value.extension, value.id]);
 }
 
-/** Verify the whole prefix: native Pi can rewrite a file in place, even to a larger size.
+/** @param {Buffer} bytes */
+function sha256(bytes) {
+	return createHash("sha256").update(bytes).digest("hex");
+}
+
+/** @param {import("node:fs/promises").FileHandle} file @param {number} position @param {number} length */
+async function readExact(file, position, length) {
+	const buffer = Buffer.allocUnsafe(length);
+	let offset = 0;
+	while (offset < length) {
+		const { bytesRead } = await file.read(
+			buffer,
+			offset,
+			length - offset,
+			position + offset,
+		);
+		if (!bytesRead) return undefined;
+		offset += bytesRead;
+	}
+	return buffer;
+}
+
+/**
+ * Verify bounded prefix anchors (head, midpoint, boundary tail) before trusting
+ * an append-only cache; native Pi can rewrite a file in place, even to a larger size.
+ * Files <= 128 KiB verify 100% of prefix bytes; larger files verify head + mid + tail
+ * anchors and sessionView() also verifies parentId continuity onto the cached leaf.
  * @param {import("node:fs/promises").FileHandle} file
  * @param {number} size
- * @param {{size:number,digest:string}|undefined} cached
+ * @param {{size:number,anchor:PrefixAnchor}|undefined} cached
  */
 async function fingerprint(file, size, cached) {
-	const hash = createHash("sha256");
-	const buffer = Buffer.allocUnsafe(1024 * 1024);
-	let position = 0;
-	let prefixMatches = false;
-	let terminated = false;
-	while (position < size) {
-		const boundary = cached && position < cached.size ? cached.size : size;
-		const length = Math.min(buffer.length, boundary - position);
-		const { bytesRead } = await file.read(buffer, 0, length, position);
-		if (!bytesRead) break;
-		hash.update(buffer.subarray(0, bytesRead));
-		position += bytesRead;
-		terminated = buffer[bytesRead - 1] === 0x0a;
-		if (position === cached?.size)
-			prefixMatches = hash.copy().digest("hex") === cached.digest;
+	if (size === 0) {
+		return {
+			anchor: { headDigest: "", tailDigest: "", midOffset: -1, midDigest: "" },
+			prefixMatches: false,
+			terminated: false,
+			complete: true,
+		};
 	}
+	const headLength = Math.min(size, ANCHOR_BYTES);
+	const head = await readExact(file, 0, headLength);
+	if (!head) {
+		return {
+			anchor: { headDigest: "", tailDigest: "", midOffset: -1, midDigest: "" },
+			prefixMatches: false,
+			terminated: false,
+			complete: false,
+		};
+	}
+	let prefixMatches = false;
+	if (cached && cached.size > 0 && cached.size < size) {
+		const cachedHeadLength = Math.min(cached.size, ANCHOR_BYTES);
+		const cachedHeadMatches =
+			sha256(
+				cachedHeadLength === head.length
+					? head
+					: head.subarray(0, cachedHeadLength),
+			) === cached.anchor.headDigest;
+		if (cachedHeadMatches) {
+			if (cached.size <= ANCHOR_BYTES) {
+				prefixMatches = true;
+			} else {
+				const cachedTailLength = Math.min(cached.size, ANCHOR_BYTES);
+				const cachedTail = await readExact(
+					file,
+					cached.size - cachedTailLength,
+					cachedTailLength,
+				);
+				if (!cachedTail) {
+					return {
+						anchor: {
+							headDigest: "",
+							tailDigest: "",
+							midOffset: -1,
+							midDigest: "",
+						},
+						prefixMatches: false,
+						terminated: false,
+						complete: false,
+					};
+				}
+				let ok = sha256(cachedTail) === cached.anchor.tailDigest;
+				if (ok && cached.anchor.midOffset >= 0) {
+					const cachedMid = await readExact(
+						file,
+						cached.anchor.midOffset,
+						MID_ANCHOR_BYTES,
+					);
+					if (!cachedMid) {
+						return {
+							anchor: {
+								headDigest: "",
+								tailDigest: "",
+								midOffset: -1,
+								midDigest: "",
+							},
+							prefixMatches: false,
+							terminated: false,
+							complete: false,
+						};
+					}
+					ok = sha256(cachedMid) === cached.anchor.midDigest;
+				}
+				prefixMatches = ok;
+			}
+		}
+	}
+	const tailLength = Math.min(size, ANCHOR_BYTES);
+	const tail =
+		size <= ANCHOR_BYTES
+			? head
+			: await readExact(file, size - tailLength, tailLength);
+	if (!tail) {
+		return {
+			anchor: { headDigest: "", tailDigest: "", midOffset: -1, midDigest: "" },
+			prefixMatches: false,
+			terminated: false,
+			complete: false,
+		};
+	}
+	const midOffset =
+		size > ANCHOR_BYTES * 2 ? Math.floor((size - MID_ANCHOR_BYTES) / 2) : -1;
+	let midDigest = "";
+	if (midOffset >= 0) {
+		const mid = await readExact(file, midOffset, MID_ANCHOR_BYTES);
+		if (!mid) {
+			return {
+				anchor: {
+					headDigest: "",
+					tailDigest: "",
+					midOffset: -1,
+					midDigest: "",
+				},
+				prefixMatches: false,
+				terminated: false,
+				complete: false,
+			};
+		}
+		midDigest = sha256(mid);
+	}
+	const headDigest = sha256(head);
+	const tailDigest = tail === head ? headDigest : sha256(tail);
 	return {
-		digest: hash.digest("hex"),
+		anchor: { headDigest, tailDigest, midOffset, midDigest },
 		prefixMatches,
-		terminated,
-		complete: position === size,
+		terminated: tail[tail.length - 1] === 0x0a,
+		complete: true,
 	};
 }
 
@@ -383,7 +507,7 @@ export async function readSessionView(path) {
 					ctimeMs: metadata.ctimeMs,
 					ino: metadata.ino,
 					dev: metadata.dev,
-					digest: fingerprinted.digest,
+					anchor: fingerprinted.anchor,
 					terminated: fingerprinted.terminated,
 					summary,
 					bytes,

@@ -53,14 +53,31 @@ async function body(req: IncomingMessage): Promise<unknown> {
 	return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-function json(res: ServerResponse, status: number, value: unknown): void {
-	res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+function json(
+	res: ServerResponse,
+	status: number,
+	value: unknown,
+	headers?: Record<string, string>,
+): void {
+	res.writeHead(status, {
+		"Content-Type": "application/json; charset=utf-8",
+		...headers,
+	});
 	res.end(JSON.stringify(value));
 }
 
 export async function startServer(config: ViewerConfig, key: string) {
-	const views = new Map<string, ViewSource>();
+	const views = new Map<string, { source: ViewSource; identity: string }>();
 	const registered = new Map<string, string>();
+	const archives = new Map<string, Archive>();
+	function getArchive(identity: string, source: ViewSource): Archive {
+		let archive = archives.get(identity);
+		if (!archive) {
+			archive = new Archive(source);
+			archives.set(identity, archive);
+		}
+		return archive;
+	}
 	const server = createServer((req, res) => {
 		res.setHeader("Cache-Control", "no-store");
 		res.setHeader("Referrer-Policy", "no-referrer");
@@ -82,6 +99,16 @@ export async function startServer(config: ViewerConfig, key: string) {
 	server.headersTimeout = 10_000;
 	server.requestTimeout = 10_000;
 	server.maxHeadersCount = 50;
+	server.once("close", () => {
+		for (const archive of archives.values()) {
+			try {
+				archive.close();
+			} catch {
+				// Best-effort close on shutdown.
+			}
+		}
+		archives.clear();
+	});
 
 	async function handle(
 		req: IncomingMessage,
@@ -109,16 +136,12 @@ export async function startServer(config: ViewerConfig, key: string) {
 				return;
 			}
 			const source = parseSource(await body(req));
-			const archive = new Archive(source);
-			try {
-				archive.index();
-			} finally {
-				archive.close();
-			}
 			const identity = JSON.stringify(source);
+			const archive = getArchive(identity, source);
+			archive.index();
 			const token = registered.get(identity) ?? randomBytes(32).toString("hex");
 			registered.set(identity, token);
-			views.set(token, source);
+			views.set(token, { source, identity });
 			json(res, 200, { url: `${config.publicUrl}/#view=${token}` });
 			return;
 		}
@@ -128,43 +151,46 @@ export async function startServer(config: ViewerConfig, key: string) {
 		}
 		if (url.pathname.startsWith("/api/")) {
 			const token = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
-			const source = views.get(token);
-			if (!source) {
+			const view = views.get(token);
+			if (!view) {
 				json(res, 401, {
 					error:
 						"This viewer link has expired. Run /board in Pi for a new link.",
 				});
 				return;
 			}
-			const archive = new Archive(source);
-			try {
-				const board = url.searchParams.get("boardId") ?? source.boardId;
-				let result: unknown;
-				switch (url.pathname) {
-					case "/api/boards":
-						result = archive.index();
-						break;
-					case "/api/board":
-						result = archive.detail(board);
-						break;
-					case "/api/threads":
-						result = archive.threads(board, url.searchParams);
-						break;
-					case "/api/thread":
-						result = archive.thread(
-							board,
-							url.searchParams.get("id") ?? "",
-							url.searchParams,
-						);
-						break;
-					default:
-						json(res, 404, { error: "Unknown viewer request" });
-						return;
-				}
-				json(res, 200, result);
-			} finally {
-				archive.close();
+			const { source, identity } = view;
+			const archive = getArchive(identity, source);
+			const etag = `W/"v-${archive.versionToken()}"`;
+			if (req.headers["if-none-match"] === etag) {
+				res.writeHead(304, { ETag: etag });
+				res.end();
+				return;
 			}
+			const board = url.searchParams.get("boardId") ?? source.boardId;
+			let result: unknown;
+			switch (url.pathname) {
+				case "/api/boards":
+					result = archive.index();
+					break;
+				case "/api/board":
+					result = archive.detail(board);
+					break;
+				case "/api/threads":
+					result = archive.threads(board, url.searchParams);
+					break;
+				case "/api/thread":
+					result = archive.thread(
+						board,
+						url.searchParams.get("id") ?? "",
+						url.searchParams,
+					);
+					break;
+				default:
+					json(res, 404, { error: "Unknown viewer request" });
+					return;
+			}
+			json(res, 200, result, { ETag: etag });
 			return;
 		}
 		const asset = assets.get(url.pathname);

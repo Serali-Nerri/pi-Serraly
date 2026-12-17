@@ -31,10 +31,10 @@ import { openCodexSettingsScreen } from "./screen.ts";
 import { MODEL_SCOPE_LABELS } from "./config-items-adapter.ts";
 import { EXECUTION_MODE_LABELS } from "../../adapter/activation/execution-mode.ts";
 
-const CODEX_COMMAND_COMPLETIONS = ROUTABLE_SETTINGS_TABS.map(({ id }) => id);
-const CODEX_USAGE = "Usage: /codex [tools|display]";
+const PCC_COMMAND_COMPLETIONS = ROUTABLE_SETTINGS_TABS.map(({ id }) => id);
+const PCC_USAGE = "Usage: /pcc [tools|display]";
 
-export function registerCodexCommand(
+export function registerPccCommand(
 	pi: ExtensionAPI,
 	state: AdapterState,
 	onConfigApplied?: (
@@ -230,10 +230,10 @@ export function registerCodexCommand(
 		});
 	}
 
-	pi.registerCommand("codex", {
+	pi.registerCommand("pcc", {
 		description: "Configure Codex tools and prompts",
 		getArgumentCompletions: (prefix) =>
-			CODEX_COMMAND_COMPLETIONS.filter((item) =>
+			PCC_COMMAND_COMPLETIONS.filter((item) =>
 				item.startsWith(prefix.trim().toLowerCase()),
 			).map((value) => ({ label: value, value })),
 		handler: async (args, ctx) => {
@@ -244,7 +244,7 @@ export function registerCodexCommand(
 				await openSettings(ctx, tab);
 				return;
 			}
-			ctx.ui.notify(CODEX_USAGE, "warning");
+			ctx.ui.notify(PCC_USAGE, "warning");
 		},
 	});
 }

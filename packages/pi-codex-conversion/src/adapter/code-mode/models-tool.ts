@@ -64,7 +64,16 @@ const generateImages = obj({
 	size: opt(str({ pattern: "\\S", description: 'Model-dependent, e.g. "2K"' })),
 });
 const parameters = union([obj({}), classify, generateImages]);
-const request = compile(parameters);
+
+function compileRequestValidator() {
+	return compile(parameters);
+}
+
+let compiledRequest: ReturnType<typeof compileRequestValidator> | undefined;
+
+function getRequestValidator() {
+	return (compiledRequest ??= compileRequestValidator());
+}
 
 export const modelsTool = defineTool({
 	name: "models",
@@ -73,7 +82,7 @@ export const modelsTool = defineTool({
 	defaultActive: false,
 	parameters,
 	prepareArguments(input) {
-		if (!request.check(input))
+		if (!getRequestValidator().check(input))
 			throw new Error(
 				"Invalid models arguments. Call tools.models({}) for the exact arguments and available models.",
 			);

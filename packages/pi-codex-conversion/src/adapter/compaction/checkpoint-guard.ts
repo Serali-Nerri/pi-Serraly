@@ -37,6 +37,58 @@ export function findLatestCompactionEntry(
 	return entries.findLast((entry) => entry.type === "compaction");
 }
 
+const AMBIGUOUS_NATIVE_CHECKPOINT =
+	"The active native checkpoint has ambiguous session provenance; select its original branch before continuing";
+
+interface IndexedNativeCheckpoint {
+	entry: CompactionEntry;
+	timestampMs: number;
+}
+
+interface CheckpointLookupCache {
+	sessionId: string | undefined;
+	scannedCount: number;
+	firstEntry: SessionEntry | undefined;
+	lastEntry: SessionEntry | undefined;
+	leafId: string | null | undefined;
+	leafEntry: SessionEntry | undefined;
+	nativeCheckpoints: IndexedNativeCheckpoint[];
+	lastLookup?:
+		| {
+				summary: string;
+				tokensBefore: number;
+				timestamp: number;
+				ambiguous: boolean;
+				result: CompactionEntry | undefined;
+		  }
+		| undefined;
+}
+
+const checkpointCacheBySessionManager = new WeakMap<
+	object,
+	CheckpointLookupCache
+>();
+
+function readOptionalEntryCount(
+	sessionManager: ExtensionContext["sessionManager"],
+): number | undefined {
+	if (
+		"getEntryCount" in sessionManager &&
+		typeof (sessionManager as { getEntryCount?: unknown }).getEntryCount ===
+			"function"
+	) {
+		return (sessionManager as { getEntryCount: () => number }).getEntryCount();
+	}
+	return undefined;
+}
+
+function indexNativeCheckpoint(
+	entry: SessionEntry,
+): IndexedNativeCheckpoint | undefined {
+	if (!isNativeCheckpoint(entry)) return undefined;
+	return { entry, timestampMs: Date.parse(entry.timestamp) };
+}
+
 /** Inspect the effective summary, including archived Notes checkpoints. */
 export function findEffectiveNativeCheckpoint(
 	messages: readonly AgentMessage[],
@@ -46,20 +98,116 @@ export function findEffectiveNativeCheckpoint(
 		(message) => message.role === "compactionSummary",
 	);
 	if (summary?.role !== "compactionSummary") return undefined;
-	const candidates = ctx.sessionManager
-		.getEntries()
-		.filter(
-			(entry): entry is CompactionEntry =>
-				isNativeCheckpoint(entry) &&
-				entry.summary === summary.summary &&
-				entry.tokensBefore === summary.tokensBefore &&
-				Date.parse(entry.timestamp) === summary.timestamp,
-		);
-	if (candidates.length > 1)
-		throw new Error(
-			"The active native checkpoint has ambiguous session provenance; select its original branch before continuing",
-		);
-	return candidates[0];
+	const { sessionManager } = ctx;
+	const sessionId =
+		typeof sessionManager.getSessionId === "function"
+			? sessionManager.getSessionId()
+			: undefined;
+	const leafId =
+		typeof sessionManager.getLeafId === "function"
+			? sessionManager.getLeafId()
+			: undefined;
+	const leafEntry =
+		typeof sessionManager.getLeafEntry === "function"
+			? sessionManager.getLeafEntry()
+			: undefined;
+	const entryCount = readOptionalEntryCount(sessionManager);
+
+	let cache = checkpointCacheBySessionManager.get(sessionManager);
+	const sameSummary = (
+		lookup: CheckpointLookupCache["lastLookup"],
+	): lookup is NonNullable<CheckpointLookupCache["lastLookup"]> =>
+		lookup !== undefined &&
+		lookup.summary === summary.summary &&
+		lookup.tokensBefore === summary.tokensBefore &&
+		lookup.timestamp === summary.timestamp;
+
+	if (
+		cache &&
+		entryCount !== undefined &&
+		cache.sessionId === sessionId &&
+		cache.scannedCount === entryCount &&
+		cache.leafId === leafId &&
+		cache.leafEntry === leafEntry &&
+		sameSummary(cache.lastLookup)
+	) {
+		if (cache.lastLookup.ambiguous)
+			throw new Error(AMBIGUOUS_NATIVE_CHECKPOINT);
+		return cache.lastLookup.result;
+	}
+
+	const entries = sessionManager.getEntries();
+	let checkpointsUnchanged = false;
+	if (
+		cache &&
+		cache.sessionId === sessionId &&
+		entries.length >= cache.scannedCount &&
+		(cache.scannedCount === 0 ||
+			(entries[0] === cache.firstEntry &&
+				entries[cache.scannedCount - 1] === cache.lastEntry))
+	) {
+		let added = false;
+		for (let index = cache.scannedCount; index < entries.length; index++) {
+			const indexed = indexNativeCheckpoint(entries[index]!);
+			if (indexed) {
+				cache.nativeCheckpoints.push(indexed);
+				added = true;
+			}
+		}
+		cache.scannedCount = entries.length;
+		cache.firstEntry = entries[0];
+		cache.lastEntry = entries.at(-1);
+		cache.leafId = leafId;
+		cache.leafEntry = leafEntry;
+		checkpointsUnchanged = !added;
+	} else {
+		const nativeCheckpoints: IndexedNativeCheckpoint[] = [];
+		for (const entry of entries) {
+			const indexed = indexNativeCheckpoint(entry);
+			if (indexed) nativeCheckpoints.push(indexed);
+		}
+		cache = {
+			sessionId,
+			scannedCount: entries.length,
+			firstEntry: entries[0],
+			lastEntry: entries.at(-1),
+			leafId,
+			leafEntry,
+			nativeCheckpoints,
+		};
+		checkpointCacheBySessionManager.set(sessionManager, cache);
+	}
+
+	if (checkpointsUnchanged && sameSummary(cache.lastLookup)) {
+		if (cache.lastLookup.ambiguous)
+			throw new Error(AMBIGUOUS_NATIVE_CHECKPOINT);
+		return cache.lastLookup.result;
+	}
+
+	let match: CompactionEntry | undefined;
+	let ambiguous = false;
+	for (const candidate of cache.nativeCheckpoints) {
+		if (
+			candidate.entry.summary === summary.summary &&
+			candidate.entry.tokensBefore === summary.tokensBefore &&
+			candidate.timestampMs === summary.timestamp
+		) {
+			if (match) {
+				ambiguous = true;
+				break;
+			}
+			match = candidate.entry;
+		}
+	}
+	cache.lastLookup = {
+		summary: summary.summary,
+		tokensBefore: summary.tokensBefore,
+		timestamp: summary.timestamp,
+		ambiguous,
+		result: ambiguous ? undefined : match,
+	};
+	if (ambiguous) throw new Error(AMBIGUOUS_NATIVE_CHECKPOINT);
+	return match;
 }
 
 export async function assertOpaqueCheckpointRoute(

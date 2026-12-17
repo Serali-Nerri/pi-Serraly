@@ -1,3 +1,6 @@
+import { isNotebookExecutionMode } from "../../adapter/activation/execution-mode.ts";
+import type { CodeModeExecutionKind } from "../execution/runtime.ts";
+
 export const CODE_MODE_EXEC_GRAMMAR = String.raw`
 start: pragma_source | plain_source
 pragma_source: PRAGMA_LINE NEWLINE SOURCE
@@ -20,20 +23,24 @@ export const DEFAULT_EXEC_YIELD_MS = 30_000;
 export const VM_RESET_EXEC = '// @exec: {"reset": true}';
 
 export function execDescription(
-	kind: "code" | "vm" | "ts",
+	kind: CodeModeExecutionKind,
 	audioAvailable: boolean,
 ) {
-	const vm = kind === "vm";
-	const language = kind === "ts" ? "TypeScript" : "JavaScript";
+	const confined =
+		kind === "vm" ||
+		kind === "psychoscript" ||
+		kind === "psychoscript-notebook";
+	const notebook = isNotebookExecutionMode(kind);
+	const language = notebook ? "TypeScript" : "JavaScript";
 	const media = audioAvailable ? "image, audio" : "image";
-	const globals = vm
+	const globals = confined
 		? `tools, text, ${media}, notify, generatedImage, store, load, exit, console, ALL_TOOLS`
 		: `tools, text, ${media}, generatedImage, store, load, exit, setTimeout, clearTimeout, ALL_TOOLS`;
 	return (
 		`${language} computation/tool calls; source ONLY, NO JSON/fences
 Optional // @exec: {"yield_time_ms": 10000, "max_output_tokens": 1000}; defaults=30000ms/10000tokens
-All tools.* are async and MUST be awaited; bare values discarded→emit with text(value) (or content(value) for {type} blocks);${vm ? "" : " notify(value)→emit;"} globals: ${globals}` +
-		(kind === "ts"
+All tools.* are async and MUST be awaited; bare values discarded→emit with text(value) (or content(value) for {type} blocks);${confined ? "" : " notify(value)→emit;"} globals: ${globals}` +
+		(notebook
 			? '\nConcurrent isolated: // @exec: {"isolated":true}; last checkpoint; shared vars unchanged'
 			: "")
 	);

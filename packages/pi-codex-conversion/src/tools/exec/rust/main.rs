@@ -1,12 +1,15 @@
 use std::collections::HashMap;
-use std::io::BufRead;
+use std::io::{BufWriter, Write};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex as StdMutex};
 
 use codex_exec_shim::local_process::LocalProcess;
 use codex_exec_shim::protocol::*;
 use codex_exec_shim::ProcessId;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use tokio::io::{AsyncBufReadExt, BufReader};
+
+const STDOUT_BUFFER_CAPACITY: usize = 64 * 1024;
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -19,58 +22,91 @@ enum Request {
 }
 
 #[derive(Debug, Serialize)]
-struct Response {
+struct Response<'a, T: Serialize> {
     request_id: u64,
     ok: bool,
-    result: Option<serde_json::Value>,
-    error: Option<String>,
+    result: Option<&'a T>,
+    error: Option<&'a str>,
 }
 
-fn print_response<T: Serialize>(request_id: u64, result: Result<T, String>) {
-    let response = match result {
-        Ok(result) => Response { request_id, ok: true, result: Some(serde_json::to_value(result).unwrap()), error: None },
-        Err(error) => Response { request_id, ok: false, result: None, error: Some(error) },
+#[derive(Debug, Serialize)]
+struct ShutdownResult {
+    shutdown: bool,
+}
+
+type SharedStdout = Arc<StdMutex<BufWriter<std::io::Stdout>>>;
+
+fn write_response<T: Serialize>(stdout: &SharedStdout, request_id: u64, result: Result<T, String>) {
+    let mut out = stdout.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let write_result = match &result {
+        Ok(value) => serde_json::to_writer(&mut *out, &Response { request_id, ok: true, result: Some(value), error: None }),
+        Err(error) => serde_json::to_writer(&mut *out, &Response::<()> { request_id, ok: false, result: None, error: Some(error.as_str()) }),
     };
-    println!("{}", serde_json::to_string(&response).unwrap());
+    if write_result.is_ok() {
+        let _ = out.write_all(b"\n");
+        let _ = out.flush();
+    }
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let backend = LocalProcess::default();
-    for line in std::io::stdin().lock().lines() {
-        let line = line?;
+    let stdout: SharedStdout = Arc::new(StdMutex::new(BufWriter::with_capacity(STDOUT_BUFFER_CAPACITY, std::io::stdout())));
+    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    let mut shut_down = false;
+
+    while let Some(line) = lines.next_line().await? {
         if line.trim().is_empty() { continue; }
         let request: Request = match serde_json::from_str(&line) {
             Ok(request) => request,
             Err(error) => {
-                print_response(0, Err::<serde_json::Value, _>(format!("invalid request: {error}")));
+                write_response(&stdout, 0, Err::<(), _>(format!("invalid request: {error}")));
                 continue;
             }
         };
         match request {
             Request::Exec { request_id, process_id, argv, cwd, env, tty, pipe_stdin, arg0 } => {
-                let result = backend.exec(ExecParams { process_id: ProcessId::from(process_id), argv, cwd: PathBuf::from(cwd), env, tty, pipe_stdin, arg0 }).await.map_err(|e| e.to_string());
-                print_response(request_id, result);
+                let backend = backend.clone();
+                let stdout = Arc::clone(&stdout);
+                tokio::spawn(async move {
+                    let result = backend.exec(ExecParams { process_id: ProcessId::from(process_id), argv, cwd: PathBuf::from(cwd), env, tty, pipe_stdin, arg0 }).await.map_err(|e| e.to_string());
+                    write_response(&stdout, request_id, result);
+                });
             }
             Request::Read { request_id, process_id, after_seq, max_bytes, wait_ms } => {
-                let result = backend.exec_read(ReadParams { process_id: ProcessId::from(process_id), after_seq, max_bytes, wait_ms }).await.map_err(|e| e.to_string());
-                print_response(request_id, result);
+                let backend = backend.clone();
+                let stdout = Arc::clone(&stdout);
+                tokio::spawn(async move {
+                    let result = backend.exec_read(ReadParams { process_id: ProcessId::from(process_id), after_seq, max_bytes, wait_ms }).await.map_err(|e| e.to_string());
+                    write_response(&stdout, request_id, result);
+                });
             }
             Request::Write { request_id, process_id, chunk } => {
-                let result = backend.exec_write(WriteParams { process_id: ProcessId::from(process_id), chunk: chunk.into() }).await.map_err(|e| e.to_string());
-                print_response(request_id, result);
+                let backend = backend.clone();
+                let stdout = Arc::clone(&stdout);
+                tokio::spawn(async move {
+                    let result = backend.exec_write(WriteParams { process_id: ProcessId::from(process_id), chunk: chunk.into() }).await.map_err(|e| e.to_string());
+                    write_response(&stdout, request_id, result);
+                });
             }
             Request::Terminate { request_id, process_id } => {
-                let result = backend.terminate_process(TerminateParams { process_id: ProcessId::from(process_id) }).await.map_err(|e| e.to_string());
-                print_response(request_id, result);
+                let backend = backend.clone();
+                let stdout = Arc::clone(&stdout);
+                tokio::spawn(async move {
+                    let result = backend.terminate_process(TerminateParams { process_id: ProcessId::from(process_id) }).await.map_err(|e| e.to_string());
+                    write_response(&stdout, request_id, result);
+                });
             }
             Request::Shutdown { request_id } => {
                 backend.shutdown().await;
-                print_response(request_id, Ok(json!({ "shutdown": true })));
+                write_response(&stdout, request_id, Ok(ShutdownResult { shutdown: true }));
+                shut_down = true;
                 break;
             }
         }
     }
-    backend.shutdown().await;
+    if !shut_down {
+        backend.shutdown().await;
+    }
     Ok(())
 }

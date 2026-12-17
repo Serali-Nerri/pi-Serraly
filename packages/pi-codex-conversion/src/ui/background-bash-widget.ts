@@ -26,6 +26,39 @@ export interface BackgroundBashWidgetState {
 	ctx?: ExtensionContext | undefined;
 }
 
+interface BackgroundBashWidgetRenderCache {
+	ctx: ExtensionContext;
+	palette: string;
+	folded: boolean;
+	lines: readonly string[] | undefined;
+	activeSessionId: number | undefined;
+	activeUpdatedAt: number | undefined;
+	activeOutputTail: string | undefined;
+	sessionCount: number;
+}
+
+const renderCaches = new WeakMap<
+	BackgroundBashWidgetState,
+	BackgroundBashWidgetRenderCache
+>();
+
+export function resetBackgroundBashWidgetCache(
+	state: BackgroundBashWidgetState,
+): void {
+	renderCaches.delete(state);
+}
+
+function sameLines(
+	previous: readonly string[] | undefined,
+	next: readonly string[],
+): boolean {
+	if (!previous || previous.length !== next.length) return false;
+	for (let i = 0; i < previous.length; i++) {
+		if (previous[i] !== next[i]) return false;
+	}
+	return true;
+}
+
 function truncate(text: string, maxLength: number): string {
 	return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
 }
@@ -80,21 +113,56 @@ export function renderBackgroundBashWidget(
 	state: BackgroundBashWidgetState,
 	sessions: ExecSessionManager,
 	config: BackgroundShellShortcuts,
+	options?: { outputOnly?: boolean | undefined },
 ): void {
 	if (ctx.mode !== "tui") return;
-	const snapshots = sessions.listSessions(OUTPUT_TAIL_CHARS);
+	const cache = renderCaches.get(state);
+	const theme = ctx.ui.theme;
+	// Pi keeps the theme proxy stable across palette changes.
+	const palette = (
+		["accent", "warning", "success", "error", "dim", "muted"] as const
+	)
+		.map((tone) => theme.fg(tone, " "))
+		.join("");
+	const samePalette = cache?.ctx === ctx && cache.palette === palette;
+	if (options?.outputOnly && state.folded && samePalette && cache.folded)
+		return;
+	const snapshots = sessions.listSessions(state.folded ? 0 : OUTPUT_TAIL_CHARS);
 	if (snapshots.length === 0) {
 		state.activeSessionId = undefined;
 		state.folded = true;
-		ctx.ui.setWidget(BACKGROUND_BASH_WIDGET_ID, undefined);
+		if (!cache || cache.ctx !== ctx || cache.lines !== undefined) {
+			renderCaches.set(state, {
+				ctx,
+				palette,
+				folded: true,
+				lines: undefined,
+				activeSessionId: undefined,
+				activeUpdatedAt: undefined,
+				activeOutputTail: undefined,
+				sessionCount: 0,
+			});
+			ctx.ui.setWidget(BACKGROUND_BASH_WIDGET_ID, undefined);
+		}
 		return;
 	}
 	const activeSessionId = resolveActiveSessionId(state, snapshots);
 	const active =
 		snapshots.find((session) => session.id === activeSessionId) ??
 		snapshots[0]!;
+	if (
+		options?.outputOnly &&
+		samePalette &&
+		cache.folded === state.folded &&
+		cache.lines !== undefined &&
+		cache.activeSessionId === active.id &&
+		cache.activeUpdatedAt === active.updatedAt &&
+		cache.activeOutputTail === active.outputTail &&
+		cache.sessionCount === snapshots.length
+	) {
+		return;
+	}
 	const activeStatus = statusLabel(active);
-	const theme = ctx.ui.theme;
 	const sessionNumbers = snapshots
 		.map((session) => sessionLabel(ctx, session, active.id))
 		.join(" ");
@@ -124,6 +192,18 @@ export function renderBackgroundBashWidget(
 	lines.push(
 		`${theme.fg("muted", "╰─")} ${theme.fg("dim", `${config.backgroundShellPrevShortcut}/${config.backgroundShellNextShortcut} select · ${config.backgroundShellToggleShortcut} fold/open · ${config.backgroundShellCloseShortcut} close`)}`,
 	);
+	const unchanged = cache?.ctx === ctx && sameLines(cache.lines, lines);
+	renderCaches.set(state, {
+		ctx,
+		palette,
+		folded: state.folded,
+		lines,
+		activeSessionId: active.id,
+		activeUpdatedAt: active.updatedAt,
+		activeOutputTail: active.outputTail,
+		sessionCount: snapshots.length,
+	});
+	if (unchanged) return;
 	ctx.ui.setWidget(BACKGROUND_BASH_WIDGET_ID, lines, {
 		placement: "aboveEditor",
 	});
@@ -154,7 +234,7 @@ export function registerBackgroundBashWidgetShortcuts(
 		description: "Previous Codex background shell",
 		handler: async (ctx) => {
 			if (!isEnabled()) return;
-			const snapshots = sessions.listSessions();
+			const snapshots = sessions.listSessions(0);
 			const count = snapshots.length;
 			if (count > 0) {
 				const activeIndex = Math.max(
@@ -173,7 +253,7 @@ export function registerBackgroundBashWidgetShortcuts(
 		description: "Next Codex background shell",
 		handler: async (ctx) => {
 			if (!isEnabled()) return;
-			const snapshots = sessions.listSessions();
+			const snapshots = sessions.listSessions(0);
 			const count = snapshots.length;
 			if (count > 0) {
 				const activeIndex = Math.max(
@@ -191,7 +271,7 @@ export function registerBackgroundBashWidgetShortcuts(
 		description: "Close active Codex background shell",
 		handler: async (ctx) => {
 			if (!isEnabled()) return;
-			const snapshots = sessions.listSessions();
+			const snapshots = sessions.listSessions(0);
 			const snapshot =
 				snapshots.find((session) => session.id === state.activeSessionId) ??
 				snapshots[0];

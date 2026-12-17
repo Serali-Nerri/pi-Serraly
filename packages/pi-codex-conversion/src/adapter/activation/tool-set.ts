@@ -1,4 +1,7 @@
-import type { ExecutionMode } from "./execution-mode.ts";
+import {
+	isNotebookExecutionMode,
+	type ExecutionMode,
+} from "./execution-mode.ts";
 import type { AdapterState } from "./state.ts";
 
 export const STATUS_KEY = "codex-adapter";
@@ -46,7 +49,9 @@ export function hasActiveExecTools(
 	kind: ExecutionMode | "inactive" | undefined,
 	active: readonly string[],
 ): boolean {
-	if (kind !== "code" && kind !== "vm" && kind !== "ts") return false;
-	const required = kind === "ts" ? TS_NOTEBOOK_TOOL_NAMES : EXEC_TOOL_NAMES;
+	if (!kind || kind === "inactive") return false;
+	const required = isNotebookExecutionMode(kind)
+		? TS_NOTEBOOK_TOOL_NAMES
+		: EXEC_TOOL_NAMES;
 	return required.every((name) => active.includes(name));
 }

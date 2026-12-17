@@ -139,7 +139,7 @@ export async function registerCodexCodeMode(
 				ctx as ExtensionContext,
 				runtime.state,
 			).kind;
-			return kind === "ts" || kind === "vm" ? kind : "code";
+			return kind === "inactive" ? "code" : kind;
 		},
 		executionClientOptions: () => ({
 			maxHeapMiB: runtime.state.config.notebook.maxHeapMiB,

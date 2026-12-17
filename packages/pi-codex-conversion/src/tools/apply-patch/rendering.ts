@@ -1,21 +1,39 @@
-import { buildFilePreviews, type PreviewLine } from "./patch-preview.ts";
+import {
+	buildFilePreviews,
+	buildFileSummaries,
+	type FilePreview,
+	type PreviewLine,
+} from "./patch-preview.ts";
 import { isAbsolute, relative } from "node:path";
 import { renderDiff } from "@earendil-works/pi-coding-agent";
 import { parsePatchActions } from "../../patch/parser.ts";
 import type { ParsedPatchAction } from "../../patch/types.ts";
 
+function previewActions(patchText: string): ParsedPatchAction[] {
+	try {
+		return parsePatchActions({ text: patchText });
+	} catch {
+		return [];
+	}
+}
+
+export function capturePatchPreviews(
+	patchText: string,
+	cwd = process.cwd(),
+	parsedActions?: readonly ParsedPatchAction[],
+): FilePreview[] {
+	return buildFilePreviews(parsedActions ?? previewActions(patchText), cwd);
+}
+
 export function formatApplyPatchSummary(
 	patchText: string,
 	cwd = process.cwd(),
+	parsedActions?: readonly ParsedPatchAction[] | undefined,
+	previews?: readonly FilePreview[],
 ): string {
-	let actions: ParsedPatchAction[];
-	try {
-		actions = parsePatchActions({ text: patchText });
-	} catch {
-		return "";
-	}
-
-	const files = buildFilePreviews(actions, cwd);
+	const files =
+		previews ??
+		buildFileSummaries(parsedActions ?? previewActions(patchText), cwd);
 	if (files.length === 0) {
 		return "";
 	}
@@ -60,18 +78,75 @@ export function collapseApplyPatchDiff(
 	return lines.join("\n");
 }
 
-export function renderApplyPatchCall(
+export function renderCollapsedApplyPatchCall(
 	patchText: string,
+	maxPreviewLines: number,
+	expandHint: string,
 	cwd = process.cwd(),
+	files: readonly FilePreview[] = capturePatchPreviews(patchText, cwd),
 ): string {
-	let actions: ParsedPatchAction[];
-	try {
-		actions = parsePatchActions({ text: patchText });
-	} catch {
+	if (files.length === 0) {
 		return "";
 	}
 
-	const files = buildFilePreviews(actions, cwd);
+	const maxVisible = Math.max(0, maxPreviewLines + 1);
+	const totalAdded = files.reduce((sum, file) => sum + file.added, 0);
+	const totalRemoved = files.reduce((sum, file) => sum + file.removed, 0);
+	const lines: string[] = [];
+	let totalLines = 0;
+
+	if (files.length === 1) {
+		const file = files[0]!;
+		totalLines = 1 + file.lines.length;
+		if (lines.length < maxVisible) {
+			lines.push(
+				`${bulletHeader(file.verb, formatPatchTarget(file.path, file.movePath, cwd))} ${renderCounts(file.added, file.removed)}`,
+			);
+		}
+		const budget = maxVisible - lines.length;
+		if (budget > 0 && file.lines.length > 0) {
+			lines.push(...renderCappedPreviewLines(file.lines, budget));
+		}
+	} else {
+		totalLines = 1;
+		if (lines.length < maxVisible) {
+			lines.push(
+				`${bulletHeader("Edited", `${files.length} files`)} ${renderCounts(totalAdded, totalRemoved)}`,
+			);
+		}
+		for (const [index, file] of files.entries()) {
+			if (index > 0) {
+				totalLines += 1;
+				if (lines.length < maxVisible) {
+					lines.push("");
+				}
+			}
+			totalLines += 1;
+			if (lines.length < maxVisible) {
+				lines.push(
+					`  └ ${formatPatchTarget(file.path, file.movePath, cwd)} ${renderCounts(file.added, file.removed)}`,
+				);
+			}
+			totalLines += file.lines.length;
+			const budget = maxVisible - lines.length;
+			if (budget > 0 && file.lines.length > 0) {
+				lines.push(...renderCappedPreviewLines(file.lines, budget));
+			}
+		}
+	}
+
+	const remaining = totalLines - lines.length;
+	if (remaining > 0) {
+		lines.push(`    ... (${remaining} more lines, ${expandHint})`);
+	}
+	return lines.join("\n");
+}
+
+export function renderApplyPatchCall(
+	patchText: string,
+	cwd = process.cwd(),
+	files: readonly FilePreview[] = capturePatchPreviews(patchText, cwd),
+): string {
 	if (files.length === 0) {
 		return "";
 	}
@@ -105,23 +180,42 @@ export function renderApplyPatchCall(
 	return lines.join("\n");
 }
 
-function formatPreviewLine(line: PreviewLine, lines: PreviewLine[]): string {
-	const numberWidth = Math.max(
-		1,
-		...lines.map((entry) => String(entry.lineNumber).length),
-	);
+function maxLineNumberWidth(lines: readonly PreviewLine[]): number {
+	let maxLineNumber = 1;
+	for (let index = 0; index < lines.length; index += 1) {
+		const lineNumber = lines[index]!.lineNumber;
+		if (lineNumber > maxLineNumber) {
+			maxLineNumber = lineNumber;
+		}
+	}
+	return String(maxLineNumber).length;
+}
+
+function formatPreviewLine(line: PreviewLine, numberWidth: number): string {
 	return `    ${String(line.lineNumber).padStart(numberWidth, " ")} ${line.marker}${line.text}`;
 }
 
-function renderPreviewLines(lines: PreviewLine[]): string[] {
+function renderCappedPreviewLines(
+	lines: readonly PreviewLine[],
+	maxLines: number,
+): string[] {
+	const numberWidth = maxLineNumberWidth(lines);
+	// Include up to two lookahead lines so renderDiff preserves intra-line diff
+	// pairing at the slice boundary without rendering the entire file.
+	const slice =
+		lines.length <= maxLines + 2 ? lines : lines.slice(0, maxLines + 2);
+	const rendered = renderPreviewLines(slice, numberWidth);
+	return rendered.length <= maxLines ? rendered : rendered.slice(0, maxLines);
+}
+
+function renderPreviewLines(
+	lines: readonly PreviewLine[],
+	numberWidth = maxLineNumberWidth(lines),
+): string[] {
 	if (lines.length === 0) {
 		return [];
 	}
 
-	const numberWidth = Math.max(
-		1,
-		...lines.map((entry) => String(entry.lineNumber).length),
-	);
 	const diffText = lines
 		.map(
 			(line) =>
@@ -133,7 +227,7 @@ function renderPreviewLines(lines: PreviewLine[]): string[] {
 			.split("\n")
 			.map((line) => `    ${line}`);
 	} catch {
-		return lines.map((line) => formatPreviewLine(line, lines));
+		return lines.map((line) => formatPreviewLine(line, numberWidth));
 	}
 }
 

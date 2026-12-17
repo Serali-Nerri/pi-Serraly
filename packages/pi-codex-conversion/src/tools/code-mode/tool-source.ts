@@ -13,31 +13,60 @@ export function scopeAllToolsToListed(
 	return `globalThis.ALL_TOOLS=globalThis.ALL_TOOLS.filter(({name})=>!${JSON.stringify(unlisted)}.includes(name));${source}`;
 }
 
+const toolYieldPatterns = new Map<
+	string,
+	{ direct: RegExp; bracket: RegExp }
+>();
+
+function getToolYieldPatterns(globalName: string): {
+	direct: RegExp;
+	bracket: RegExp;
+} {
+	let entry = toolYieldPatterns.get(globalName);
+	if (!entry) {
+		const name = escapeRegExp(globalName);
+		entry = {
+			direct: new RegExp(`\\btools\\s*\\.\\s*${name}(?![a-zA-Z0-9_$])\\s*\\(`),
+			bracket: new RegExp(
+				`\\btools\\s*\\[\\s*(["'])${name}\\1\\s*\\]\\s*\\(`,
+				"g",
+			),
+		};
+		if (toolYieldPatterns.size >= 1024) toolYieldPatterns.clear();
+		toolYieldPatterns.set(globalName, entry);
+	}
+	return entry;
+}
+
 export function directToolYieldTime(
 	code: string,
 	tools: CodeModeToolDefinition[],
 ): number | null {
+	if (!code.includes("tools")) return null;
+	let yieldTools: CodeModeToolDefinition[] | undefined;
+	for (let i = 0; i < tools.length; i++) {
+		const tool = tools[i]!;
+		if (tool.yieldTimeMs !== undefined) {
+			if (!yieldTools) yieldTools = [];
+			yieldTools.push(tool);
+		}
+	}
+	if (!yieldTools) return null;
 	const executableCode = maskJavaScriptCommentsAndStrings(code);
 	let forced: number | undefined;
-	for (const tool of tools) {
-		if (tool.yieldTimeMs === undefined) continue;
-		const name = escapeRegExp(codeModeGlobalName(tool.name));
-		const directReference = new RegExp(
-			`\\btools\\s*\\.\\s*${name}(?![a-zA-Z0-9_$])\\s*\\(`,
-		);
-		const bracketReference = new RegExp(
-			`\\btools\\s*\\[\\s*(["'])${name}\\1\\s*\\]\\s*\\(`,
-			"g",
+	for (const tool of yieldTools) {
+		const { direct, bracket } = getToolYieldPatterns(
+			codeModeGlobalName(tool.name),
 		);
 		if (
-			!directReference.test(executableCode) &&
-			!hasExecutableBracketReference(code, executableCode, bracketReference)
+			!direct.test(executableCode) &&
+			!hasExecutableBracketReference(code, executableCode, bracket)
 		)
 			continue;
 		forced =
 			forced === undefined
-				? tool.yieldTimeMs
-				: Math.max(forced, tool.yieldTimeMs);
+				? tool.yieldTimeMs!
+				: Math.max(forced, tool.yieldTimeMs!);
 	}
 	return forced ?? null;
 }
@@ -158,13 +187,36 @@ function maskJavaScriptCommentsAndStrings(code: string): string {
 	return output.join("");
 }
 
+const REGEX_PREV_KEYWORDS = new Set([
+	"return",
+	"throw",
+	"case",
+	"delete",
+	"void",
+	"typeof",
+	"instanceof",
+	"in",
+	"of",
+	"yield",
+	"await",
+	"else",
+	"do",
+]);
+
 function isRegexLiteralStart(code: string, index: number): boolean {
-	const previous = code.slice(0, index).trimEnd();
-	if (!previous) return true;
-	if ("([{:;,=!?&|+-*%^~<>".includes(previous.at(-1)!)) return true;
-	return /(?:^|[^\w$])(return|throw|case|delete|void|typeof|instanceof|in|of|yield|await|else|do)$/.test(
-		previous,
-	);
+	let pos = index - 1;
+	while (pos >= 0) {
+		const ch = code.charCodeAt(pos);
+		if (ch !== 32 && ch !== 9 && ch !== 10 && ch !== 13 && ch !== 160) break;
+		pos--;
+	}
+	if (pos < 0) return true;
+	const last = code[pos]!;
+	if ("([{:;,=!?&|+-*%^~<>".includes(last)) return true;
+	let start = pos;
+	while (start >= 0 && /[\w$]/.test(code[start]!)) start--;
+	if (start === pos) return false;
+	return REGEX_PREV_KEYWORDS.has(code.slice(start + 1, pos + 1));
 }
 
 function escapeRegExp(value: string): string {

@@ -36,6 +36,29 @@ type HostClientOptions = {
 	shutdownGraceMs?: number | undefined;
 };
 
+const wireToolCache = new WeakMap<
+	CodeModeToolDefinition[],
+	{
+		wire: ReturnType<typeof toWireToolDefinition>[];
+		map: Map<string, CodeModeToolDefinition>;
+	}
+>();
+
+function getPreparedTools(tools: CodeModeToolDefinition[]): {
+	wire: ReturnType<typeof toWireToolDefinition>[];
+	map: Map<string, CodeModeToolDefinition>;
+} {
+	let cached = wireToolCache.get(tools);
+	if (!cached) {
+		cached = {
+			wire: tools.map(toWireToolDefinition),
+			map: new Map(tools.map((tool) => [tool.name, tool])),
+		};
+		wireToolCache.set(tools, cached);
+	}
+	return cached;
+}
+
 export class CodeModeHostClient {
 	private readonly tools: Map<string, CodeModeToolDefinition>;
 	private readonly session: CodeModeHostSession;
@@ -82,7 +105,7 @@ export class CodeModeHostClient {
 		const id = this.session.nextRequestId();
 		const initial = this.session.expectInitial(id);
 		void initial.catch(() => undefined);
-		const toolSet = new Map(tools.map((tool) => [tool.name, tool]));
+		const preparedTools = getPreparedTools(tools);
 		const started = this.session.requestWithId(
 			id,
 			{
@@ -90,7 +113,7 @@ export class CodeModeHostClient {
 				sessionId: this.session.id,
 				request: {
 					tool_call_id: `exec-${id}`,
-					enabled_tools: tools.map(toWireToolDefinition),
+					enabled_tools: preparedTools.wire,
 					source: scopeAllToolsToListed(
 						withContentOutput(
 							withMissingMcpToolRecovery(withCommandOutput(code, tools), tools),
@@ -101,7 +124,8 @@ export class CodeModeHostClient {
 					max_output_tokens: maxOutputTokens,
 				},
 			},
-			(value) => this.delegation.bindResponse(value, context, toolSet),
+			(value) =>
+				this.delegation.bindResponse(value, context, preparedTools.map),
 		);
 		const stopObserving = observeYield(
 			this.session,

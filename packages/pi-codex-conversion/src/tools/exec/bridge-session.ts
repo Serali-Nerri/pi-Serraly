@@ -20,6 +20,7 @@ export interface BridgeExecSession {
 	id: number;
 	processId: string;
 	startup: Promise<void>;
+	writeTail?: Promise<void>;
 	started: boolean;
 	tty: boolean;
 	command: string;
@@ -32,6 +33,8 @@ export interface BridgeExecSession {
 	interactive: boolean;
 	nextEmptyPollYieldMs?: number | undefined;
 	lastSeq: number;
+	exitSeqConsumed: boolean;
+	unreadGapOffset?: number | undefined;
 	startedAt: number;
 	updatedAt: number;
 	finalized: boolean;
@@ -53,7 +56,6 @@ export interface BridgeSessionRuntime {
 		input: BridgeExecInput;
 		workdir: string;
 		shell: string;
-		signal?: AbortSignal | undefined;
 		hooks: BridgeSessionHooks;
 	}): BridgeExecSession;
 	poll(
@@ -66,7 +68,11 @@ export interface BridgeSessionRuntime {
 		session: BridgeExecSession,
 		signal?: AbortSignal,
 	): Promise<void>;
-	write(session: BridgeExecSession, chars: string): Promise<void>;
+	write(
+		session: BridgeExecSession,
+		chars: string,
+		signal: AbortSignal,
+	): Promise<void>;
 	terminate(session: BridgeExecSession): Promise<boolean>;
 	shutdown(): Promise<void>;
 }
@@ -75,7 +81,6 @@ export function createBridgeSessionRuntime(
 	binaryPath?: () => string | undefined,
 ): BridgeSessionRuntime {
 	const bridge = createExecBridgeClient(binaryPath);
-	let pollQueue = Promise.resolve();
 	const sessionPollQueues = new WeakMap<BridgeExecSession, Promise<void>>();
 
 	function setClosedExitCode(
@@ -116,12 +121,23 @@ export function createBridgeSessionRuntime(
 			);
 			for (const chunk of response.chunks) {
 				if (chunk.seq <= session.lastSeq) continue;
+				let missing = chunk.seq - session.lastSeq - 1;
+				// Exit can precede the final output. Close never precedes a chunk.
+				if (missing && response.exited && !session.exitSeqConsumed) {
+					session.exitSeqConsumed = true;
+					missing--;
+				}
+				if (missing > 0)
+					session.unreadGapOffset =
+						session.bufferStartOffset + session.buffer.length;
 				hooks.onOutput(
 					session,
 					session.outputDecoders[chunk.stream].write(chunkToBytes(chunk.chunk)),
 				);
 				session.lastSeq = chunk.seq;
 			}
+			if (response.exited && response.nextSeq - 1 > session.lastSeq)
+				session.exitSeqConsumed = true;
 			session.lastSeq = Math.max(session.lastSeq, response.nextSeq - 1);
 			if (response.closed) {
 				if (!session.outputDecodersFlushed) {
@@ -137,23 +153,6 @@ export function createBridgeSessionRuntime(
 		}
 	}
 
-	async function pollBackground(
-		session: BridgeExecSession,
-		hooks: BridgeSessionHooks,
-	): Promise<void> {
-		const previous = pollQueue;
-		let release!: () => void;
-		pollQueue = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		await previous;
-		try {
-			await poll(session, hooks, 250);
-		} finally {
-			release();
-		}
-	}
-
 	async function pollLoop(
 		session: BridgeExecSession,
 		hooks: BridgeSessionHooks,
@@ -163,7 +162,7 @@ export function createBridgeSessionRuntime(
 			(session.exitCode === undefined || session.exitCode === null)
 		) {
 			try {
-				await pollBackground(session, hooks);
+				await poll(session, hooks, 250);
 			} catch (error) {
 				hooks.onOutput(
 					session,
@@ -179,7 +178,7 @@ export function createBridgeSessionRuntime(
 	function create(
 		args: Parameters<BridgeSessionRuntime["create"]>[0],
 	): BridgeExecSession {
-		const { id, input, workdir, shell, signal, hooks } = args;
+		const { id, input, workdir, shell, hooks } = args;
 		const session: BridgeExecSession = {
 			id,
 			processId: `pi-${id}`,
@@ -195,6 +194,7 @@ export function createBridgeSessionRuntime(
 			listeners: new Set(),
 			interactive: Boolean(input.tty),
 			lastSeq: 0,
+			exitSeqConsumed: false,
 			startedAt: Date.now(),
 			updatedAt: Date.now(),
 			finalized: false,
@@ -225,16 +225,6 @@ export function createBridgeSessionRuntime(
 					arg0: null,
 				});
 				session.started = true;
-				if (signal?.aborted && !session.terminating) {
-					session.terminating = true;
-					await bridge.request(
-						{
-							op: "terminate",
-							process_id: session.processId,
-						},
-						bridgeTerminateResponseValidator,
-					);
-				}
 				void pollLoop(session, hooks);
 			} catch (error) {
 				hooks.onOutput(
@@ -271,20 +261,25 @@ export function createBridgeSessionRuntime(
 		create,
 		poll,
 		waitForStartup,
-		write: async (session, chars) => {
-			const response = await bridge.request(
-				{
-					op: "write",
-					process_id: session.processId,
-					chunk: Array.from(Buffer.from(chars, "utf8")),
-				},
-				bridgeWriteResponseValidator,
-			);
-			if (response.status !== "accepted") {
-				throw new Error(
-					`Cannot write stdin to process session ${session.id} (${response.status})`,
+		write: (session, chars, signal) => {
+			const write = (session.writeTail ?? Promise.resolve()).then(async () => {
+				signal.throwIfAborted();
+				const response = await bridge.request(
+					{
+						op: "write",
+						process_id: session.processId,
+						chunk: Array.from(Buffer.from(chars, "utf8")),
+					},
+					bridgeWriteResponseValidator,
 				);
-			}
+				if (response.status !== "accepted") {
+					throw new Error(
+						`Cannot write stdin to process session ${session.id} (${response.status})`,
+					);
+				}
+			});
+			session.writeTail = write.catch(() => {});
+			return write;
 		},
 		terminate: async (session) => {
 			const { running } = await bridge.request(

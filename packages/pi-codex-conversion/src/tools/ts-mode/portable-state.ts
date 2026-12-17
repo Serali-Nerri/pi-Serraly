@@ -1,4 +1,5 @@
 import {
+	compactState,
 	ownersOfNode,
 	remapPortableState,
 } from "./portable-state-operations.ts";
@@ -7,10 +8,12 @@ export {
 	checkpointRoots,
 	mergeState,
 	compactState,
+	clonePortableStateShallow,
+	samePortableState,
 } from "./portable-state-operations.ts";
-import { randomUUID } from "node:crypto";
-import { deserialize, serialize } from "node:v8";
-import { types } from "node:util";
+import { randomBytes } from "node:crypto";
+import { deserialize } from "node:v8";
+import { inspect, types } from "node:util";
 
 export type PortableValue =
 	| null
@@ -26,10 +29,15 @@ export type PortableNode =
 			nullPrototype: boolean;
 			properties: Record<string, PortableValue>;
 	  }
-	| { kind: "array"; length: number; properties: Record<string, PortableValue> }
+	| {
+			kind: "array";
+			length: number;
+			properties: Record<string, PortableValue>;
+			elements?: PortableValue[] | undefined;
+	  }
 	| { kind: "map"; entries: [PortableValue, PortableValue][] }
 	| { kind: "set"; entries: PortableValue[] }
-	| { kind: "binary"; bytes: Uint8Array }
+	| { kind: "binary"; bytes: Uint8Array; raw?: true | undefined }
 	| { kind: "date"; time: number }
 	| { kind: "regexp"; source: string; flags: string; lastIndex: number }
 	| {
@@ -103,10 +111,114 @@ export function emptyState(): PortableState {
 	};
 }
 
+const VIEW_CONSTRUCTORS = [
+	Int8Array,
+	Uint8Array,
+	Uint8ClampedArray,
+	Int16Array,
+	Uint16Array,
+	Int32Array,
+	Uint32Array,
+	Float32Array,
+	Float64Array,
+	BigInt64Array,
+	BigUint64Array,
+	DataView,
+	Buffer,
+] as const;
+
+const DECODE_VIEW_CONSTRUCTORS: Record<
+	string,
+	new (buffer: ArrayBuffer, offset: number, length: number) => ArrayBufferView
+> = {
+	Int8Array,
+	Uint8Array,
+	Uint8ClampedArray,
+	Int16Array,
+	Uint16Array,
+	Int32Array,
+	Uint32Array,
+	Float32Array,
+	Float64Array,
+	BigInt64Array,
+	BigUint64Array,
+	DataView,
+};
+
+const INSPECT_STRUCTURE_OPTIONS = {
+	maxArrayLength: 0,
+	depth: 0,
+	customInspect: false,
+	colors: false,
+	showHidden: true,
+	compact: true,
+	breakLength: Number.POSITIVE_INFINITY,
+} as const;
+
+function isPrimitivePortable(
+	value: unknown,
+): value is null | undefined | string | number | boolean | bigint {
+	if (value === null || value === undefined) return true;
+	const kind = typeof value;
+	return (
+		kind === "string" ||
+		kind === "number" ||
+		kind === "boolean" ||
+		kind === "bigint"
+	);
+}
+
+function setPortableProp(
+	target: Record<string, PortableValue>,
+	key: string,
+	value: PortableValue,
+): void {
+	if (key === "__proto__") {
+		Object.defineProperty(target, key, {
+			value,
+			enumerable: true,
+			writable: true,
+			configurable: true,
+		});
+	} else {
+		target[key] = value;
+	}
+}
+
+function hasExtraTypedArrayProperties(
+	value: ArrayBufferView,
+	constructorName: string,
+	bytesPerElement: number,
+	length: number,
+	isBuffer: boolean,
+): boolean {
+	if (types.isDataView(value))
+		return Object.getOwnPropertyNames(value).length !== 0;
+	if (length <= 64) return Object.getOwnPropertyNames(value).length !== length;
+	const expected = isBuffer
+		? `Buffer(${length}) [Uint8Array] [ ... ${length} more items, [BYTES_PER_ELEMENT]: 1, [length]: ${length}, [byteLength]: ${value.byteLength}, [byteOffset]: ${value.byteOffset}, [buffer]: ArrayBuffer { [byteLength]: ${value.buffer.byteLength} }, parent: [Getter], offset: [Getter] ]`
+		: `${constructorName}(${length}) [ ... ${length} more items, [BYTES_PER_ELEMENT]: ${bytesPerElement}, [length]: ${length}, [byteLength]: ${value.byteLength}, [byteOffset]: ${value.byteOffset}, [buffer]: ArrayBuffer { [byteLength]: ${value.buffer.byteLength} } ]`;
+	if (inspect(value, INSPECT_STRUCTURE_OPTIONS) === expected) return false;
+	return Object.getOwnPropertyNames(value).length !== length;
+}
+
+function hasExtraArrayProperties(value: unknown[]): boolean {
+	const len = value.length;
+	if (len === 0) return Object.getOwnPropertyNames(value).length !== 1;
+	if (len <= 64) return false;
+	const expected = `[ ... ${len} more items, [length]: ${len} ]`;
+	return inspect(value, INSPECT_STRUCTURE_OPTIONS) !== expected;
+}
+
 /** IDs survive worker restoration so a mutation of an aliased object has one merge owner. */
 export class PortableGraph {
 	private readonly realmPrototypes = new Map<string, Set<object>>();
 	private readonly realmConstructors = new Map<string, Function>();
+	private readonly idPrefix = randomBytes(6).toString("base64url");
+	private nextNodeId = 0;
+	private hasAnyModule = false;
+	private objectPrototypes: Set<object> | undefined;
+	private arrayPrototypes: Set<object> | undefined;
 
 	/** Register trusted intrinsics before user code can shadow realm globals. */
 	registerRealm(intrinsics: Record<string, Function>): void {
@@ -118,6 +230,12 @@ export class PortableGraph {
 			prototypes.add(constructor.prototype);
 			this.realmPrototypes.set(name, prototypes);
 		}
+		this.objectPrototypes = this.realmPrototypes.get("Object");
+		this.arrayPrototypes = this.realmPrototypes.get("Array");
+	}
+
+	private nextId(): string {
+		return `${this.idPrefix}:${++this.nextNodeId}`;
 	}
 
 	private create<T>(name: string, fallback: Function, args: unknown[]): T {
@@ -140,7 +258,9 @@ export class PortableGraph {
 				this.realmPrototypes.get(name)?.has(prototype) === true)
 		);
 	}
+
 	private readonly identities = new WeakMap<object, string>();
+	private readonly bufferIdentities = new WeakMap<object, string>();
 	private readonly recipes = new WeakMap<
 		object,
 		{
@@ -149,7 +269,7 @@ export class PortableGraph {
 			prototypeDescriptors?: Map<PropertyKey, PropertyDescriptor> | undefined;
 		}
 	>();
-	private readonly modules = new Map<
+	private readonly modules = new WeakMap<
 		object,
 		Extract<PortableNode, { kind: "module" }>
 	>();
@@ -204,12 +324,12 @@ export class PortableGraph {
 	}
 
 	/** Live execution is unrestricted; durability captures only independently restorable roots. */
-	async capture(
+	capture(
 		values: Record<string, unknown>,
 		bindings: Record<string, BindingRecipe>,
 		pins: string[],
 		imports: string[] = [],
-	): Promise<PortableCapture> {
+	): PortableCapture {
 		const skipped = new Map<string, string>();
 		for (const [name, binding] of Object.entries(bindings))
 			if (binding.kind !== "type" && !Object.hasOwn(values, name))
@@ -224,7 +344,7 @@ export class PortableGraph {
 			// that root portable again, so always inspect its current graph.
 			if (hint && Object.hasOwn(values, hint)) {
 				try {
-					await this.encode({ [hint]: values[hint] }, bindings, pins, imports);
+					this.encode({ [hint]: values[hint] }, bindings, pins, imports);
 				} catch (error) {
 					hintedFailure = {
 						name: hint,
@@ -235,7 +355,7 @@ export class PortableGraph {
 			if (!hintedFailure) {
 				try {
 					return {
-						state: await this.encode(values, bindings, pins, imports),
+						state: this.encode(values, bindings, pins, imports),
 						skipped: [],
 					};
 				} catch {
@@ -243,15 +363,42 @@ export class PortableGraph {
 				}
 			}
 		}
-		for (const [name, value] of Object.entries(values)) {
+		// Single-pass shared-node encoding: each portable root populates the shared
+		// node table once, rolling back only nodes added by a failing root.
+		const state = emptyState();
+		state.imports = imports;
+		let hasRecipeOrCheckpointNodes = false;
+		const rootNames = Object.keys(values);
+		for (let i = 0; i < rootNames.length; i++) {
+			const name = rootNames[i]!;
 			if (hintedFailure?.name === name) {
 				skipped.set(name, hintedFailure.reason);
 				this.liveOnlyHint ??= name;
 				continue;
 			}
+			const addedNodes: string[] = [];
 			try {
-				await this.encode({ [name]: value }, bindings, pins, imports);
+				const encoded = this.encodeInto(
+					values[name],
+					name,
+					state.nodes,
+					bindings,
+					addedNodes,
+				);
+				setPortableProp(state.roots, name, encoded);
+				if (!hasRecipeOrCheckpointNodes) {
+					for (let j = 0; j < addedNodes.length; j++) {
+						const kind = state.nodes[addedNodes[j]!]?.kind;
+						if (kind === "recipe" || kind === "checkpoint") {
+							hasRecipeOrCheckpointNodes = true;
+							break;
+						}
+					}
+				}
 			} catch (error) {
+				for (let j = 0; j < addedNodes.length; j++) {
+					delete state.nodes[addedNodes[j]!];
+				}
 				skipped.set(
 					name,
 					error instanceof Error ? error.message : String(error),
@@ -260,6 +407,7 @@ export class PortableGraph {
 			}
 		}
 		// A portable recipe cannot restore if one of its retained lexical dependencies cannot.
+		let droppedAfterEncode = false;
 		let changed = true;
 		while (changed) {
 			changed = false;
@@ -271,44 +419,33 @@ export class PortableGraph {
 				if (dependency) {
 					skipped.set(name, `requires live-only binding ${dependency}`);
 					changed = true;
+					droppedAfterEncode = true;
 					continue;
 				}
-				if (!Object.hasOwn(values, name)) continue;
-				const probe = await this.encode(
-					{ [name]: values[name] },
-					bindings,
-					pins,
-					imports,
+				if (!hasRecipeOrCheckpointNodes || !Object.hasOwn(state.roots, name))
+					continue;
+				const reason = findSkippedNodeDependency(
+					state.roots[name],
+					state.nodes,
+					skipped,
 				);
-				const recipe = Object.values(probe.nodes).find(
-					(node) => node.kind === "recipe" && skipped.has(node.name),
-				);
-				if (recipe?.kind === "recipe") {
-					skipped.set(name, `requires live-only recipe ${recipe.name}`);
+				if (reason) {
+					skipped.set(name, reason);
 					changed = true;
-				}
-				const checkpoint = Object.values(probe.nodes).find(
-					(node) =>
-						node.kind === "checkpoint" &&
-						(skipped.has(node.snapshot) || skipped.has(node.restore)),
-				);
-				if (checkpoint?.kind === "checkpoint") {
-					skipped.set(name, "requires live-only checkpoint helper");
-					changed = true;
+					droppedAfterEncode = true;
 				}
 			}
 		}
-		const retained = Object.fromEntries(
-			Object.entries(bindings).filter(([name]) => !skipped.has(name)),
-		);
-		const state = await this.encode(
-			Object.fromEntries(
-				Object.entries(values).filter(([name]) => !skipped.has(name)),
-			),
-			retained,
-			pins.filter((name) => !skipped.has(name)),
-			imports,
-		);
+		const retainedBindings: Record<string, BindingRecipe> = {};
+		for (const [name, binding] of Object.entries(bindings)) {
+			if (!skipped.has(name)) retainedBindings[name] = binding;
+		}
+		state.bindings = retainedBindings;
+		state.pins = pins.filter((name) => !skipped.has(name));
+		if (droppedAfterEncode) {
+			for (const name of skipped.keys()) delete state.roots[name];
+			compactState(state);
+		}
 		return {
 			state,
 			skipped: [...skipped].map(([name, reason]) => ({ name, reason })),
@@ -336,70 +473,75 @@ export class PortableGraph {
 		if (
 			(typeof value === "object" && value !== null) ||
 			typeof value === "function"
-		)
+		) {
+			this.hasAnyModule = true;
 			this.modules.set(value, {
 				kind: "module",
 				specifier,
 				imported,
 				...(attributes ? { attributes } : {}),
 			});
+		}
 	}
 
-	async encode(
+	encode(
 		values: Record<string, unknown>,
 		bindings: Record<string, BindingRecipe>,
 		pins: string[],
 		imports: string[] = [],
-	): Promise<PortableState> {
-		const views = new Map<ArrayBufferView, string>();
-		const state = this.encodeGraph(values, bindings, pins, imports, views);
-		await assertViewProperties(views);
-		return state;
-	}
-
-	private encodeGraph(
-		values: Record<string, unknown>,
-		bindings: Record<string, BindingRecipe>,
-		pins: string[],
-		imports: string[],
-		views: Map<ArrayBufferView, string>,
 	): PortableState {
 		const state = emptyState();
 		state.bindings = bindings;
 		state.pins = pins;
 		state.imports = imports;
+		for (const name in values) {
+			if (!Object.hasOwn(values, name)) continue;
+			const encoded = this.encodeInto(
+				values[name],
+				name,
+				state.nodes,
+				bindings,
+			);
+			setPortableProp(state.roots, name, encoded);
+		}
+		return state;
+	}
+
+	private encodeInto(
+		rootValue: unknown,
+		rootPath: string,
+		nodes: Record<string, PortableNode>,
+		bindings: Record<string, BindingRecipe>,
+		addedNodes?: string[],
+	): PortableValue {
+		const recordNode = (id: string, node: PortableNode): void => {
+			if (addedNodes && !Object.hasOwn(nodes, id)) addedNodes.push(id);
+			nodes[id] = node;
+		};
 		const visit = (value: unknown, path: string): PortableValue => {
-			if (
-				value === null ||
-				value === undefined ||
-				typeof value === "string" ||
-				typeof value === "number" ||
-				typeof value === "boolean" ||
-				typeof value === "bigint"
-			)
-				return value;
-			if (typeof value !== "object" && typeof value !== "function")
+			if (isPrimitivePortable(value)) return value;
+			const valueType = typeof value;
+			if (valueType !== "object" && valueType !== "function")
 				throw new Error(
-					`${path}: ${typeof value} values cannot transfer; store plain data instead`,
+					`${path}: ${valueType} values cannot transfer; store plain data instead`,
 				);
-			const id = this.identities.get(value) ?? randomUUID();
-			this.identities.set(value, id);
-			if (Object.hasOwn(state.nodes, id)) return { ref: id };
-			const recipe = this.recipes.get(value);
-			const module = this.modules.get(value);
-			const checkpoint = this.checkpoints.get(value);
+			const obj = value as object;
+			let id = this.identities.get(obj);
+			if (id === undefined) {
+				id = this.nextId();
+				this.identities.set(obj, id);
+			} else if (Object.hasOwn(nodes, id)) {
+				return { ref: id };
+			}
+			const checkpoint = this.checkpoints.size
+				? this.checkpoints.get(obj)
+				: undefined;
 			if (checkpoint) {
 				// Snapshot data must be ordinary portable data, never a path back to a live handle.
 				const registered = this.checkpoints;
 				this.checkpoints = new Map();
 				try {
-					const data = this.encodeGraph(
-						{ data: checkpoint.data },
-						bindings,
-						[],
-						[],
-						views,
-					);
+					const data = this.encode({ data: checkpoint.data }, bindings, [], []);
 					for (const object of registered.keys()) {
 						const liveId = this.identities.get(object);
 						if (liveId && Object.hasOwn(data.nodes, liveId))
@@ -413,26 +555,35 @@ export class PortableGraph {
 						data,
 						(index) => `${id}:snapshot:${index}`,
 					);
-					Object.assign(state.nodes, payload.nodes);
-					state.nodes[id] = {
+					for (const nodeId in payload.nodes) {
+						if (Object.hasOwn(payload.nodes, nodeId))
+							recordNode(nodeId, payload.nodes[nodeId]!);
+					}
+					recordNode(id, {
 						kind: "checkpoint",
 						snapshot: checkpoint.snapshot,
 						restore: checkpoint.restore,
 						data: payload.roots["data"],
-					};
+					});
 				} finally {
 					this.checkpoints = registered;
 				}
 				return { ref: id };
 			}
+			const module = this.hasAnyModule ? this.modules.get(obj) : undefined;
 			if (module) {
-				state.nodes[id] = module;
+				recordNode(id, module);
 				return { ref: id };
 			}
-			if (recipe) {
-				const prototype: unknown = Reflect.get(value, "prototype");
+			if (valueType === "function") {
+				const recipe = this.recipes.get(obj);
+				if (!recipe)
+					throw new Error(
+						`${path}: function has no portable top-level recipe (captured closures cannot transfer); define a self-contained top-level function or store its data explicitly`,
+					);
+				const prototype: unknown = Reflect.get(obj, "prototype");
 				if (
-					!sameDescriptors(value, recipe.descriptors, true) ||
+					!sameDescriptors(obj, recipe.descriptors, true) ||
 					(recipe.prototypeDescriptors &&
 						(typeof prototype !== "object" ||
 							prototype === null ||
@@ -442,10 +593,10 @@ export class PortableGraph {
 						`${path}: mutated standard function properties/prototype cannot transfer; store this data in a separate binding`,
 					);
 				const properties: Record<string, PortableValue> = {};
-				state.nodes[id] = { kind: "recipe", name: recipe.name, properties };
-				for (const key of Reflect.ownKeys(value)) {
+				recordNode(id, { kind: "recipe", name: recipe.name, properties });
+				for (const key of Reflect.ownKeys(obj)) {
 					if (recipe.descriptors.has(key)) continue;
-					const descriptor = Object.getOwnPropertyDescriptor(value, key);
+					const descriptor = Object.getOwnPropertyDescriptor(obj, key);
 					if (
 						typeof key !== "string" ||
 						!descriptor ||
@@ -457,154 +608,85 @@ export class PortableGraph {
 						throw new Error(
 							`${path}.${String(key)}: function accessors/nonstandard descriptors cannot transfer`,
 						);
-					Object.defineProperty(properties, key, {
-						value: visit(descriptor.value, `${path}.${key}`),
-						enumerable: true,
-						writable: true,
-						configurable: true,
-					});
+					const propVal = descriptor.value;
+					setPortableProp(
+						properties,
+						key,
+						isPrimitivePortable(propVal)
+							? propVal
+							: visit(propVal, `${path}.${key}`),
+					);
 				}
 				return { ref: id };
 			}
-			if (typeof value === "function")
-				throw new Error(
-					`${path}: function has no portable top-level recipe (captured closures cannot transfer); define a self-contained top-level function or store its data explicitly`,
-				);
-			if (!Object.isExtensible(value))
+			if (!Object.isExtensible(obj))
 				throw new Error(
 					`${path}: frozen/sealed objects cannot transfer yet; retain ordinary data instead`,
 				);
-			// Install a placeholder before traversing cycles.
-			state.nodes[id] = {
-				kind: "object",
-				nullPrototype: false,
-				properties: {},
-			};
-			if (
-				types.isMap(value) ||
-				types.isSet(value) ||
-				types.isDate(value) ||
-				types.isRegExp(value) ||
-				types.isArrayBuffer(value)
-			) {
-				const Constructor = types.isMap(value)
-					? Map
-					: types.isSet(value)
-						? Set
-						: types.isDate(value)
-							? Date
-							: types.isRegExp(value)
-								? RegExp
-								: ArrayBuffer;
-				if (!this.hasPrototype(value, Constructor.name, Constructor.prototype))
-					throw new Error(
-						`${path}: custom built-in subclasses cannot transfer; store ordinary built-in values`,
-					);
-				const unexpected = Reflect.ownKeys(value).filter(
-					(key) => !(types.isRegExp(value) && key === "lastIndex"),
-				);
-				if (unexpected.length)
-					throw new Error(
-						`${path}: extra properties on built-in values cannot transfer; store them separately`,
-					);
-			}
-			if (types.isMap(value))
-				state.nodes[id] = {
-					kind: "map",
-					entries: [...value].map(([key, item], i) => [
-						visit(key, `${path}.key${i}`),
-						visit(item, `${path}.value${i}`),
-					]),
-				};
-			else if (types.isSet(value))
-				state.nodes[id] = {
-					kind: "set",
-					entries: [...value].map((item, i) => visit(item, `${path}[${i}]`)),
-				};
-			else if (types.isDate(value))
-				state.nodes[id] = { kind: "date", time: value.getTime() };
-			else if (types.isRegExp(value))
-				state.nodes[id] = {
-					kind: "regexp",
-					source: value.source,
-					flags: value.flags,
-					lastIndex: value.lastIndex,
-				};
-			else if (types.isArrayBuffer(value)) {
-				if (value.resizable)
-					throw new Error(
-						`${path}: resizable buffers cannot transfer; use a fixed ArrayBuffer`,
-					);
-				state.nodes[id] = { kind: "binary", bytes: serialize(value) };
-			} else if (ArrayBuffer.isView(value)) {
-				if (!types.isArrayBuffer(value.buffer))
-					throw new Error(`${path}: shared buffers cannot transfer safely`);
-				const constructors = [
-					Int8Array,
-					Uint8Array,
-					Uint8ClampedArray,
-					Int16Array,
-					Uint16Array,
-					Int32Array,
-					Uint32Array,
-					Float32Array,
-					Float64Array,
-					BigInt64Array,
-					BigUint64Array,
-					DataView,
-					Buffer,
-				];
-				const Constructor = constructors.find((candidate) =>
-					this.hasPrototype(value, candidate.name, candidate.prototype),
-				);
-				if (!Constructor)
-					throw new Error(
-						`${path}: custom typed-array subclasses cannot transfer`,
-					);
-				const bytes: unknown = Reflect.get(Constructor, "BYTES_PER_ELEMENT");
-				const length = types.isDataView(value)
-					? value.byteLength
-					: typeof bytes === "number"
-						? value.byteLength / bytes
-						: 0;
-				if (types.isDataView(value)) {
-					// DataView has no intrinsic indices; numeric own keys are extras too.
-					if (Object.getOwnPropertyNames(value).length)
-						throw new Error(
-							`${path}: extra typed-array properties cannot transfer`,
-						);
-					if (Object.getOwnPropertySymbols(value).length)
-						throw new Error(`${path}: symbol properties cannot transfer`);
-				} else views.set(value, path);
-				const isBuffer = Buffer.isBuffer(value);
-				const bufferValue = isBuffer
-					? Uint8Array.prototype.slice.call(value).buffer
-					: value.buffer;
-				state.nodes[id] = {
-					kind: "view",
-					constructor: isBuffer ? "Buffer" : Constructor.name,
-					buffer: visit(bufferValue, `${path}.buffer`),
-					byteOffset: isBuffer ? 0 : value.byteOffset,
-					length,
-				};
-			} else {
-				const prototype: unknown = Object.getPrototypeOf(value);
+			if (Array.isArray(obj)) {
+				const proto: unknown = Object.getPrototypeOf(obj);
 				if (
-					(Array.isArray(value) &&
-						!this.hasPrototype(value, "Array", Array.prototype)) ||
-					(!Array.isArray(value) &&
-						!this.hasPrototype(value, "Object", Object.prototype) &&
-						prototype !== null)
+					proto !== Array.prototype &&
+					!(
+						typeof proto === "object" &&
+						proto !== null &&
+						this.arrayPrototypes?.has(proto) === true
+					)
 				)
 					throw new Error(
-						`${path}: ${value.constructor?.name ?? "custom"} instances/live handles cannot transfer; retain plain data or an exact module import`,
+						`${path}: ${obj.constructor?.name ?? "custom"} instances/live handles cannot transfer; retain plain data or an exact module import`,
 					);
+				if (Object.getOwnPropertySymbols(obj).length)
+					throw new Error(`${path}: symbol properties cannot transfer`);
+				const len = obj.length;
+				if (!hasExtraArrayProperties(obj)) {
+					const elements: PortableValue[] = [];
+					elements.length = len;
+					// Install the final array node directly as cycle placeholder.
+					recordNode(id, {
+						kind: "array",
+						length: len,
+						properties: {},
+						elements,
+					});
+					let dense = true;
+					for (let i = 0; i < len; i++) {
+						const descriptor = Object.getOwnPropertyDescriptor(obj, i);
+						if (!descriptor) {
+							dense = false;
+							break;
+						}
+						if (
+							!("value" in descriptor) ||
+							!descriptor.writable ||
+							!descriptor.enumerable ||
+							!descriptor.configurable
+						)
+							throw new Error(
+								`${path}.${i}: accessors/nonstandard descriptors cannot transfer; store plain data`,
+							);
+						const item = descriptor.value;
+						elements[i] = isPrimitivePortable(item)
+							? item
+							: visit(item, `${path}.${i}`);
+					}
+					if (dense) {
+						// Small arrays (<= 64) still need a check for non-index string properties.
+						if (
+							len > 64 ||
+							Object.getOwnPropertyNames(obj).length === len + 1
+						) {
+							return { ref: id };
+						}
+					}
+				}
 				const properties: Record<string, PortableValue> = {};
-				for (const key of Reflect.ownKeys(value)) {
-					if (typeof key !== "string")
-						throw new Error(`${path}: symbol properties cannot transfer`);
-					if (Array.isArray(value) && key === "length") continue;
-					const descriptor = Object.getOwnPropertyDescriptor(value, key);
+				recordNode(id, { kind: "array", length: len, properties });
+				const keys = Object.getOwnPropertyNames(obj);
+				for (let i = 0; i < keys.length; i++) {
+					const key = keys[i]!;
+					if (key === "length") continue;
+					const descriptor = Object.getOwnPropertyDescriptor(obj, key);
 					if (
 						!descriptor ||
 						!("value" in descriptor) ||
@@ -615,27 +697,195 @@ export class PortableGraph {
 						throw new Error(
 							`${path}.${key}: accessors/nonstandard descriptors cannot transfer; store plain data`,
 						);
-					Object.defineProperty(properties, key, {
-						value: visit(descriptor.value, `${path}.${key}`),
-						enumerable: true,
-						writable: true,
-						configurable: true,
+					const item = descriptor.value;
+					setPortableProp(
+						properties,
+						key,
+						isPrimitivePortable(item) ? item : visit(item, `${path}.${key}`),
+					);
+				}
+				return { ref: id };
+			}
+			const prototype: unknown = Object.getPrototypeOf(obj);
+			const isPlainProto =
+				prototype === Object.prototype ||
+				prototype === null ||
+				(typeof prototype === "object" &&
+					this.objectPrototypes?.has(prototype) === true);
+			const isMap = types.isMap(obj);
+			const isSet = !isMap && types.isSet(obj);
+			const isDate = !isMap && !isSet && types.isDate(obj);
+			const isRegExp = !isMap && !isSet && !isDate && types.isRegExp(obj);
+			const isArrayBuffer =
+				!isMap && !isSet && !isDate && !isRegExp && types.isArrayBuffer(obj);
+			if (isMap || isSet || isDate || isRegExp || isArrayBuffer) {
+				const Constructor = isMap
+					? Map
+					: isSet
+						? Set
+						: isDate
+							? Date
+							: isRegExp
+								? RegExp
+								: ArrayBuffer;
+				if (!this.hasPrototype(obj, Constructor.name, Constructor.prototype))
+					throw new Error(
+						`${path}: custom built-in subclasses cannot transfer; store ordinary built-in values`,
+					);
+				const ownKeys = Reflect.ownKeys(obj);
+				if (
+					ownKeys.length > (isRegExp ? 1 : 0) ||
+					(ownKeys.length === 1 && !(isRegExp && ownKeys[0] === "lastIndex"))
+				)
+					throw new Error(
+						`${path}: extra properties on built-in values cannot transfer; store them separately`,
+					);
+				if (isMap) {
+					const entries: [PortableValue, PortableValue][] = [];
+					recordNode(id, { kind: "map", entries });
+					let i = 0;
+					for (const [key, item] of obj) {
+						entries.push([
+							isPrimitivePortable(key) ? key : visit(key, `${path}.key${i}`),
+							isPrimitivePortable(item)
+								? item
+								: visit(item, `${path}.value${i}`),
+						]);
+						i++;
+					}
+				} else if (isSet) {
+					const entries: PortableValue[] = [];
+					recordNode(id, { kind: "set", entries });
+					let i = 0;
+					for (const item of obj) {
+						entries.push(
+							isPrimitivePortable(item) ? item : visit(item, `${path}[${i}]`),
+						);
+						i++;
+					}
+				} else if (isDate) {
+					recordNode(id, { kind: "date", time: obj.getTime() });
+				} else if (isRegExp) {
+					recordNode(id, {
+						kind: "regexp",
+						source: obj.source,
+						flags: obj.flags,
+						lastIndex: obj.lastIndex,
+					});
+				} else if (types.isArrayBuffer(obj)) {
+					if (obj.resizable)
+						throw new Error(
+							`${path}: resizable buffers cannot transfer; use a fixed ArrayBuffer`,
+						);
+					recordNode(id, {
+						kind: "binary",
+						bytes: new Uint8Array(obj).slice(),
+						raw: true,
 					});
 				}
-				state.nodes[id] = Array.isArray(value)
-					? { kind: "array", length: value.length, properties }
-					: { kind: "object", nullPrototype: prototype === null, properties };
+				return { ref: id };
+			}
+			if (ArrayBuffer.isView(obj)) {
+				if (!types.isArrayBuffer(obj.buffer))
+					throw new Error(`${path}: shared buffers cannot transfer safely`);
+				const Constructor = VIEW_CONSTRUCTORS.find((candidate) =>
+					this.hasPrototype(obj, candidate.name, candidate.prototype),
+				);
+				if (!Constructor)
+					throw new Error(
+						`${path}: custom typed-array subclasses cannot transfer`,
+					);
+				const bytes: unknown = Reflect.get(Constructor, "BYTES_PER_ELEMENT");
+				const bpe = typeof bytes === "number" ? bytes : 1;
+				const length = types.isDataView(obj)
+					? obj.byteLength
+					: typeof bytes === "number"
+						? obj.byteLength / bytes
+						: 0;
+				const isBuffer = Buffer.isBuffer(obj);
+				if (
+					hasExtraTypedArrayProperties(
+						obj,
+						Constructor.name,
+						bpe,
+						length,
+						isBuffer,
+					)
+				)
+					throw new Error(
+						`${path}: extra typed-array properties cannot transfer`,
+					);
+				if (Object.getOwnPropertySymbols(obj).length)
+					throw new Error(`${path}: symbol properties cannot transfer`);
+				if (isBuffer) {
+					let bufId = this.bufferIdentities.get(obj);
+					if (bufId === undefined) {
+						bufId = this.nextId();
+						this.bufferIdentities.set(obj, bufId);
+					}
+					recordNode(bufId, {
+						kind: "binary",
+						bytes: new Uint8Array(
+							obj.buffer,
+							obj.byteOffset,
+							obj.byteLength,
+						).slice(),
+						raw: true,
+					});
+					recordNode(id, {
+						kind: "view",
+						constructor: "Buffer",
+						buffer: { ref: bufId },
+						byteOffset: 0,
+						length,
+					});
+				} else {
+					recordNode(id, {
+						kind: "view",
+						constructor: Constructor.name,
+						buffer: visit(obj.buffer, `${path}.buffer`),
+						byteOffset: obj.byteOffset,
+						length,
+					});
+				}
+				return { ref: id };
+			}
+			if (!isPlainProto)
+				throw new Error(
+					`${path}: ${(obj as { constructor?: { name?: string } }).constructor?.name ?? "custom"} instances/live handles cannot transfer; retain plain data or an exact module import`,
+				);
+			if (Object.getOwnPropertySymbols(obj).length)
+				throw new Error(`${path}: symbol properties cannot transfer`);
+			const properties: Record<string, PortableValue> = {};
+			recordNode(id, {
+				kind: "object",
+				nullPrototype: prototype === null,
+				properties,
+			});
+			const keys = Object.getOwnPropertyNames(obj);
+			for (let i = 0; i < keys.length; i++) {
+				const key = keys[i]!;
+				const descriptor = Object.getOwnPropertyDescriptor(obj, key);
+				if (
+					!descriptor ||
+					!("value" in descriptor) ||
+					!descriptor.writable ||
+					!descriptor.enumerable ||
+					!descriptor.configurable
+				)
+					throw new Error(
+						`${path}.${key}: accessors/nonstandard descriptors cannot transfer; store plain data`,
+					);
+				const item = descriptor.value;
+				setPortableProp(
+					properties,
+					key,
+					isPrimitivePortable(item) ? item : visit(item, `${path}.${key}`),
+				);
 			}
 			return { ref: id };
 		};
-		for (const [name, value] of Object.entries(values))
-			Object.defineProperty(state.roots, name, {
-				value: visit(value, name),
-				enumerable: true,
-				configurable: true,
-				writable: true,
-			});
-		return state;
+		return visit(rootValue, rootPath);
 	}
 
 	decode(
@@ -651,7 +901,10 @@ export class PortableGraph {
 		restoreCheckpoints(resolve: (name: string) => unknown): Promise<void>;
 	} {
 		const objects = new Map<string, unknown>();
-		for (const [id, node] of Object.entries(state.nodes)) {
+		const viewIds: string[] = [];
+		for (const id in state.nodes) {
+			if (!Object.hasOwn(state.nodes, id)) continue;
+			const node = state.nodes[id]!;
 			let value: unknown;
 			switch (node.kind) {
 				case "array":
@@ -669,14 +922,26 @@ export class PortableGraph {
 					value = this.create("Set", Set, []);
 					break;
 				case "binary": {
-					const decoded: unknown = deserialize(node.bytes);
-					if (!types.isArrayBuffer(decoded))
-						throw new Error("Invalid TS binary buffer");
-					const buffer = this.create<ArrayBuffer>("ArrayBuffer", ArrayBuffer, [
-						decoded.byteLength,
-					]);
-					new Uint8Array(buffer).set(new Uint8Array(decoded));
-					value = buffer;
+					if (node.raw) {
+						const buffer = this.create<ArrayBuffer>(
+							"ArrayBuffer",
+							ArrayBuffer,
+							[node.bytes.byteLength],
+						);
+						new Uint8Array(buffer).set(node.bytes);
+						value = buffer;
+					} else {
+						const decoded: unknown = deserialize(node.bytes);
+						if (!types.isArrayBuffer(decoded))
+							throw new Error("Invalid TS binary buffer");
+						const buffer = this.create<ArrayBuffer>(
+							"ArrayBuffer",
+							ArrayBuffer,
+							[decoded.byteLength],
+						);
+						new Uint8Array(buffer).set(new Uint8Array(decoded));
+						value = buffer;
+					}
 					break;
 				}
 				case "date":
@@ -705,6 +970,7 @@ export class PortableGraph {
 					);
 					break;
 				case "view":
+					viewIds.push(id);
 					continue;
 				case "checkpoint":
 					value = undefined;
@@ -725,39 +991,22 @@ export class PortableGraph {
 			}
 			return value;
 		};
-		for (const [id, node] of Object.entries(state.nodes)) {
+		for (let i = 0; i < viewIds.length; i++) {
+			const id = viewIds[i]!;
+			const node = state.nodes[id]!;
 			if (node.kind !== "view") continue;
 			const buffer = read(node.buffer);
 			if (!types.isArrayBuffer(buffer))
 				throw new Error("Invalid typed-array buffer");
-			const constructors: Record<
-				string,
-				new (
-					buffer: ArrayBuffer,
-					offset: number,
-					length: number,
-				) => ArrayBufferView
-			> = {
-				Int8Array,
-				Uint8Array,
-				Uint8ClampedArray,
-				Int16Array,
-				Uint16Array,
-				Int32Array,
-				Uint32Array,
-				Float32Array,
-				Float64Array,
-				BigInt64Array,
-				BigUint64Array,
-				DataView,
-			};
 			if (node.constructor === "Buffer") {
 				const object = Buffer.from(buffer, node.byteOffset, node.length);
 				objects.set(id, object);
 				this.identities.set(object, id);
+				if (node.buffer !== null && typeof node.buffer === "object")
+					this.bufferIdentities.set(object, node.buffer.ref);
 				continue;
 			}
-			const Constructor = constructors[node.constructor];
+			const Constructor = DECODE_VIEW_CONSTRUCTORS[node.constructor];
 			if (!Constructor)
 				throw new Error(`Unsupported typed array ${node.constructor}`);
 			const object = this.create<ArrayBufferView>(
@@ -768,62 +1017,120 @@ export class PortableGraph {
 			objects.set(id, object);
 			this.identities.set(object, id);
 		}
+		const pending = (value: PortableValue): boolean =>
+			value !== null &&
+			typeof value === "object" &&
+			state.nodes[value.ref]?.kind === "checkpoint";
 		const fill = (restored = false): void => {
-			for (const [id, node] of Object.entries(state.nodes)) {
-				const pending = (value: PortableValue): boolean =>
-					value !== null &&
-					typeof value === "object" &&
-					state.nodes[value.ref]?.kind === "checkpoint";
-				if (
-					restored &&
-					!(node.kind === "object" ||
-					node.kind === "array" ||
-					node.kind === "recipe"
-						? Object.values(node.properties).some(pending)
-						: node.kind === "map"
-							? node.entries.some(
-									([key, value]) => pending(key) || pending(value),
-								)
-							: node.kind === "set" && node.entries.some(pending))
-				)
-					continue;
+			for (const id in state.nodes) {
+				if (!Object.hasOwn(state.nodes, id)) continue;
+				const node = state.nodes[id]!;
+				if (restored) {
+					let hasPending = false;
+					if (
+						node.kind === "object" ||
+						node.kind === "array" ||
+						node.kind === "recipe"
+					) {
+						if (node.kind === "array" && node.elements) {
+							for (let i = 0; i < node.elements.length; i++) {
+								if (pending(node.elements[i])) {
+									hasPending = true;
+									break;
+								}
+							}
+						}
+						if (!hasPending) {
+							for (const key in node.properties) {
+								if (
+									Object.hasOwn(node.properties, key) &&
+									pending(node.properties[key])
+								) {
+									hasPending = true;
+									break;
+								}
+							}
+						}
+					} else if (node.kind === "map") {
+						hasPending = node.entries.some(
+							([key, value]) => pending(key) || pending(value),
+						);
+					} else if (node.kind === "set") {
+						hasPending = node.entries.some(pending);
+					}
+					if (!hasPending) continue;
+				}
 				const object = objects.get(id);
-				if (
-					node.kind === "object" ||
-					node.kind === "array" ||
-					node.kind === "recipe"
-				) {
+				if (node.kind === "array") {
+					if (!Array.isArray(object))
+						throw new Error("Invalid portable object");
+					if (node.elements) {
+						for (let i = 0; i < node.elements.length; i++)
+							object[i] = read(node.elements[i]);
+					}
+					for (const key in node.properties) {
+						if (!Object.hasOwn(node.properties, key)) continue;
+						const decoded = read(node.properties[key]);
+						if (key === "__proto__") {
+							Object.defineProperty(object, key, {
+								value: decoded,
+								writable: true,
+								enumerable: true,
+								configurable: true,
+							});
+						} else {
+							(object as unknown as Record<string, unknown>)[key] = decoded;
+						}
+					}
+				} else if (node.kind === "object" || node.kind === "recipe") {
 					if (
 						(typeof object !== "object" || object === null) &&
 						typeof object !== "function"
 					)
 						throw new Error("Invalid portable object");
-					for (const [key, value] of Object.entries(node.properties))
-						Object.defineProperty(object, key, {
-							value: read(value),
-							writable: true,
-							enumerable: true,
-							configurable: true,
-						});
+					const target = object as Record<string, unknown>;
+					for (const key in node.properties) {
+						if (!Object.hasOwn(node.properties, key)) continue;
+						const decoded = read(node.properties[key]);
+						if (key === "__proto__") {
+							Object.defineProperty(target, key, {
+								value: decoded,
+								writable: true,
+								enumerable: true,
+								configurable: true,
+							});
+						} else {
+							target[key] = decoded;
+						}
+					}
 				} else if (node.kind === "map" && types.isMap(object)) {
 					object.clear();
-					for (const [key, value] of node.entries)
-						object.set(read(key), read(value));
+					for (let i = 0; i < node.entries.length; i++) {
+						const entry = node.entries[i]!;
+						object.set(read(entry[0]), read(entry[1]));
+					}
 				} else if (node.kind === "set" && types.isSet(object)) {
 					object.clear();
-					for (const value of node.entries) object.add(read(value));
+					for (let i = 0; i < node.entries.length; i++)
+						object.add(read(node.entries[i]));
 				}
 			}
 		};
 		fill();
-		const values = Object.fromEntries(
-			Object.entries(state.roots).map(([name, value]) => [name, read(value)]),
-		);
+		const values: Record<string, unknown> = {};
+		for (const name in state.roots) {
+			if (Object.hasOwn(state.roots, name))
+				values[name] = read(state.roots[name]);
+		}
 		return {
 			values,
 			restoreCheckpoints: async (resolve) => {
-				for (const [id, node] of Object.entries(state.nodes)) {
+				let anyCheckpoint = false;
+				for (const id in state.nodes) {
+					if (!Object.hasOwn(state.nodes, id)) continue;
+					const node = state.nodes[id]!;
 					if (node.kind !== "checkpoint") continue;
+					anyCheckpoint = true;
 					const restore = resolve(node.restore);
 					if (typeof restore !== "function")
 						throw new Error(`TS restore helper ${node.restore} is unavailable`);
@@ -847,12 +1154,79 @@ export class PortableGraph {
 					objects.set(id, value);
 					this.identities.set(value, id);
 				}
+				if (!anyCheckpoint) return;
 				fill(true);
-				for (const [name, value] of Object.entries(state.roots))
-					values[name] = read(value);
+				for (const name in state.roots) {
+					if (Object.hasOwn(state.roots, name))
+						values[name] = read(state.roots[name]);
+				}
 			},
 		};
 	}
+}
+
+function findSkippedNodeDependency(
+	root: PortableValue,
+	nodes: Record<string, PortableNode>,
+	skipped: ReadonlyMap<string, string>,
+): string | undefined {
+	if (root === null || typeof root !== "object") return undefined;
+	const seen = new Set<string>();
+	const stack: PortableValue[] = [root];
+	while (stack.length > 0) {
+		const value = stack.pop();
+		if (value === null || typeof value !== "object") continue;
+		if (seen.has(value.ref)) continue;
+		seen.add(value.ref);
+		const node = nodes[value.ref];
+		if (!node) continue;
+		if (node.kind === "recipe" && skipped.has(node.name)) {
+			return `requires live-only recipe ${node.name}`;
+		}
+		if (
+			node.kind === "checkpoint" &&
+			(skipped.has(node.snapshot) || skipped.has(node.restore))
+		) {
+			return "requires live-only checkpoint helper";
+		}
+		if (
+			node.kind === "object" ||
+			node.kind === "array" ||
+			node.kind === "recipe"
+		) {
+			if (node.kind === "array" && node.elements) {
+				for (let i = 0; i < node.elements.length; i++) {
+					const item = node.elements[i];
+					if (item !== null && typeof item === "object") stack.push(item);
+				}
+			}
+			for (const key in node.properties) {
+				if (!Object.hasOwn(node.properties, key)) continue;
+				const item = node.properties[key];
+				if (item !== null && typeof item === "object") stack.push(item);
+			}
+		} else if (node.kind === "map") {
+			for (let i = 0; i < node.entries.length; i++) {
+				const entry = node.entries[i]!;
+				if (entry[0] !== null && typeof entry[0] === "object")
+					stack.push(entry[0]);
+				if (entry[1] !== null && typeof entry[1] === "object")
+					stack.push(entry[1]);
+			}
+		} else if (node.kind === "set") {
+			for (let i = 0; i < node.entries.length; i++) {
+				const item = node.entries[i];
+				if (item !== null && typeof item === "object") stack.push(item);
+			}
+		} else if (node.kind === "view") {
+			if (node.buffer !== null && typeof node.buffer === "object")
+				stack.push(node.buffer);
+		} else if (node.kind === "checkpoint") {
+			if (node.data !== null && typeof node.data === "object")
+				stack.push(node.data);
+		}
+	}
+	return undefined;
 }
 
 export function bindingDependencies(binding: BindingRecipe): string[] {
@@ -862,54 +1236,6 @@ export function bindingDependencies(binding: BindingRecipe): string[] {
 			? [binding.checkpoint.snapshot, binding.checkpoint.restore]
 			: []),
 	];
-}
-
-/** Inspector can omit indexed properties without allocating every typed-array key. */
-async function assertViewProperties(
-	views: ReadonlyMap<ArrayBufferView, string>,
-): Promise<void> {
-	if (!views.size) return;
-	const { Session } = await import("node:inspector/promises");
-	const session = new Session();
-	const key = `__tsView_${randomUUID()}`;
-	session.connect();
-	try {
-		for (const [value, path] of views) {
-			Object.defineProperty(globalThis, key, { value, configurable: true });
-			const { result } = await session.post("Runtime.evaluate", {
-				expression: `globalThis[${JSON.stringify(key)}]`,
-				objectGroup: key,
-				silent: true,
-			});
-			if (!result.objectId)
-				throw new Error(
-					`${path}: typed-array properties could not be captured; retain ordinary data instead`,
-				);
-			// Node's protocol types omit this supported CDP option.
-			const parameters = {
-				objectId: result.objectId,
-				ownProperties: true,
-				nonIndexedPropertiesOnly: true,
-			};
-			const { result: properties } = await session.post(
-				"Runtime.getProperties",
-				parameters as import("node:inspector").Runtime.GetPropertiesParameterType,
-			);
-			if (properties.some((property) => !property.symbol))
-				throw new Error(
-					`${path}: extra typed-array properties cannot transfer`,
-				);
-			if (properties.length)
-				throw new Error(`${path}: symbol properties cannot transfer`);
-		}
-	} finally {
-		Reflect.deleteProperty(globalThis, key);
-		try {
-			await session.post("Runtime.releaseObjectGroup", { objectGroup: key });
-		} finally {
-			session.disconnect();
-		}
-	}
 }
 
 function descriptors(value: object): Map<PropertyKey, PropertyDescriptor> {
@@ -925,22 +1251,20 @@ function sameDescriptors(
 	expected: Map<PropertyKey, PropertyDescriptor>,
 	allowAdditional = false,
 ): boolean {
-	const keys = [...expected.keys()];
-	return (
-		(allowAdditional || Reflect.ownKeys(value).length === expected.size) &&
-		keys.every((key) => {
-			const before = expected.get(key);
-			const after = Object.getOwnPropertyDescriptor(value, key);
-			return (
-				before &&
-				after &&
-				before.value === after.value &&
-				before.get === after.get &&
-				before.set === after.set &&
-				before.writable === after.writable &&
-				before.enumerable === after.enumerable &&
-				before.configurable === after.configurable
-			);
-		})
-	);
+	if (!allowAdditional && Reflect.ownKeys(value).length !== expected.size)
+		return false;
+	for (const [key, before] of expected) {
+		const after = Object.getOwnPropertyDescriptor(value, key);
+		if (
+			!after ||
+			before.value !== after.value ||
+			before.get !== after.get ||
+			before.set !== after.set ||
+			before.writable !== after.writable ||
+			before.enumerable !== after.enumerable ||
+			before.configurable !== after.configurable
+		)
+			return false;
+	}
+	return true;
 }

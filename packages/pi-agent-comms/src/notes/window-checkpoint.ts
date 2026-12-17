@@ -25,26 +25,64 @@ export function isWindowCheckpoint(entry: SessionEntry): boolean {
 /** Persist one complete native cut, never a partially edited conversation. */
 export class WindowCheckpoints {
 	private pending: { session: string; firstKeptEntryId: string } | undefined;
+	private cachedDraft:
+		| { key: string; firstKeptEntryId: string | undefined }
+		| undefined;
 	private readonly project: (
 		entries: readonly SessionEntry[],
 	) => SessionEntry[];
+	private readonly firstKept:
+		| ((entries: readonly SessionEntry[]) => string | undefined)
+		| undefined;
 
-	constructor(project: (entries: readonly SessionEntry[]) => SessionEntry[]) {
+	constructor(
+		project: (entries: readonly SessionEntry[]) => SessionEntry[],
+		firstKept?: (entries: readonly SessionEntry[]) => string | undefined,
+	) {
 		this.project = project;
+		this.firstKept = firstKept;
 	}
 
 	draft(entries: readonly SessionEntry[]): CompactionEntryDraft | undefined {
-		const kept = this.project(entries);
-		const first = kept[0];
-		if (!first || first.id === entries[0]?.id) return;
-		const previous = entries.findLast((entry) => entry.type === "compaction");
-		if (previous?.firstKeptEntryId === first.id) return;
-		return {
-			type: "compaction",
-			summary: "",
-			firstKeptEntryId: first.id,
-			details: { [MARKER]: 1 },
-		};
+		const key = `${entries.length}:${entries[0]?.id ?? ""}:${entries.at(-1)?.id ?? ""}`;
+		if (this.cachedDraft?.key === key) {
+			const firstKeptEntryId = this.cachedDraft.firstKeptEntryId;
+			return firstKeptEntryId
+				? {
+						type: "compaction",
+						summary: "",
+						firstKeptEntryId,
+						details: { [MARKER]: 1 },
+					}
+				: undefined;
+		}
+		const firstId = this.firstKept
+			? this.firstKept(entries)
+			: this.project(entries)[0]?.id;
+		let firstKeptEntryId: string | undefined;
+		if (firstId && firstId !== entries[0]?.id) {
+			let previous: Extract<SessionEntry, { type: "compaction" }> | undefined;
+			for (let i = entries.length - 1; i >= 0; i--) {
+				const entry = entries[i]!;
+				if (entry.type === "compaction") {
+					previous = entry;
+					break;
+				}
+				if (entry.id === firstId) break;
+			}
+			if (previous?.firstKeptEntryId !== firstId) {
+				firstKeptEntryId = firstId;
+			}
+		}
+		this.cachedDraft = { key, firstKeptEntryId };
+		return firstKeptEntryId
+			? {
+					type: "compaction",
+					summary: "",
+					firstKeptEntryId,
+					details: { [MARKER]: 1 },
+				}
+			: undefined;
 	}
 
 	prepare(

@@ -1,7 +1,6 @@
 import type {
 	CustomMessageEntryDraft,
 	ExtensionAPI,
-	ExtensionContext,
 	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 import { Box, MouseRegion, Text, TruncatedText } from "@earendil-works/pi-tui";
@@ -80,7 +79,6 @@ export function registerWindowRenderer(pi: ExtensionAPI): void {
 					},
 				},
 				(event) => {
-					// Accept left-clicks anywhere on the context card, not only on the header row.
 					if (event.type !== "click" || event.button !== "left")
 						return undefined;
 					state.open = !state.open;
@@ -240,33 +238,26 @@ export function windowMessage(
 
 export function renderTaskBoundaryReminder(
 	usedTokens: number,
-	budgetTokens: number,
+	contextWindow: number,
 ): string {
-	const fmt = (tokens: number) => `${Math.round(tokens / 1000)}k`;
-	return `<context_window_reminder>\nContext budget reached (~${fmt(usedTokens)}/${fmt(budgetTokens)}); tokens compound per turn→rollover between tasks is cheaper. Finish current task→save notes→new_context (resume:true→continue multi-part work; resume:false→all requested work done).\n</context_window_reminder>`;
+	const fmt = (tokens: number) =>
+		tokens >= 1_000_000 && tokens % 1_000_000 === 0
+			? `${tokens / 1_000_000}M`
+			: `${Math.round(tokens / 1000)}k`;
+	return `<context_window_reminder>
+~${fmt(usedTokens)}/${fmt(contextWindow)} context used. Larger context → costlier turns.
+Checkpoint missing or stale? Save now via notes.
+When switching focus or finishing work: save notes → new_context (resume:true → continue; resume:false → all done).
+</context_window_reminder>`;
 }
 
-export const TASK_BOUNDARY_PRESETS = [0, 250_000, 500_000, 750_000] as const;
+export const TASK_BOUNDARY_PRESETS = [
+	0, 64_000, 128_000, 250_000, 500_000, 750_000,
+] as const;
 export function taskBoundaryLabel(tokens: number): string {
 	return tokens === 0
 		? "off"
 		: TASK_BOUNDARY_PRESETS.some((value) => value === tokens)
 			? `${tokens / 1000}k`
 			: `${tokens % 1000 === 0 ? `${tokens / 1000}k` : tokens} (custom)`;
-}
-export function taskBoundaryEligible(
-	ctx: ExtensionContext,
-	threshold: number,
-	tokens = ctx.getContextUsage()?.tokens,
-): boolean {
-	const capacity =
-		ctx.getContextUsage()?.contextWindow ?? ctx.model?.contextWindow ?? 0;
-	return (
-		threshold > 0 &&
-		Number.isFinite(capacity) &&
-		capacity > 272_000 &&
-		typeof tokens === "number" &&
-		Number.isFinite(tokens) &&
-		tokens >= threshold
-	);
 }

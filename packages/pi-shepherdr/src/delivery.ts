@@ -2,13 +2,17 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type {
-	CodexContextBriefingHandler,
-	CodexDeveloperCustomMessage,
-	CodexDeveloperMessageOptions,
-	CodexDeveloperMessageRequest,
-} from "@thelya/pi-codex-conversion/developer-messages";
-import { admitCustomTurn } from "@howaboua/pi-codex-wire/developer-delivery";
+import {
+	type CodexContextBriefingHandler,
+	hasCodexContextBriefingHost,
+	registerCodexContextBriefing,
+} from "@howaboua/pi-codex-wire/developer-context";
+import {
+	admitCustomTurn,
+	type CodexDeveloperCustomMessage,
+	type CodexDeveloperMessageOptions,
+	type CodexDeveloperMessageRequest,
+} from "@howaboua/pi-codex-wire/developer-delivery";
 
 const contexts = new WeakMap<ExtensionAPI, ExtensionContext>();
 const inFlightSteers = new WeakMap<
@@ -20,43 +24,14 @@ const inFlightSteers = new WeakMap<
 	}>
 >();
 
-/** PCC's public broker also works when its package cannot resolve from this extension. */
 export function registerInferenceBriefing(
 	pi: ExtensionAPI,
 	handler: CodexContextBriefingHandler,
 ) {
-	const channel = "@howaboua/pi-codex-conversion/context-briefings/v1";
-	const unregister = pi.events.on(channel, (value) => {
-		if (
-			!value ||
-			typeof value !== "object" ||
-			!("protocol" in value) ||
-			value.protocol !== 1 ||
-			!("action" in value) ||
-			value.action !== "record"
-		)
-			return;
-		const request = value as {
-			protocol: 1;
-			action: "record";
-			ctx: ExtensionContext;
-			windowId: string | undefined;
-			messages?: Parameters<CodexContextBriefingHandler>[2];
-			pending: Promise<void>[];
-		};
-		request.pending.push(
-			handler(request.ctx, request.windowId, request.messages),
-		);
-	});
-	pi.on("session_shutdown", unregister);
-	return {
-		hosted() {
-			const request = { protocol: 1, action: "available", available: false };
-			pi.events.emit(channel, request);
-			return request.available === true;
-		},
-	};
+	pi.on("session_shutdown", registerCodexContextBriefing(pi, handler));
+	return { hosted: () => hasCodexContextBriefingHost(pi) };
 }
+
 export function registerDeveloperDelivery(pi: ExtensionAPI): void {
 	pi.on("session_start", (_event, ctx) => {
 		contexts.set(pi, ctx);

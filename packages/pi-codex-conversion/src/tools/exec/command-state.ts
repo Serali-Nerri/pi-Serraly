@@ -20,6 +20,7 @@ export interface ExecCommandRenderInfo {
 	hidden: boolean;
 	status: ExecCommandStatus;
 	outcome?: ExecOutcome | undefined;
+	summary?: CommandSummary | undefined;
 	exploration?: ExecExplorationCall[] | undefined;
 }
 
@@ -57,7 +58,7 @@ interface ExecEntry {
 	outcome?: ExecOutcome | undefined;
 	hidden: boolean;
 	groupId?: number | undefined;
-	invalidate?: () => void | undefined;
+	invalidate?: (() => void) | undefined;
 }
 
 interface ExecGroup {
@@ -82,8 +83,12 @@ export interface ExecCommandTracker {
 	recordEnd(toolCallId: string): void;
 	recordSessionFinished(sessionId: number): void;
 	resetExplorationGroup(): void;
+	resetTreeRenderState(): void;
 	clear(): void;
 }
+
+const MAX_TRACKED_ENTRIES = 512;
+const MAX_TRACKED_GROUPS = 512;
 
 export function createExecCommandTracker(): ExecCommandTracker {
 	const commandByToolCallId = new Map<string, string>();
@@ -130,6 +135,79 @@ export function createExecCommandTracker(): ExecCommandTracker {
 		return entriesByToolCallId.get(group.visibleEntryId);
 	}
 
+	function isGroupActive(group: ExecGroup): boolean {
+		if (group.id === activeExplorationGroupId) return true;
+		for (const memberId of group.entryIds) {
+			if (sessionBackedToolCallIds.has(memberId)) return true;
+			if (entriesByToolCallId.get(memberId)?.status === "running") return true;
+		}
+		return false;
+	}
+
+	function clearGroupInvalidateIfIdle(groupId: number | undefined): void {
+		if (!groupId) return;
+		const group = groupsById.get(groupId);
+		if (!group) return;
+		for (const memberId of group.entryIds) {
+			if (sessionBackedToolCallIds.has(memberId)) return;
+			if (entriesByToolCallId.get(memberId)?.status === "running") return;
+		}
+		const visible = getVisibleEntry(group);
+		if (visible) visible.invalidate = undefined;
+	}
+
+	function isActiveExplorationVisibleEntry(
+		entry: ExecEntry,
+		group: ExecGroup | undefined,
+	): boolean {
+		return (
+			group !== undefined &&
+			group.id === activeExplorationGroupId &&
+			group.visibleEntryId === entry.toolCallId
+		);
+	}
+
+	function pruneTrackedHistory(): void {
+		if (
+			entriesByToolCallId.size <= MAX_TRACKED_ENTRIES &&
+			groupsById.size <= MAX_TRACKED_GROUPS
+		) {
+			return;
+		}
+		for (const [id, entry] of entriesByToolCallId) {
+			if (
+				entriesByToolCallId.size <= MAX_TRACKED_ENTRIES &&
+				groupsById.size <= MAX_TRACKED_GROUPS
+			) {
+				break;
+			}
+			if (entry.status === "running" || sessionBackedToolCallIds.has(id)) {
+				continue;
+			}
+			if (entry.groupId !== undefined) {
+				const group = groupsById.get(entry.groupId);
+				if (group) {
+					if (isGroupActive(group)) continue;
+					for (const memberId of group.entryIds) {
+						entriesByToolCallId.delete(memberId);
+					}
+					groupsById.delete(group.id);
+					continue;
+				}
+			}
+			entriesByToolCallId.delete(id);
+		}
+		if (groupsById.size <= MAX_TRACKED_GROUPS) return;
+		for (const [groupId, group] of groupsById) {
+			if (groupsById.size <= MAX_TRACKED_GROUPS) break;
+			if (isGroupActive(group)) continue;
+			for (const memberId of group.entryIds) {
+				entriesByToolCallId.delete(memberId);
+			}
+			groupsById.delete(groupId);
+		}
+	}
+
 	return {
 		getState(command) {
 			return (runningCountsByCommand.get(command) ?? 0) > 0
@@ -164,6 +242,7 @@ export function createExecCommandTracker(): ExecCommandTracker {
 					hidden: false,
 					status: entry.status,
 					outcome: entry.outcome,
+					summary: entry.summary,
 				};
 			}
 
@@ -176,6 +255,7 @@ export function createExecCommandTracker(): ExecCommandTracker {
 					? "running"
 					: "done",
 				outcome: entry.outcome,
+				summary: entry.summary,
 				exploration: entries.map((groupEntry) => ({
 					actions: groupEntry.summary.actions,
 					command: groupEntry.command,
@@ -204,7 +284,9 @@ export function createExecCommandTracker(): ExecCommandTracker {
 			entriesByToolCallId.set(toolCallId, entry);
 
 			if (!summary.maskAsExplored) {
+				clearGroupInvalidateIfIdle(activeExplorationGroupId);
 				activeExplorationGroupId = undefined;
+				pruneTrackedHistory();
 				return;
 			}
 
@@ -220,6 +302,7 @@ export function createExecCommandTracker(): ExecCommandTracker {
 				groupsById.set(group.id, group);
 				activeExplorationGroupId = group.id;
 				entry.groupId = group.id;
+				pruneTrackedHistory();
 				return;
 			}
 
@@ -227,11 +310,18 @@ export function createExecCommandTracker(): ExecCommandTracker {
 			if (previousVisibleEntry) {
 				previousVisibleEntry.hidden = true;
 				invalidateToolCall(previousVisibleEntry.toolCallId);
+				if (
+					previousVisibleEntry.status === "done" &&
+					!sessionBackedToolCallIds.has(previousVisibleEntry.toolCallId)
+				) {
+					previousVisibleEntry.invalidate = undefined;
+				}
 			}
 
 			group.entryIds.push(toolCallId);
 			group.visibleEntryId = toolCallId;
 			entry.groupId = group.id;
+			pruneTrackedHistory();
 		},
 		recordPersistentSession(toolCallId, sessionId) {
 			sessionBackedToolCallIds.add(toolCallId);
@@ -246,7 +336,8 @@ export function createExecCommandTracker(): ExecCommandTracker {
 			const command = commandByToolCallId.get(toolCallId);
 			if (!command) return;
 			const entry = entriesByToolCallId.get(toolCallId);
-			if (!sessionBackedToolCallIds.has(toolCallId)) {
+			const isSessionBacked = sessionBackedToolCallIds.has(toolCallId);
+			if (!isSessionBacked) {
 				decrementCommand(command);
 				if (entry) {
 					entry.status = "done";
@@ -254,6 +345,13 @@ export function createExecCommandTracker(): ExecCommandTracker {
 			}
 			const group = getGroupForEntry(entry);
 			invalidateToolCall(group?.visibleEntryId ?? toolCallId);
+			if (
+				!isSessionBacked &&
+				entry &&
+				!isActiveExplorationVisibleEntry(entry, group)
+			) {
+				entry.invalidate = undefined;
+			}
 			commandByToolCallId.delete(toolCallId);
 		},
 		recordOutcome(toolCallId, outcome) {
@@ -271,9 +369,24 @@ export function createExecCommandTracker(): ExecCommandTracker {
 			sessionBackedToolCallIds.delete(toolCallId);
 			const group = getGroupForEntry(entry);
 			invalidateToolCall(group?.visibleEntryId ?? entry.toolCallId);
+			if (!isActiveExplorationVisibleEntry(entry, group)) {
+				entry.invalidate = undefined;
+			}
 		},
 		resetExplorationGroup() {
+			clearGroupInvalidateIfIdle(activeExplorationGroupId);
 			activeExplorationGroupId = undefined;
+		},
+		resetTreeRenderState() {
+			// Tree navigation replaces rows, not the processes behind them.
+			activeExplorationGroupId = undefined;
+			groupsById.clear();
+			for (const entry of entriesByToolCallId.values()) {
+				entry.groupId = undefined;
+				entry.hidden = false;
+				entry.invalidate = undefined;
+			}
+			pruneTrackedHistory();
 		},
 		clear() {
 			commandByToolCallId.clear();

@@ -68,14 +68,17 @@ export class CodeModeDelegateRuntime {
 		this.cells.closeCell(cellId);
 		const previous = this.cleanupTimers.get(cellId);
 		if (previous) clearTimeout(previous);
-		this.cleanupTimers.set(
-			cellId,
-			setTimeout(() => {
-				this.cleanupTimers.delete(cellId);
-				this.results.delete(cellId);
-				this.traces.delete(cellId);
-			}, 1_000),
-		);
+		if (!this.results.hasCell(cellId) && !this.traces.hasCell(cellId)) {
+			this.cleanupTimers.delete(cellId);
+			return;
+		}
+		const timer = setTimeout(() => {
+			this.cleanupTimers.delete(cellId);
+			this.results.delete(cellId);
+			this.traces.delete(cellId);
+		}, 1_000);
+		timer.unref();
+		this.cleanupTimers.set(cellId, timer);
 	}
 
 	clear(): void {

@@ -11,6 +11,7 @@ import { resolvePatchPath } from "../../patch/paths.ts";
 import {
 	ExecutePatchError,
 	type ExecutePatchResult,
+	type ParsedPatchAction,
 } from "../../patch/types.ts";
 import { getExperimentalToolSampling } from "../tool-sampling.ts";
 import {
@@ -118,9 +119,24 @@ function uniqueStrings(values: Array<string | undefined>): string[] {
 	);
 }
 
-function touchedPatchPaths(cwd: string, patchText: string): string[] {
+function tryParsePatchActions(
+	patchText: string,
+): ParsedPatchAction[] | undefined {
 	try {
-		const paths = parsePatchActions({ text: patchText }).flatMap((action) => [
+		return parsePatchActions({ text: patchText });
+	} catch {
+		// The Rust helper remains authoritative for malformed patch errors.
+		return undefined;
+	}
+}
+
+function touchedPatchPaths(
+	cwd: string,
+	parsedActions: readonly ParsedPatchAction[] | undefined,
+): string[] {
+	if (!parsedActions) return [];
+	try {
+		const paths = parsedActions.flatMap((action) => [
 			action.path,
 			action.movePath,
 		]);
@@ -139,10 +155,10 @@ function touchedPatchPaths(cwd: string, patchText: string): string[] {
 
 async function withTouchedFileMutationQueues<T>(
 	cwd: string,
-	patchText: string,
+	parsedActions: readonly ParsedPatchAction[] | undefined,
 	fn: () => Promise<T>,
 ): Promise<T> {
-	const paths = touchedPatchPaths(cwd, patchText);
+	const paths = touchedPatchPaths(cwd, parsedActions);
 	const run = (index: number): Promise<T> =>
 		index >= paths.length
 			? fn()
@@ -261,19 +277,28 @@ export function createApplyPatchTool(
 			if (signal?.aborted) throw new Error("apply_patch aborted");
 
 			const typedParams = parseApplyPatchParams(params);
+			const parsedActions = tryParsePatchActions(typedParams.patchText);
 			recordApplyPatchDisplayInput(toolCallId, typedParams.patchText);
-			setApplyPatchRenderState(toolCallId, typedParams.patchText, ctx.cwd);
+			setApplyPatchRenderState(
+				toolCallId,
+				typedParams.patchText,
+				ctx.cwd,
+				"pending",
+				undefined,
+				parsedActions,
+			);
 			let result: ExecutePatchResult;
 			try {
 				result = await withTouchedFileMutationQueues(
 					ctx.cwd,
-					typedParams.patchText,
+					parsedActions,
 					() =>
 						executePatchWithRust({
 							cwd: ctx.cwd,
 							patchText: typedParams.patchText,
 							signal,
 							customRustBinariesDir: options.customRustBinariesDir,
+							parsedActions,
 						}),
 				);
 			} catch (error) {

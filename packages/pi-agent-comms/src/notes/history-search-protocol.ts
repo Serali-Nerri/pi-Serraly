@@ -13,7 +13,8 @@ export type SearchRequest =
 	| {
 			action: "search";
 			sessionId: string;
-			ids: string[];
+			ids?: string[];
+			scopeToken: number;
 			match: string;
 			limit: number;
 			recentFirst: boolean;

@@ -172,11 +172,19 @@ export function compilerAst(runtime: TsRuntime) {
 			child.forEachChild((nested) => walk(nested, type));
 		};
 		walk(node);
+		if (identifiers.length === 0) return [];
 		const symbols = await checker.getSymbolAtLocation(identifiers);
+		const nodeFile = node.getSourceFile();
+		const nodeFilePath = (nodeFile as unknown as { path?: string }).path;
 		const free = new Set<string>();
-		for (const symbol of symbols) {
+		const checkedSymbols = new Set<unknown>();
+		for (let i = 0; i < symbols.length; i++) {
+			const symbol = symbols[i];
+			if (!symbol) continue;
+			const symKey = (symbol as unknown as { id?: unknown }).id ?? symbol;
+			if (checkedSymbols.has(symKey)) continue;
+			checkedSymbols.add(symKey);
 			if (
-				!symbol ||
 				!(
 					symbol.flags &
 					(SymbolFlags.Value | SymbolFlags.Type | SymbolFlags.Alias)
@@ -188,6 +196,22 @@ export function compilerAst(runtime: TsRuntime) {
 						SymbolFlags.EnumMember)
 			)
 				continue;
+			// Skip resolving external lib.*.d.ts / @types/node declarations: any declaration
+			// in another file cannot be locally declared inside `node`.
+			if (symbol.declarations.length === 0) {
+				free.add(symbol.name);
+				continue;
+			}
+			if (
+				nodeFilePath !== undefined &&
+				symbol.declarations.some((declaration) => {
+					const declPath = (declaration as unknown as { path?: string }).path;
+					return declPath !== undefined && declPath !== nodeFilePath;
+				})
+			) {
+				free.add(symbol.name);
+				continue;
+			}
 			const declarations = await Promise.all(
 				symbol.declarations.map((declaration) => declaration.resolve()),
 			);
@@ -196,7 +220,7 @@ export function compilerAst(runtime: TsRuntime) {
 				declarations.every(
 					(declaration) =>
 						declaration &&
-						declaration.getSourceFile() === node.getSourceFile() &&
+						declaration.getSourceFile() === nodeFile &&
 						declaration.pos >= node.pos &&
 						declaration.end <= node.end,
 				)
@@ -212,10 +236,18 @@ export function compilerAst(runtime: TsRuntime) {
 
 export function applyEdits(
 	source: string,
-	edits: { start: number; end: number; text: string }[],
+	edits: readonly { start: number; end: number; text: string }[],
 ): string {
-	let result = source;
-	for (const edit of edits.sort((a, b) => b.start - a.start))
-		result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
-	return result;
+	if (edits.length === 0) return source;
+	const sorted = [...edits].sort((a, b) => a.start - b.start || a.end - b.end);
+	const parts: string[] = [];
+	let cursor = 0;
+	for (let i = 0; i < sorted.length; i++) {
+		const edit = sorted[i]!;
+		if (edit.start > cursor) parts.push(source.slice(cursor, edit.start));
+		if (edit.text) parts.push(edit.text);
+		cursor = edit.end;
+	}
+	if (cursor < source.length) parts.push(source.slice(cursor));
+	return parts.join("");
 }

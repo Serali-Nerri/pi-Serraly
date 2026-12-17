@@ -1,16 +1,16 @@
-import { deserialize, serialize } from "node:v8";
 import type {
 	NotebookControlRequest,
 	NotebookControlResult,
 } from "../code-mode/types.ts";
 import {
 	bindingDependencies,
+	clonePortableStateShallow,
 	compactState,
-	emptyState,
 	forkPortableState,
 	type BindingRecipe,
 	type PortableCapture,
 	type PortableState,
+	type PortableValue,
 } from "./portable-state.ts";
 import type { TsStateStorage } from "./state-storage.ts";
 
@@ -77,6 +77,19 @@ export class TsStateLifecycle {
 				details: {},
 			};
 		}
+		// Adopting a recovery candidate replaces the live session; skip capturing/cloning the discarded heap.
+		if (request.action === "load" && request.name.startsWith("candidate-")) {
+			const loaded = await storage.read(request.name);
+			const notice = await this.host.commit(loaded, "adopt");
+			return {
+				message: `TS load complete\nCandidate replaced the live notebook session. Previous live-only values and unsaved changes lost.${notice ? `\n${notice}` : ""}`,
+				details: {
+					retainedBindings: Object.keys(loaded.bindings).length,
+					pinnedBindings: loaded.pins.length,
+					skipped: [],
+				},
+			};
+		}
 		let registration: Record<string, BindingRecipe> | undefined;
 		if (request.action === "pin" && request.checkpoint) {
 			if (request.names.length !== 1 || request.hook !== undefined)
@@ -109,10 +122,7 @@ export class TsStateLifecycle {
 				state.pins.includes(name) &&
 				!(request.action === "unpin" && request.names.includes(name)),
 		);
-		if (
-			lostPins.length &&
-			!(request.action === "load" && request.name.startsWith("candidate-"))
-		)
+		if (lostPins.length)
 			throw new Error(
 				`Cannot update durable TS pins: ${lostPins.map(({ name, reason }) => `${name} (${reason})`).join("; ")}. Live state is unchanged; restore a portable value or explicitly unpin it first`,
 			);
@@ -123,17 +133,13 @@ export class TsStateLifecycle {
 				details: { skipped: capture.skipped },
 			};
 		}
-		let next: PortableState = deserialize(serialize(capture.state));
+		let next: PortableState = clonePortableStateShallow(capture.state);
 		let released: string[] | undefined;
 		switch (request.action) {
 			case "load": {
-				const loaded = request.name.startsWith("candidate-")
-					? await storage.read(request.name)
-					: forkPortableState(await storage.readProfile(request.name));
-				if (request.name.startsWith("candidate-")) {
-					next = loaded;
-					break;
-				}
+				const loaded = forkPortableState(
+					await storage.readProfile(request.name),
+				);
 				const collisions = Object.keys(loaded.bindings).filter((name) =>
 					Object.hasOwn(state.bindings, name),
 				);
@@ -183,9 +189,10 @@ export class TsStateLifecycle {
 					request.action === "release"
 						? (name: string) => request.names.includes(name)
 						: globMatcher(request.query);
+				const pinSet = new Set(state.pins);
 				const removed = new Set(
 					Object.keys(state.bindings).filter(
-						(name) => matches(name) && !state.pins.includes(name),
+						(name) => matches(name) && !pinSet.has(name),
 					),
 				);
 				released = [...removed];
@@ -194,9 +201,8 @@ export class TsStateLifecycle {
 					delete next.roots[name];
 				}
 				compactState(next);
-				for (const binding of Object.values(state.bindings).filter(
-					(binding) => !removed.has(binding.name),
-				)) {
+				for (const binding of Object.values(state.bindings)) {
+					if (removed.has(binding.name)) continue;
 					const dependency = bindingDependencies(binding).find((name) =>
 						removed.has(name),
 					);
@@ -221,22 +227,13 @@ export class TsStateLifecycle {
 				break;
 			}
 		}
-		const adopting =
-			request.action === "load" && request.name.startsWith("candidate-");
-		const notice = await this.host.commit(
-			next,
-			adopting ? "adopt" : request.action,
-			released,
-		);
+		const notice = await this.host.commit(next, request.action, released);
 		const releaseNotice =
 			request.action === "release" || request.action === "prune"
 				? `\nNotebook session rebuilt so released names are reusable${capture.skipped.length ? `; live-only bindings discarded: ${capture.skipped.map(({ name }) => name).join(", ")}` : ""}`
 				: "";
-		const adoptNotice = adopting
-			? "\nCandidate replaced the live notebook session. Previous live-only values and unsaved changes lost."
-			: "";
 		return {
-			message: `TS ${request.action} complete${skippedNotice}${releaseNotice}${adoptNotice}${notice ? `\n${notice}` : ""}`,
+			message: `TS ${request.action} complete${skippedNotice}${releaseNotice}${notice ? `\n${notice}` : ""}`,
 			details: {
 				retainedBindings: Object.keys(next.bindings).length,
 				pinnedBindings: next.pins.length,
@@ -253,28 +250,32 @@ export class TsStateLifecycle {
 	): NotebookControlResult {
 		const state = this.host.state();
 		const query = "query" in request ? request.query : undefined;
-		const bindings = Object.values(state.bindings)
-			.filter((binding) => !query || globMatcher(query)(binding.name))
-			.map((binding) => ({
-				name: binding.name,
-				kind: binding.kind,
-				declaration: binding.declaration,
-				pinned: state.pins.includes(binding.name),
-				hook: binding.hook,
-			}));
+		const match = query ? globMatcher(query) : undefined;
+		const pinSet = new Set(state.pins);
+		const activeCells = this.host.activeCells();
+		const allBindings = Object.values(state.bindings);
+		const bindings = (
+			match ? allBindings.filter((binding) => match(binding.name)) : allBindings
+		).map((binding) => ({
+			name: binding.name,
+			kind: binding.kind,
+			declaration: binding.declaration,
+			pinned: pinSet.has(binding.name),
+			hook: binding.hook,
+		}));
 		const imports = state.imports.filter((specifier) =>
 			specifier.startsWith("npm:"),
 		);
-		const startupStatus = `TS state: ${Object.keys(state.bindings).length} bindings, ${state.pins.length} pinned${bindings.length ? `\n${bindings.map((binding) => `${binding.name}: ${binding.kind}${binding.pinned ? " [pinned]" : ""}${binding.hook ? ` [${binding.hook}]` : ""}`).join("\n")}` : ""}\nnpm imports: ${imports.length ? imports.join(", ") : "none"}. Ask before adding another, then use an exact-version npm: specifier`;
+		const startupStatus = `TS state: ${allBindings.length} bindings, ${state.pins.length} pinned${bindings.length ? `\n${bindings.map((binding) => `${binding.name}: ${binding.kind}${binding.pinned ? " [pinned]" : ""}${binding.hook ? ` [${binding.hook}]` : ""}`).join("\n")}` : ""}\nnpm imports: ${imports.length ? imports.join(", ") : "none"}. Ask before adding another, then use an exact-version npm: specifier`;
 		return {
-			message: `${startupStatus}${query ? `\n${bindings.map((binding) => binding.declaration).join("\n")}` : ""}\n${this.host.activeCells().length} active cells. Live closures and handles last until restart. Checkpoints report skipped bindings. Tool and file effects are not rolled back.`,
+			message: `${startupStatus}${query ? `\n${bindings.map((binding) => binding.declaration).join("\n")}` : ""}\n${activeCells.length} active cells. Live closures and handles last until restart. Checkpoints report skipped bindings. Tool and file effects are not rolled back.`,
 			details: {
 				mode: "ts",
 				startupStatus,
 				bindings,
-				retainedBindings: Object.keys(state.bindings).length,
+				retainedBindings: allBindings.length,
 				pinnedBindings: state.pins.length,
-				activeCells: this.host.activeCells(),
+				activeCells,
 				imports,
 			},
 		};
@@ -298,39 +299,94 @@ export function formatSkipped(capture: PortableCapture): string {
 
 /** Enums have both value and type authority; retain them with type declarations for pinned values. */
 export function selectProjectPins(state: PortableState): PortableState {
-	const names = new Set(state.pins);
-	if (!names.size)
+	if (!state.pins.length)
 		return { ...state, roots: {}, nodes: {}, bindings: {}, imports: [] };
+	const names = new Set(state.pins);
 	for (const binding of Object.values(state.bindings))
 		if (binding.kind === "type" || binding.kind === "enum")
 			names.add(binding.name);
-	let previousSize = -1;
-	let selected = emptyState();
-	while (names.size !== previousSize) {
-		previousSize = names.size;
-		for (const name of names) {
-			const binding = state.bindings[name];
-			if (binding)
-				for (const dependency of bindingDependencies(binding))
-					if (Object.hasOwn(state.bindings, dependency)) names.add(dependency);
+	const visitedNodes = new Set<string>();
+	const nameQueue = [...names];
+	const enqueueName = (name: string): void => {
+		if (!names.has(name) && Object.hasOwn(state.bindings, name)) {
+			names.add(name);
+			nameQueue.push(name);
 		}
-		selected = compactState({
-			...state,
-			roots: Object.fromEntries(
-				Object.entries(state.roots).filter(([name]) => names.has(name)),
-			),
-			bindings: Object.fromEntries(
-				Object.entries(state.bindings).filter(([name]) => names.has(name)),
-			),
-			nodes: { ...state.nodes },
-		});
-		for (const node of Object.values(selected.nodes)) {
-			if (node.kind === "recipe") names.add(node.name);
-			if (node.kind === "checkpoint") {
-				names.add(node.snapshot);
-				names.add(node.restore);
+	};
+	const nodeStack: PortableValue[] = [];
+	while (nameQueue.length > 0) {
+		const name = nameQueue.pop()!;
+		const binding = state.bindings[name];
+		if (binding) {
+			for (const dependency of bindingDependencies(binding))
+				enqueueName(dependency);
+		}
+		if (Object.hasOwn(state.roots, name)) nodeStack.push(state.roots[name]);
+		while (nodeStack.length > 0) {
+			const value = nodeStack.pop();
+			if (value === null || typeof value !== "object") continue;
+			if (visitedNodes.has(value.ref)) continue;
+			visitedNodes.add(value.ref);
+			const node = state.nodes[value.ref];
+			if (!node) throw new Error(`Missing portable object ${value.ref}`);
+			if (node.kind === "recipe") {
+				enqueueName(node.name);
+			} else if (node.kind === "checkpoint") {
+				enqueueName(node.snapshot);
+				enqueueName(node.restore);
+				if (node.data !== null && typeof node.data === "object")
+					nodeStack.push(node.data);
+			}
+			if (
+				node.kind === "object" ||
+				node.kind === "array" ||
+				node.kind === "recipe"
+			) {
+				if (node.kind === "array" && node.elements) {
+					for (let i = 0; i < node.elements.length; i++) {
+						const item = node.elements[i];
+						if (item !== null && typeof item === "object") nodeStack.push(item);
+					}
+				}
+				for (const key in node.properties) {
+					if (!Object.hasOwn(node.properties, key)) continue;
+					const item = node.properties[key];
+					if (item !== null && typeof item === "object") nodeStack.push(item);
+				}
+			} else if (node.kind === "map") {
+				for (let i = 0; i < node.entries.length; i++) {
+					const entry = node.entries[i]!;
+					if (entry[0] !== null && typeof entry[0] === "object")
+						nodeStack.push(entry[0]);
+					if (entry[1] !== null && typeof entry[1] === "object")
+						nodeStack.push(entry[1]);
+				}
+			} else if (node.kind === "set") {
+				for (let i = 0; i < node.entries.length; i++) {
+					const item = node.entries[i];
+					if (item !== null && typeof item === "object") nodeStack.push(item);
+				}
+			} else if (node.kind === "view") {
+				if (node.buffer !== null && typeof node.buffer === "object")
+					nodeStack.push(node.buffer);
 			}
 		}
 	}
-	return selected;
+	const roots: Record<string, PortableValue> = {};
+	const bindings: Record<string, BindingRecipe> = {};
+	for (const name of names) {
+		if (Object.hasOwn(state.roots, name)) roots[name] = state.roots[name];
+		if (Object.hasOwn(state.bindings, name))
+			bindings[name] = state.bindings[name]!;
+	}
+	const nodes: Record<string, PortableState["nodes"][string]> = {};
+	for (const id of visitedNodes) {
+		nodes[id] = state.nodes[id]!;
+	}
+	return {
+		...state,
+		roots,
+		bindings,
+		nodes,
+	};
 }

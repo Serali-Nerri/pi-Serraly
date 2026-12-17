@@ -1,5 +1,6 @@
 import { execFile, fork, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { deserialize } from "node:v8";
 import type { RuntimeContentItem } from "../code-mode/types.ts";
 import { assertPortableState } from "./state-storage.ts";
 import type {
@@ -37,6 +38,8 @@ export class TsExecutionWorker {
 	private failure: Error | undefined;
 	private live = false;
 	private liveReady = false;
+	private checkpointCommitted = false;
+	private sentToolsVersion = -1;
 
 	constructor(options: { cwd: string; heapMiB: number }) {
 		this.worker = fork(
@@ -138,6 +141,10 @@ export class TsExecutionWorker {
 		}
 	}
 
+	acknowledgeCheckpoint(): void {
+		this.checkpointCommitted = true;
+	}
+
 	execute(
 		input: TsWorkerInput,
 		callbacks: WorkerCallbacks,
@@ -150,12 +157,32 @@ export class TsExecutionWorker {
 		if (this.active)
 			return Promise.reject(new Error("A TS cell is already executing"));
 		this.live ||= input.mode === "live";
-		// Warm live cells already own their graph. Initial restoration, explicit
-		// additions and failed-restore retries still carry the full saved state.
-		const requestInput =
-			input.mode === "live" && this.liveReady && !input.restore
-				? { ...input, state: { ...input.state, roots: {}, nodes: {} } }
+		const omitTools =
+			this.liveReady && input.toolsVersion === this.sentToolsVersion;
+		if (!omitTools) this.sentToolsVersion = input.toolsVersion;
+		// Warm live cells already own their graph and bindings. Initial restoration,
+		// explicit additions and failed-restore retries still carry the full saved state.
+		let requestInput: TsWorkerInput =
+			input.mode === "live" &&
+			this.liveReady &&
+			!input.restore &&
+			!input.captureOnly
+				? {
+						...input,
+						previousCheckpointCommitted: this.checkpointCommitted,
+						state: {
+							...input.state,
+							roots: {},
+							nodes: {},
+							bindings: {},
+						},
+					}
 				: input;
+		this.checkpointCommitted = false;
+		if (omitTools && requestInput.tools !== undefined) {
+			const { tools: _omitted, ...rest } = requestInput;
+			requestInput = rest;
+		}
 		return new Promise((resolve, reject) => {
 			const id = ++this.nextRun;
 			this.active = { id, callbacks, resolve, reject };
@@ -240,6 +267,18 @@ export class TsExecutionWorker {
 function record(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+function decodeAndAssertState(value: Record<string, unknown>): void {
+	const bytes = value["stateBytes"];
+	if (bytes !== undefined) {
+		if (!(bytes instanceof Uint8Array))
+			throw new Error("Invalid TS worker state bytes");
+		const decoded: unknown = deserialize(bytes);
+		assertPortableState(decoded);
+		value["state"] = decoded;
+		return;
+	}
+	assertPortableState(value["state"]);
+}
 function assertMessage(value: unknown): asserts value is TsWorkerMessage {
 	if (!record(value))
 		throw new Error(
@@ -277,10 +316,10 @@ function assertMessage(value: unknown): asserts value is TsWorkerMessage {
 				return;
 			break;
 		case "done":
-			assertPortableState(value["state"]);
+			decodeAndAssertState(value);
 			return;
 		case "live-done":
-			assertPortableState(value["state"]);
+			if (value["unchanged"] !== true) decodeAndAssertState(value);
 			if (
 				value["restoreFailed"] !== undefined &&
 				(!Array.isArray(value["restoreFailed"]) ||

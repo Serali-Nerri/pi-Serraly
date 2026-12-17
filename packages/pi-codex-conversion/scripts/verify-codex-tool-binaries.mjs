@@ -16,14 +16,6 @@ const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const expectedApplyPatchSource = applyPatchSource(
 	join(packageRoot, "src/tools"),
 );
-// The retained helpers predate thin LTO and removal of the exec-only
-// pretty_assertions dependency. Accept their original inputs only against
-// this exact successor digest; any further patch source change needs a rebuild.
-const retainedApplyPatchInputsSha256 =
-	expectedApplyPatchSource.inputsSha256 ===
-	"f64cfb61fd66b3b98edfad9b99413fe0129b01fa9c7bdac3a98a640722fe606f"
-		? "f2c61bbe22ca70a08acf2c5cc4d70d45804cdb3a87ced7478f7bca86f32ca31c"
-		: undefined;
 
 function checkApplyPatchProvenance(provenancePath, binaryPath, platformArch) {
 	if (!existsSync(provenancePath)) {
@@ -41,13 +33,7 @@ function checkApplyPatchProvenance(provenancePath, binaryPath, platformArch) {
 				mismatches.push(`source.${field} does not match the bundled source`);
 		}
 		const sourceDigest = provenance?.source?.inputsSha256;
-		if (
-			sourceDigest !== expectedApplyPatchSource.inputsSha256 &&
-			!(
-				retainedApplyPatchInputsSha256 &&
-				sourceDigest === retainedApplyPatchInputsSha256
-			)
-		)
+		if (sourceDigest !== expectedApplyPatchSource.inputsSha256)
 			mismatches.push("source.inputsSha256 does not match the bundled source");
 		if (provenance?.binary?.sha256 !== sha256File(binaryPath))
 			mismatches.push("binary.sha256 does not match the bundled binary");

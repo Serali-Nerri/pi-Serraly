@@ -28,8 +28,8 @@ struct RunningProcess {
     retained_bytes: usize,
     next_seq: u64,
     exit_code: Option<i32>,
-    wake_tx: watch::Sender<u64>,
-    events: ExecProcessEventLog,
+    wake_tx: Option<watch::Sender<u64>>,
+    events: Option<ExecProcessEventLog>,
     output_notify: Arc<Notify>,
     open_streams: usize,
     closed: bool,
@@ -63,7 +63,7 @@ impl LocalProcess {
         for process in remaining { process.session.terminate(); }
     }
 
-    async fn start_process(&self, params: ExecParams) -> Result<(ExecResponse, watch::Sender<u64>, ExecProcessEventLog), ExecServerError> {
+    async fn start_process(&self, params: ExecParams, track_events: bool) -> Result<(ExecResponse, Option<watch::Sender<u64>>, Option<ExecProcessEventLog>), ExecServerError> {
         let process_id = params.process_id.clone();
         let (program, args) = params.argv.split_first().ok_or_else(|| ExecServerError::Message("argv must not be empty".to_string()))?;
         {
@@ -74,13 +74,12 @@ impl LocalProcess {
             process_map.insert(process_id.clone(), ProcessEntry::Starting);
         }
 
-        let env = params.env.clone();
         let spawned_result = if params.tty {
-            codex_utils_pty::spawn_pty_process(program, args, params.cwd.as_path(), &env, &params.arg0, TerminalSize::default(), /*inherited_fds*/ &[]).await
+            codex_utils_pty::spawn_pty_process(program, args, params.cwd.as_path(), &params.env, &params.arg0, TerminalSize::default(), /*inherited_fds*/ &[]).await
         } else if params.pipe_stdin {
-            codex_utils_pty::spawn_pipe_process(program, args, params.cwd.as_path(), &env, &params.arg0, /*inherited_fds*/ &[]).await
+            codex_utils_pty::spawn_pipe_process(program, args, params.cwd.as_path(), &params.env, &params.arg0, /*inherited_fds*/ &[]).await
         } else {
-            codex_utils_pty::spawn_pipe_process_no_stdin(program, args, params.cwd.as_path(), &env, &params.arg0, /*inherited_fds*/ &[]).await
+            codex_utils_pty::spawn_pipe_process_no_stdin(program, args, params.cwd.as_path(), &params.env, &params.arg0, /*inherited_fds*/ &[]).await
         };
         let spawned = match spawned_result {
             Ok(spawned) => spawned,
@@ -92,8 +91,12 @@ impl LocalProcess {
         };
 
         let output_notify = Arc::new(Notify::new());
-        let (wake_tx, _wake_rx) = watch::channel(0);
-        let events = ExecProcessEventLog::new(PROCESS_EVENT_CHANNEL_CAPACITY, RETAINED_OUTPUT_BYTES_PER_PROCESS);
+        let (wake_tx, events) = if track_events {
+            let (tx, _rx) = watch::channel(0);
+            (Some(tx), Some(ExecProcessEventLog::new(PROCESS_EVENT_CHANNEL_CAPACITY, RETAINED_OUTPUT_BYTES_PER_PROCESS)))
+        } else {
+            (None, None)
+        };
         {
             let mut process_map = self.inner.processes.lock().await;
             process_map.insert(process_id.clone(), ProcessEntry::Running(Box::new(RunningProcess {
@@ -120,7 +123,7 @@ impl LocalProcess {
     }
 
     pub async fn exec(&self, params: ExecParams) -> Result<ExecResponse, ExecServerError> {
-        self.start_process(params).await.map(|(response, _, _)| response)
+        self.start_process(params, false).await.map(|(response, _, _)| response)
     }
 
     pub async fn exec_read(&self, params: ReadParams) -> Result<ReadResponse, ExecServerError> {
@@ -136,13 +139,16 @@ impl LocalProcess {
                 let mut chunks = Vec::new();
                 let mut total_bytes = 0;
                 let mut next_seq = process.next_seq;
-                for retained in process.output.iter().filter(|chunk| chunk.seq > after_seq) {
-                    let chunk_len = retained.chunk.len();
-                    if !chunks.is_empty() && total_bytes + chunk_len > max_bytes { break; }
-                    total_bytes += chunk_len;
-                    chunks.push(ProcessOutputChunk { seq: retained.seq, stream: retained.stream, chunk: retained.chunk.clone().into() });
-                    next_seq = retained.seq + 1;
-                    if total_bytes >= max_bytes { break; }
+                if process.output.back().is_some_and(|last| last.seq > after_seq) {
+                    let start_idx = process.output.partition_point(|chunk| chunk.seq <= after_seq);
+                    for retained in process.output.range(start_idx..) {
+                        let chunk_len = retained.chunk.len();
+                        if !chunks.is_empty() && total_bytes + chunk_len > max_bytes { break; }
+                        total_bytes += chunk_len;
+                        chunks.push(ProcessOutputChunk { seq: retained.seq, stream: retained.stream, chunk: retained.chunk.clone().into() });
+                        next_seq = retained.seq + 1;
+                        if total_bytes >= max_bytes { break; }
+                    }
                 }
                 (ReadResponse { chunks, next_seq, exited: process.exit_code.is_some(), exit_code: process.exit_code, closed: process.closed, failure: None }, Arc::clone(&process.output_notify))
             };
@@ -187,8 +193,15 @@ impl LocalProcess {
 #[async_trait]
 impl ExecBackend for LocalProcess {
     async fn start(&self, params: ExecParams) -> Result<StartedExecProcess, ExecServerError> {
-        let (response, wake_tx, events) = self.start_process(params).await?;
-        Ok(StartedExecProcess { process: Arc::new(LocalExecProcess { process_id: response.process_id, backend: self.clone(), wake_tx, events }) })
+        let (response, wake_tx, events) = self.start_process(params, true).await?;
+        Ok(StartedExecProcess {
+            process: Arc::new(LocalExecProcess {
+                process_id: response.process_id,
+                backend: self.clone(),
+                wake_tx: wake_tx.expect("event tracking enabled"),
+                events: events.expect("event tracking enabled"),
+            }),
+        })
     }
 }
 
@@ -233,13 +246,19 @@ async fn stream_output(process_id: ProcessId, stream: ExecOutputStream, mut rece
             let seq = process.next_seq;
             process.next_seq += 1;
             process.retained_bytes += chunk.len();
-            process.output.push_back(RetainedOutputChunk { seq, stream, chunk: chunk.clone() });
+            if let Some(events) = &process.events {
+                process.output.push_back(RetainedOutputChunk { seq, stream, chunk: chunk.clone() });
+                events.publish(ExecProcessEvent::Output(ProcessOutputChunk { seq, stream, chunk: chunk.into() }));
+            } else {
+                process.output.push_back(RetainedOutputChunk { seq, stream, chunk });
+            }
             while process.retained_bytes > RETAINED_OUTPUT_BYTES_PER_PROCESS {
                 let Some(evicted) = process.output.pop_front() else { break; };
                 process.retained_bytes = process.retained_bytes.saturating_sub(evicted.chunk.len());
             }
-            let _ = process.wake_tx.send(seq);
-            process.events.publish(ExecProcessEvent::Output(ProcessOutputChunk { seq, stream, chunk: chunk.into() }));
+            if let Some(wake_tx) = &process.wake_tx {
+                let _ = wake_tx.send(seq);
+            }
         }
         output_notify.notify_waiters();
     }
@@ -255,8 +274,12 @@ async fn watch_exit(process_id: ProcessId, exit_rx: tokio::sync::oneshot::Receiv
             let seq = process.next_seq;
             process.next_seq += 1;
             process.exit_code = Some(exit_code);
-            let _ = process.wake_tx.send(seq);
-            process.events.publish(ExecProcessEvent::Exited { seq, exit_code });
+            if let Some(wake_tx) = &process.wake_tx {
+                let _ = wake_tx.send(seq);
+            }
+            if let Some(events) = &process.events {
+                events.publish(ExecProcessEvent::Exited { seq, exit_code });
+            }
         }
     }
     output_notify.notify_waiters();
@@ -280,8 +303,12 @@ async fn maybe_emit_closed(process_id: ProcessId, inner: Arc<Inner>) {
         process.closed = true;
         let seq = process.next_seq;
         process.next_seq += 1;
-        let _ = process.wake_tx.send(seq);
-        process.events.publish(ExecProcessEvent::Closed { seq });
+        if let Some(wake_tx) = &process.wake_tx {
+            let _ = wake_tx.send(seq);
+        }
+        if let Some(events) = &process.events {
+            events.publish(ExecProcessEvent::Closed { seq });
+        }
         Arc::clone(&process.output_notify)
     };
     output_notify.notify_waiters();

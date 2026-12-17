@@ -1,4 +1,5 @@
-import { openFileAtPath } from "../../patch/paths.ts";
+import { readFileSync } from "node:fs";
+import { openFileAtPath, resolvePatchPath } from "../../patch/paths.ts";
 import type { ParsedPatchAction } from "../../patch/types.ts";
 
 export interface PreviewLine {
@@ -7,17 +8,110 @@ export interface PreviewLine {
 	text: string;
 }
 
-interface FilePreview {
+export interface FileSummary {
 	verb: "Added" | "Deleted" | "Edited";
 	path: string;
 	movePath?: string | undefined;
 	added: number;
 	removed: number;
+}
+
+export interface FilePreview extends FileSummary {
 	lines: PreviewLine[];
 }
 
+export function buildFileSummaries(
+	actions: readonly ParsedPatchAction[],
+	cwd: string,
+): FileSummary[] {
+	const files: FileSummary[] = [];
+	for (let index = 0; index < actions.length; index += 1) {
+		const action = actions[index]!;
+		const next = actions[index + 1];
+		if (
+			action.type === "delete" &&
+			next?.type === "add" &&
+			action.path === next.path
+		) {
+			files.push({
+				verb: "Edited",
+				path: action.path,
+				added: countTextLines(next.newFile ?? ""),
+				removed: countFileLines(action.path, cwd),
+			});
+			index += 1;
+			continue;
+		}
+		files.push(buildFileSummary(action, cwd));
+	}
+	return files;
+}
+
+function buildFileSummary(action: ParsedPatchAction, cwd: string): FileSummary {
+	if (action.type === "add") {
+		return {
+			verb: "Added",
+			path: action.path,
+			added: countTextLines(action.newFile ?? ""),
+			removed: 0,
+		};
+	}
+
+	if (action.type === "delete") {
+		return {
+			verb: "Deleted",
+			path: action.path,
+			added: 0,
+			removed: countFileLines(action.path, cwd),
+		};
+	}
+
+	const { added, removed } = countUpdateActionLines(action.lines);
+	return {
+		verb: "Edited",
+		path: action.path,
+		movePath: action.movePath,
+		added,
+		removed,
+	};
+}
+
+function countUpdateActionLines(lines: readonly string[] | undefined): {
+	added: number;
+	removed: number;
+} {
+	if (!lines) {
+		return { added: 0, removed: 0 };
+	}
+	let added = 0;
+	let removed = 0;
+	let index = 0;
+	while (index < lines.length) {
+		const line = lines[index]!;
+		if (line === "*** End of File") {
+			break;
+		}
+		if (!line.startsWith("@@")) {
+			index += 1;
+			continue;
+		}
+		index += 1;
+		while (
+			index < lines.length &&
+			!lines[index]!.startsWith("@@") &&
+			lines[index] !== "*** End of File"
+		) {
+			const first = lines[index]!.charCodeAt(0);
+			if (first === 43) added += 1;
+			else if (first === 45) removed += 1;
+			index += 1;
+		}
+	}
+	return { added, removed };
+}
+
 export function buildFilePreviews(
-	actions: ParsedPatchAction[],
+	actions: readonly ParsedPatchAction[],
 	cwd: string,
 ): FilePreview[] {
 	const files: FilePreview[] = [];
@@ -97,6 +191,8 @@ function buildUpdatePreview(
 	}
 
 	const originalLines = readFileLines(action.path, cwd);
+	let trimEndLines: string[] | undefined;
+	let trimLines: string[] | undefined;
 	const renderedLines: PreviewLine[] = [];
 	let added = 0;
 	let removed = 0;
@@ -115,36 +211,60 @@ function buildUpdatePreview(
 		}
 
 		index += 1;
-		const sectionLines: string[] = [];
+		const normalizedSection: Array<{ marker: " " | "+" | "-"; text: string }> =
+			[];
+		const oldSequence: string[] = [];
 		while (
 			index < action.lines.length &&
 			!action.lines[index]!.startsWith("@@") &&
 			action.lines[index] !== "*** End of File"
 		) {
-			sectionLines.push(action.lines[index]!);
+			const entry = normalizePatchLine(action.lines[index]!);
+			normalizedSection.push(entry);
+			if (entry.marker === " " || entry.marker === "-") {
+				oldSequence.push(entry.text);
+			}
 			index += 1;
 		}
 
-		if (sectionLines.length === 0) {
+		if (normalizedSection.length === 0) {
 			continue;
 		}
 
-		const oldSequence = sectionLines
-			.map(normalizePatchLine)
-			.filter((entry) => entry.marker === " " || entry.marker === "-")
-			.map((entry) => entry.text);
-		const sectionStart = findMatchingSequence(
-			originalLines,
-			oldSequence,
-			searchStart,
-		);
+		let sectionStart = searchStart;
+		if (oldSequence.length > 0) {
+			const exact = findExactSequence(originalLines, oldSequence, searchStart);
+			if (exact !== -1) {
+				sectionStart = exact;
+			} else {
+				trimEndLines ??= originalLines.map((value) => value.trimEnd());
+				const trimEndContext = oldSequence.map((value) => value.trimEnd());
+				const trimEnd = findExactSequence(
+					trimEndLines,
+					trimEndContext,
+					searchStart,
+				);
+				if (trimEnd !== -1) {
+					sectionStart = trimEnd;
+				} else {
+					trimLines ??= trimEndLines.map((value) => value.trimStart());
+					const trimContext = trimEndContext.map((value) => value.trimStart());
+					const trim = findExactSequence(trimLines, trimContext, searchStart);
+					if (trim !== -1) {
+						sectionStart = trim;
+					}
+				}
+			}
+		}
+
 		let oldLineNumber = sectionStart + 1;
 		let newLineNumber = sectionStart + 1 + delta;
+		let hunkDelta = 0;
 
-		for (const rawLine of sectionLines) {
-			const entry = normalizePatchLine(rawLine);
+		for (const entry of normalizedSection) {
 			if (entry.marker === "+") {
 				added += 1;
+				hunkDelta += 1;
 				renderedLines.push({
 					lineNumber: newLineNumber,
 					marker: "+",
@@ -156,6 +276,7 @@ function buildUpdatePreview(
 
 			if (entry.marker === "-") {
 				removed += 1;
+				hunkDelta -= 1;
 				renderedLines.push({
 					lineNumber: oldLineNumber,
 					marker: "-",
@@ -175,76 +296,47 @@ function buildUpdatePreview(
 		}
 
 		searchStart = sectionStart + oldSequence.length;
-		delta += sectionLines.reduce((sum, rawLine) => {
-			const marker = normalizePatchLine(rawLine).marker;
-			if (marker === "+") return sum + 1;
-			if (marker === "-") return sum - 1;
-			return sum;
-		}, 0);
+		delta += hunkDelta;
 	}
 
 	return { added, removed, lines: renderedLines };
 }
 
-function normalizePatchLine(rawLine: string): PreviewLine {
-	const normalized = rawLine === "" ? " " : rawLine;
-	const marker = normalized[0]!;
-	if (marker !== " " && marker !== "+" && marker !== "-") {
-		return { lineNumber: 0, marker: " ", text: rawLine };
+function normalizePatchLine(rawLine: string): {
+	marker: " " | "+" | "-";
+	text: string;
+} {
+	if (rawLine.length === 0) {
+		return { marker: " ", text: "" };
 	}
-	return { lineNumber: 0, marker, text: normalized.slice(1) };
+	const first = rawLine.charCodeAt(0);
+	if (first === 32) return { marker: " ", text: rawLine.slice(1) };
+	if (first === 43) return { marker: "+", text: rawLine.slice(1) };
+	if (first === 45) return { marker: "-", text: rawLine.slice(1) };
+	return { marker: " ", text: rawLine };
 }
 
-function findMatchingSequence(
-	lines: string[],
-	context: string[],
+function findExactSequence(
+	lines: readonly string[],
+	context: readonly string[],
 	start: number,
 ): number {
-	if (context.length === 0) {
-		return start;
+	const limit = lines.length - context.length;
+	if (limit < start) {
+		return -1;
 	}
-
-	const exact = findSequence(lines, context, start, (value) => value);
-	if (exact !== -1) {
-		return exact;
-	}
-
-	const trimEnd = findSequence(lines, context, start, (value) =>
-		value.trimEnd(),
-	);
-	if (trimEnd !== -1) {
-		return trimEnd;
-	}
-
-	const trim = findSequence(lines, context, start, (value) => value.trim());
-	if (trim !== -1) {
-		return trim;
-	}
-
-	return start;
-}
-
-function findSequence(
-	lines: string[],
-	context: string[],
-	start: number,
-	normalize: (value: string) => string,
-): number {
-	for (
-		let lineIndex = start;
-		lineIndex <= lines.length - context.length;
-		lineIndex += 1
-	) {
+	const first = context[0]!;
+	for (let lineIndex = start; lineIndex <= limit; lineIndex += 1) {
+		if (lines[lineIndex] !== first) {
+			continue;
+		}
 		let matches = true;
 		for (
-			let contextIndex = 0;
+			let contextIndex = 1;
 			contextIndex < context.length;
 			contextIndex += 1
 		) {
-			if (
-				normalize(lines[lineIndex + contextIndex]!) !==
-				normalize(context[contextIndex]!)
-			) {
+			if (lines[lineIndex + contextIndex] !== context[contextIndex]) {
 				matches = false;
 				break;
 			}
@@ -254,6 +346,42 @@ function findSequence(
 		}
 	}
 	return -1;
+}
+
+function countTextLines(text: string): number {
+	if (text.length === 0) {
+		return 0;
+	}
+	const end =
+		text.charCodeAt(text.length - 1) === 10 ? text.length - 1 : text.length;
+	let count = 1;
+	for (let index = 0; index < end; index += 1) {
+		if (text.charCodeAt(index) === 10) {
+			count += 1;
+		}
+	}
+	return count;
+}
+
+function countFileLines(path: string, cwd: string): number {
+	try {
+		const absolutePath = resolvePatchPath({ cwd, patchPath: path });
+		const buffer = readFileSync(absolutePath);
+		if (buffer.length === 0) {
+			return 0;
+		}
+		const end =
+			buffer[buffer.length - 1] === 10 ? buffer.length - 1 : buffer.length;
+		let count = 1;
+		for (let index = 0; index < end; index += 1) {
+			if (buffer[index] === 10) {
+				count += 1;
+			}
+		}
+		return count;
+	} catch {
+		return 0;
+	}
 }
 
 function readFileLines(path: string, cwd: string): string[] {
