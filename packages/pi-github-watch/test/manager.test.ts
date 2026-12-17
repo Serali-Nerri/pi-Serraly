@@ -67,7 +67,7 @@ function session() {
 	const pi = {
 		events: createEventBus(),
 		sendUserMessage(content, options) {
-			assert.deepEqual(options, { deliverAs: "followUp" });
+			assert.deepEqual(options, { deliverAs: "steer" });
 			assert.ok(typeof content === "string");
 			messages.push(content);
 		},
@@ -400,7 +400,7 @@ test("compaction and tree navigation keep the run and replace the active context
 	assert.match(sent[0]?.content ?? "", /success \(attempt 2\)/);
 	assert.equal(sent[0]?.message?.customType, "github-watch");
 	assert.deepEqual(sent[0]?.options, {
-		deliverAs: "followUp",
+		deliverAs: "steer",
 		triggerTurn: true,
 	});
 	assert.deepEqual(messages, []);
@@ -531,7 +531,7 @@ async function releasedWatch(
 }
 
 test(
-	"released Pi accepts a native follow-up after manual compaction finishes",
+	"released Pi accepts a native message after manual compaction finishes",
 	{ timeout: 10_000 },
 	async (t) => {
 		const { session, advance, expectDeliveryAfter } = await releasedWatch(t, {
@@ -631,7 +631,7 @@ for (const event of [
 	);
 }
 
-test("a streaming turn accepts an immediate native follow-up", async (t) => {
+test("a streaming turn accepts an immediate native steering message", async (t) => {
 	const advance = clock(t);
 	const ctx = {
 		...uiContext().ctx,
