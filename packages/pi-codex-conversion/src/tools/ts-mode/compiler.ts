@@ -932,7 +932,15 @@ export class TsCompiler {
 					declP ?? Promise.resolve(undefined),
 				]);
 			const errors = [...syntactic, ...semantic, ...globalDiags].filter(
-				(value) => value.category === 1,
+				(value) => {
+					if (value.category !== 1) return false;
+					const implicitCellParameter =
+						value.code === 7006 &&
+						value.fileName === this.fileName &&
+						value.startPosition &&
+						value.startPosition.line >= prefixLines;
+					return !implicitCellParameter;
+				},
 			);
 			if (errors.length) return { ok: false, diagnostics: errors.map(report) };
 			if (reuseSourceAsJs) {

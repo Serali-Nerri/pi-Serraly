@@ -146,7 +146,7 @@ If the Psychoscript modes are missing from `/pcc`, run Pi under Node.js 24+ or B
 
 ### TS Notebook
 
-Select **TS Notebook** for strict TypeScript checking, retained type declarations, Node and Web APIs, and imports from local files or packages. Invalid code and tool arguments are rejected before execution. New npm dependencies require user approval.
+Select **TS Notebook** for strict TypeScript checking, retained type declarations, Node and Web APIs, and imports from local files or packages. The notebook allows parameters with an implicit `any` type (`TS7006`) in the current cell, for example in callbacks on JSON data. Other type errors still block execution. New npm dependencies require user approval.
 
 Run Pi under Node on Linux or macOS with x64 or arm64, or Windows x64.
 
