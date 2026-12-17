@@ -16,6 +16,8 @@ For workspace installation, see the repository's `docs/development.md` (本地�
 
 Models receive the `schedule` tool's description and parameter schema. The tool adds no summary or rules to Pi's default system prompt.
 
+In Codex Conversion's Code Mode and TS Notebook, `schedule` loads on demand. Run `text(await tools.schedule())` to display usage help. Passing `{}` returns the same help.
+
 ## Create a schedule
 
 ```text

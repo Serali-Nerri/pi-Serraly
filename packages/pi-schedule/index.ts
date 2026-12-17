@@ -3,6 +3,7 @@ import {
 	type ExtensionAPI,
 	type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import type { CodeModeExtensionToolRegistration } from "@thelya/pi-codex-conversion/code-mode";
 import {
 	checkParameters,
 	createRequest,
@@ -32,8 +33,9 @@ function notification(task: ScheduledTask): string {
 	return `Schedule #${task.id}: ${prompt}`;
 }
 
-export default function scheduleExtension(pi: ExtensionAPI) {
+export default async function scheduleExtension(pi: ExtensionAPI) {
 	let context: ExtensionContext | undefined;
+	let codeModeRegistration: CodeModeExtensionToolRegistration | undefined;
 	const listeners = new Set<() => void>();
 	const reportedFailures = new Set<string>();
 	const scheduler = new TaskScheduler(
@@ -112,6 +114,7 @@ export default function scheduleExtension(pi: ExtensionAPI) {
 		context = undefined;
 		listeners.clear();
 		reportedFailures.clear();
+		codeModeRegistration?.unregister();
 	});
 	pi.on("session_tree", (_event, ctx) => {
 		context = ctx;
@@ -139,74 +142,73 @@ export default function scheduleExtension(pi: ExtensionAPI) {
 			scheduler.cancelOnMessage();
 	});
 
-	pi.registerTool(
-		defineTool({
-			name: "schedule",
-			label: "Schedule",
-			description:
-				"Create or manage timers and cron notifications in the current Pi session. Call without arguments for help.",
-			parameters: scheduleParameters,
-			async execute(_id, args, signal, _update, ctx) {
-				if (!checkParameters(args))
-					throw new Error(
-						"Invalid schedule arguments. Call schedule with no arguments for help.",
+	const tool = defineTool({
+		name: "schedule",
+		label: "Schedule",
+		description:
+			"Create or manage timers and cron notifications in the current Pi session. Call without arguments for help.",
+		parameters: scheduleParameters,
+		async execute(_id, args, signal, _update, ctx) {
+			if (!checkParameters(args))
+				throw new Error(
+					"Invalid schedule arguments. Call schedule with no arguments for help.",
+				);
+			if (signal?.aborted) throw new Error("Schedule request cancelled.");
+			context = ctx;
+			const result = (
+				text: string,
+				tasks: ScheduledTask[] = [],
+				full = false,
+			) => ({
+				content: [{ type: "text" as const, text }],
+				details: {
+					action: args.action ?? "help",
+					tasks: tasks.map((task) => taskView(task, full)),
+				},
+			});
+			switch (args.action) {
+				case undefined:
+				case "help":
+					return result(HELP);
+				case "create": {
+					const task = scheduler.create(
+						createRequest(args),
+						ctx.sessionManager.getSessionId(),
 					);
-				if (signal?.aborted) throw new Error("Schedule request cancelled.");
-				context = ctx;
-				const result = (
-					text: string,
-					tasks: ScheduledTask[] = [],
-					full = false,
-				) => ({
-					content: [{ type: "text" as const, text }],
-					details: {
-						action: args.action ?? "help",
-						tasks: tasks.map((task) => taskView(task, full)),
-					},
-				});
-				switch (args.action) {
-					case undefined:
-					case "help":
-						return result(HELP);
-					case "create": {
-						const task = scheduler.create(
-							createRequest(args),
-							ctx.sessionManager.getSessionId(),
-						);
+					return result(
+						`${taskLine(task)}.\n${SCOPE}${task.kind === "cron" ? `\n${CRON_SCOPE}` : ""}`,
+						[task],
+						true,
+					);
+				}
+				case "list": {
+					if (args.TaskId) {
+						const task = details(args.TaskId);
 						return result(
-							`${taskLine(task)}.\n${SCOPE}${task.kind === "cron" ? `\n${CRON_SCOPE}` : ""}`,
+							JSON.stringify(taskView(task, true), null, 2),
 							[task],
 							true,
 						);
 					}
-					case "list": {
-						if (args.TaskId) {
-							const task = details(args.TaskId);
-							return result(
-								JSON.stringify(taskView(task, true), null, 2),
-								[task],
-								true,
-							);
-						}
-						return result(listText(), [...scheduler.tasks.values()]);
-					}
-					case "cancel": {
-						const count = scheduler.cancel(args.TaskId);
-						return result(
-							`Cancelled ${count} active schedule(s). Notifications already delivered to Pi cannot be retracted.`,
-						);
-					}
-					case "clear":
-						return result(
-							`Cleared ${scheduler.clearFinished()} finished entries. Active schedules are unchanged.`,
-						);
+					return result(listText(), [...scheduler.tasks.values()]);
 				}
-				throw new Error(
-					"Unknown schedule action. Call schedule with no arguments for help.",
-				);
-			},
-		}),
-	);
+				case "cancel": {
+					const count = scheduler.cancel(args.TaskId);
+					return result(
+						`Cancelled ${count} active schedule(s). Notifications already delivered to Pi cannot be retracted.`,
+					);
+				}
+				case "clear":
+					return result(
+						`Cleared ${scheduler.clearFinished()} finished entries. Active schedules are unchanged.`,
+					);
+			}
+			throw new Error(
+				"Unknown schedule action. Call schedule with no arguments for help.",
+			);
+		},
+	});
+	pi.registerTool(tool);
 
 	pi.registerCommand("schedule", {
 		description: "Ask the agent to schedule a deferred instruction",
@@ -267,4 +269,23 @@ export default function scheduleExtension(pi: ExtensionAPI) {
 			}
 		},
 	});
+
+	try {
+		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
+			await import("@thelya/pi-codex-conversion/code-mode");
+		codeModeRegistration = registerCodeModeExtensionTools(pi, () => [
+			adaptToolForCodeMode(tool, { discovery: "empty", deferLoading: true }),
+		]);
+	} catch (error) {
+		if (
+			!(error instanceof Error) ||
+			!("code" in error) ||
+			(error.code !== "ERR_MODULE_NOT_FOUND" &&
+				error.code !== "MODULE_NOT_FOUND") ||
+			!/Cannot find (?:package|module) ['"]@thelya\/pi-codex-conversion(?:\/code-mode)?['"]/.test(
+				error.message,
+			)
+		)
+			throw error;
+	}
 }

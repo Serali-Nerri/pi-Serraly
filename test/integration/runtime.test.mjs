@@ -196,7 +196,13 @@ test(
 			configFile: "pi-live-voice.json",
 			scope: "Global",
 		});
-		assert.equal(report.optionalIntegrations.codeMode.providers, 7);
+		assert.ok(
+			report.optionalIntegrations.codeMode.deferredEmptyCalls.includes(
+				"schedule",
+			),
+			"schedule should support no-argument discovery while deferred",
+		);
+		assert.equal(report.optionalIntegrations.codeMode.providers, 8);
 		assert.deepEqual(report.optionalIntegrations.codeMode.allToolNames, [
 			"agents",
 			"ask",
@@ -206,6 +212,7 @@ test(
 			"imagegen",
 			"new_context",
 			"notes",
+			"schedule",
 			"skills",
 		]);
 		assert.deepEqual(report.optionalIntegrations.codeMode.activeToolNames, [
@@ -213,6 +220,7 @@ test(
 			"ask",
 			"github_watch",
 			"imagegen",
+			"schedule",
 			"skills",
 		]);
 		assert.equal(report.shutdownCleanup.codeModeProviders, 0);
@@ -283,7 +291,7 @@ test(
 			);
 		}
 		assert.ok(report.optionalIntegrations.codeMode.providers > 0);
-		for (const name of ["ask", "github_watch", "skills"]) {
+		for (const name of ["ask", "github_watch", "schedule", "skills"]) {
 			assert.ok(
 				report.optionalIntegrations.codeMode.activeToolNames.includes(name),
 			);

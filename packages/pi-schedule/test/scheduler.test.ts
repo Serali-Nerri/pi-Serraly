@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import type {
-	ExtensionAPI,
-	ExtensionContext,
-	ExtensionEvent,
-	ExtensionToolContext,
-	ToolDefinition,
+import {
+	createEventBus,
+	type ExtensionAPI,
+	type ExtensionContext,
+	type ExtensionEvent,
+	type ExtensionToolContext,
+	type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import scheduleExtension from "../index.js";
 import type {
@@ -184,7 +185,7 @@ test("a thrown delivery terminates only the failing task", (t) => {
 	assert.deepEqual(delivered, [failing.id, sibling.id, sibling.id, sibling.id]);
 });
 
-function adapterFixture(t: TestContext) {
+async function adapterFixture(t: TestContext) {
 	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 0 });
 	const handlers = new Map<
 		string,
@@ -196,7 +197,8 @@ function adapterFixture(t: TestContext) {
 		hasUI: false,
 		sessionManager: { getSessionId: () => "session" },
 	} as ExtensionToolContext;
-	scheduleExtension({
+	await scheduleExtension({
+		events: createEventBus(),
 		on(
 			name: string,
 			handler: (event: ExtensionEvent, ctx: ExtensionContext) => unknown,
@@ -241,7 +243,7 @@ for (const event of [
 	{ type: "session_shutdown", reason: "quit" },
 ] as const) {
 	test(`the adapter stops pending timers on ${event.type}`, async (t) => {
-		const f = adapterFixture(t);
+		const f = await adapterFixture(t);
 		await f.create("any", "first task");
 		await f.create("never", "second task");
 		f.emit(event);
@@ -251,7 +253,7 @@ for (const event of [
 }
 
 test("the adapter ignores inspection messages but cancels message-sensitive timers on input", async (t) => {
-	const f = adapterFixture(t);
+	const f = await adapterFixture(t);
 	await f.create("any", "survives inspection");
 	f.emit({
 		type: "message_start",

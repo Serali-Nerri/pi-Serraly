@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-schedule",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Session-scoped timers and cron notifications for Pi",
   "type": "module",
   "license": "MIT",
@@ -33,7 +33,13 @@
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.10.0",
-    "@earendil-works/pi-tui": ">=1.10.0"
+    "@earendil-works/pi-tui": ">=1.10.0",
+    "@thelya/pi-codex-conversion": ">=5.4.1"
+  },
+  "peerDependenciesMeta": {
+    "@thelya/pi-codex-conversion": {
+      "optional": true
+    }
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.10.0",
@@ -42,6 +48,7 @@
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.10.0",
     "@earendil-works/pi-tui": "1.10.0",
+    "@thelya/pi-codex-conversion": "5.5.0",
     "@types/node": "26.6.11",
     "oxfmt": "0.79.0",
     "typescript": "7.0.2"

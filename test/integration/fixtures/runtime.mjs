@@ -243,14 +243,15 @@ async function runAcceptance(directory, aggregate) {
 				},
 			},
 		);
-		const resolvedCodeModeProviders = codeModeProviders.map(
-			({ provider, active }) => ({
+		const codeModeTools = codeModeProviders.flatMap(({ provider, active }) =>
+			provider(undefined).map((tool) => ({
 				active,
-				toolNames: provider(undefined).map(
-					(tool) => tool.topLevelName ?? tool.name,
-				),
-			}),
+				name: tool.topLevelName ?? tool.name,
+				discovery: tool.discovery,
+				deferLoading: tool.deferLoading,
+			})),
 		);
+		const activeCodeModeTools = codeModeTools.filter((tool) => tool.active);
 		report = {
 			extensions,
 			...(aggregate ? { rawCommands } : {}),
@@ -262,17 +263,14 @@ async function runAcceptance(directory, aggregate) {
 				codeMode: {
 					providers: codeModeProviders.length,
 					allToolNames: [
-						...new Set(
-							resolvedCodeModeProviders.flatMap(({ toolNames }) => toolNames),
-						),
+						...new Set(codeModeTools.map((tool) => tool.name)),
 					].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
 					activeToolNames: [
-						...new Set(
-							resolvedCodeModeProviders
-								.filter(({ active }) => active)
-								.flatMap(({ toolNames }) => toolNames),
-						),
+						...new Set(activeCodeModeTools.map((tool) => tool.name)),
 					].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+					deferredEmptyCalls: activeCodeModeTools
+						.filter((tool) => tool.deferLoading && tool.discovery === "empty")
+						.map((tool) => tool.name),
 				},
 			},
 			...(aggregate
