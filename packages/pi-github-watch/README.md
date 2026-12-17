@@ -37,9 +37,9 @@ The first snapshot establishes a baseline. A new PR watch waits seven minutes be
 
 Updates include links, counts, commit hashes, or run conclusions. Use `gh` to read comment bodies and logs. Known Codex, Cursor Bugbot, and CodeRabbit quota notices appear only in the UI.
 
-Updates queue behind an active response and start a turn when idle. During compaction or branch navigation, GitHub Watch holds updates and pause notices until the session settles. Waiting does not count as a delivery attempt.
+When the agent is working, Pi delivers updates after the current tool calls, before the next model request. An update starts a turn when the session is idle. During compaction or branch navigation, GitHub Watch holds updates and pause notices until the session settles. Waiting does not count as a delivery attempt.
 
-GitHub Watch uses Codex Conversion developer messages when available. Codex Conversion reports whether it accepted the update. Otherwise, GitHub Watch calls Pi's native `sendUserMessage`. Pi queues the follow-up asynchronously and provides no delivery acknowledgment, so GitHub Watch cannot retry a later rejection.
+GitHub Watch uses Codex Conversion developer messages when available. Codex Conversion reports whether it accepted the update. Otherwise, GitHub Watch calls Pi's native `sendUserMessage` without an acknowledgment. Neither route confirms that the model saw the message. Interrupting Pi before it processes the queue can discard an update.
 
 ## Recovery and lifetime
 

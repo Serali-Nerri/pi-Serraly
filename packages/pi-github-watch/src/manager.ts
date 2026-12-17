@@ -82,7 +82,6 @@ export class WatchManager {
 	}
 
 	private sessionBusyWithoutTurn(): boolean {
-		// Pi accepts follow-ups during streaming, but blocks prompts throughout compaction and tree navigation.
 		return (
 			this.context?.isIdle?.() === false && this.context.signal === undefined
 		);

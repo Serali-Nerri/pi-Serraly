@@ -91,7 +91,7 @@ export function deliverToSession(
 		protocol: 1,
 		content,
 		message: { customType: "github-watch", content, display: true },
-		options: { deliverAs: "followUp", triggerTurn: true },
+		options: { deliverAs: "steer", triggerTurn: true },
 	};
 	try {
 		pi.events.emit(
@@ -105,7 +105,7 @@ export function deliverToSession(
 				summary: sanitizeDiagnostic(request.outcome.error),
 				at: now,
 			};
-		pi.sendUserMessage(content, { deliverAs: "followUp" });
+		pi.sendUserMessage(content, { deliverAs: "steer" });
 	} catch (error) {
 		return {
 			kind: "delivery",

@@ -188,7 +188,7 @@
     },
     "packages/pi-github-watch": {
       "name": "@thelya/pi-github-watch",
-      "version": "0.0.14",
+      "version": "0.0.15",
       "dependencies": {
         "@earendil-works/pi-schema": "1.10.0",
       },

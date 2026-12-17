@@ -1,6 +1,6 @@
 {
   "name": "@thelya/pi-github-watch",
-  "version": "0.0.14",
+  "version": "0.0.15",
   "description": "Opt-in same-session GitHub comment and Actions run watches for Pi",
   "type": "module",
   "license": "MIT",
