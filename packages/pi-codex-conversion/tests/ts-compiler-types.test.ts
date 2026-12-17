@@ -18,7 +18,7 @@ test("TS Notebook tolerates implicit any parameters only in the current cell and
 			'let label = null; label = "ready";',
 		].join("\n"),
 	});
-	assert.equal(cell.ok, true);
+	if (!cell.ok) assert.fail(JSON.stringify(cell.diagnostics));
 
 	const mixed = await compiler.compile({
 		mode: "isolated",

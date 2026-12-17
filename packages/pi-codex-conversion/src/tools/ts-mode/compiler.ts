@@ -1,6 +1,6 @@
 import { parse as parseJs, type AnyNode } from "acorn";
 import { isBuiltin } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type {
 	API,
@@ -276,7 +276,8 @@ export class TsCompiler {
 		this.runtime = runtime;
 		this.syntax = compilerAst(runtime);
 		this.process = startTsCompiler(runtime, options);
-		this.fileName = join(options.cwd, "__pi_ts_cell.mts");
+		// tsrs reports diagnostic file names with forward slashes even on Windows.
+		this.fileName = join(options.cwd, "__pi_ts_cell.mts").replaceAll(sep, "/");
 		this.globalsFileName = join(dirname(this.fileName), "__pi_ts_globals.mts");
 		this.options = {
 			target: runtime.ast.ScriptTarget.ESNext,
