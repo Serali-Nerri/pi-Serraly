@@ -264,7 +264,7 @@ export async function executePatchWithRust({
 		args: [],
 		stdin: patchText,
 		cwd,
-		env: { ...process.env, PI_APPLY_PATCH_JSON: "summary" },
+		env: { ...process.env, PI_APPLY_PATCH_JSON: "1" },
 		signal,
 		label: "apply_patch",
 	});

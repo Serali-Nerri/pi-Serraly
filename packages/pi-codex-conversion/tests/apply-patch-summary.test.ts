@@ -69,12 +69,12 @@ function shippedBinary(): string {
 	return binary;
 }
 
-function runPatch(binary: string, cwd: string, mode: string) {
+function runPatch(binary: string, cwd: string, jsonFlag: string) {
 	writeFileSync(join(cwd, "note.txt"), before + "\n");
 	const child = spawnSync(binary, [], {
 		cwd,
 		input,
-		env: { ...process.env, PI_APPLY_PATCH_JSON: mode },
+		env: { ...process.env, PI_APPLY_PATCH_JSON: jsonFlag },
 		encoding: "utf8",
 		timeout: 10_000,
 	});
@@ -88,22 +88,22 @@ function runPatch(binary: string, cwd: string, mode: string) {
 	return response;
 }
 
-test("shipped apply_patch binary summary vs detailed output parity", (t) => {
+test("shipped apply_patch treats 1 and summary as the same JSON flag", (t) => {
 	const binary = shippedBinary();
-	const summary = runPatch(binary, temporaryDirectory(t), "summary");
-	const detailed = runPatch(binary, temporaryDirectory(t), "1");
-	assert.equal(summary.status, "success");
-	assert.equal(detailed.status, "success");
-	assert.equal(summary.exact, detailed.exact);
-	assert.deepEqual(summary.result, detailed.result);
-	assert.equal("changes" in summary, false);
-	assert.equal("changes" in detailed, false);
+	const withOne = runPatch(binary, temporaryDirectory(t), "1");
+	const withSummary = runPatch(binary, temporaryDirectory(t), "summary");
+	assert.equal(withOne.status, "success");
+	assert.equal(withSummary.status, "success");
+	assert.equal(withOne.exact, withSummary.exact);
+	assert.deepEqual(withOne.result, withSummary.result);
+	assert.equal("changes" in withOne, false);
+	assert.equal("changes" in withSummary, false);
 });
 
 const wrapperTest = { timeout: 15_000, skip: process.platform === "win32" };
 
 test(
-	"createApplyPatchTool forces summary mode and renders expanded diff cleanly",
+	"createApplyPatchTool sets PI_APPLY_PATCH_JSON=1 and renders the expanded diff",
 	wrapperTest,
 	async (t) => {
 		const binary = shippedBinary();
@@ -131,20 +131,20 @@ test(
 		);
 		writeFileSync(join(cwd, "note.txt"), before + "\n");
 		const tool = createApplyPatchTool({ customRustBinariesDir });
-		const id = "summary-mode-patch";
+		const id = "json-flag-patch";
 		const args = { input };
 		const ctx = { cwd } as Parameters<typeof tool.execute>[4];
-		const previousMode = process.env["PI_APPLY_PATCH_JSON"];
-		process.env["PI_APPLY_PATCH_JSON"] = "detailed";
+		const previousFlag = process.env["PI_APPLY_PATCH_JSON"];
+		process.env["PI_APPLY_PATCH_JSON"] = "summary";
 		let result: Awaited<ReturnType<typeof tool.execute>>;
 		try {
 			result = await tool.execute(id, args, t.signal, undefined, ctx);
 		} finally {
-			if (previousMode === undefined) delete process.env["PI_APPLY_PATCH_JSON"];
-			else process.env["PI_APPLY_PATCH_JSON"] = previousMode;
+			if (previousFlag === undefined) delete process.env["PI_APPLY_PATCH_JSON"];
+			else process.env["PI_APPLY_PATCH_JSON"] = previousFlag;
 		}
 
-		assert.equal(readFileSync(marker, "utf8"), "summary\n");
+		assert.equal(readFileSync(marker, "utf8"), "1\n");
 		assert.equal(readFileSync(join(cwd, "note.txt"), "utf8"), after + "\n");
 		assert.equal(result.details.status, "success");
 		assert.ok(result.details.result.changedFiles.includes("note.txt"));

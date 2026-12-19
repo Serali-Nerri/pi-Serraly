@@ -1,28 +1,42 @@
 # Bundled native builds
 
-From the package directory, rebuild a generic helper with:
+The build commands run from `packages/pi-codex-conversion`:
+
+- `bun run build:apply-patch` builds `apply_patch` and writes its
+  [provenance record](../apply-patch/README.md#build-provenance).
+- `bun run build:native-tool` builds `view_image` by default.
+- `bun run build:native-tool codex-exec-shim exec_bridge` builds `exec_bridge`.
+
+## Build options
+
+`--target <Rust target>` overrides `RUST_TARGET`. If neither is set, both
+scripts build for the current platform. The
+[`applyPatchPlatforms` map](../../../scripts/build-apply-patch-binary.mjs)
+lists the supported Rust targets.
+
+For example, this command builds `apply_patch` for Intel Macs:
 
 ```sh
-bun run build:native-tool codex-exec-shim exec_bridge
+bun run build:apply-patch --target x86_64-apple-darwin
 ```
 
-The current platform is the default. Pass `--target <Rust target>` or set
-`RUST_TARGET` to cross-build for one of the six bundled Apple Darwin, GNU Linux
-or Windows MSVC targets. Both build scripts accept these selectors. The
-build uses Cargo's explicit target output, including `CARGO_TARGET_DIR` when set;
-`CODEX_TOOLS_SOURCE_DIR` selects a different native source workspace. Install the
-matching Rust standard library, C compiler/linker and SDK/sysroot separately.
-SDK download and licence acceptance are not part of the build script.
+Cross-builds require the target's Rust standard library, C compiler, linker,
+and SDK or sysroot. Neither script downloads SDKs or accepts licences.
+Cargo receives the target-specific compiler and linker settings.
 
-Patch helper builds record additional source/binary provenance; see the
-[patch response and build contract](../apply-patch/README.md).
+The default workspace is `src/tools`. Each script accepts a different override:
+
+- `build:apply-patch` accepts a directory argument. `APPLY_PATCH_SOURCE_DIR`
+  takes precedence over that argument.
+- `build:native-tool` uses `CODEX_TOOLS_SOURCE_DIR`.
+
+`CARGO_TARGET_DIR` defaults to `target`. Both scripts resolve relative values
+against the selected workspace. They copy the executable from
+`<target directory>/<Rust target>/release/`.
+
+## Exec helper
 
 The exec helper follows the upstream request loop. The TypeScript bridge
 queues background reads serially and tracks sequence and decoder state per
 process. A terminate request kills the process group without discarding its
 exit observation.
-
-The retained patch binaries keep their original, pre-sync provenance. The
-verifier accepts that source digest only for the exact 5.2.0 workspace inputs
-that change the shared release profile and remove an exec-only dev dependency.
-It still checks each retained binary's hash and target.
