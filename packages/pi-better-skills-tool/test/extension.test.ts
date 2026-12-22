@@ -15,6 +15,7 @@ import {
 	CONFIG_DIR_NAME,
 	createAgentSession,
 	DefaultResourceLoader,
+	type ExtensionFactory,
 	initTheme,
 	ModelRuntime,
 	SessionManager,
@@ -60,11 +61,13 @@ async function offlineSkillSession(
 		initialMode,
 		noSkills = false,
 		precedingExtension,
+		followingExtension,
 		retryOnce = false,
 	}: {
 		initialMode?: string;
 		noSkills?: boolean;
 		precedingExtension?: string;
+		followingExtension?: ExtensionFactory;
 		retryOnce?: boolean;
 	} = {},
 ) {
@@ -99,13 +102,13 @@ async function offlineSkillSession(
 			...(precedingExtension ? [precedingExtension] : []),
 			fileURLToPath(new URL("../index.ts", import.meta.url)),
 		],
-		extensionFactories: noSkills
-			? []
-			: [
-					(pi) => {
-						pi.on("resources_discover", () => ({ skillPaths: [discovered] }));
-					},
-				],
+		extensionFactories: [
+			(pi) => {
+				if (!noSkills)
+					pi.on("resources_discover", () => ({ skillPaths: [discovered] }));
+			},
+			...(followingExtension ? [followingExtension] : []),
+		],
 	});
 	await resourceLoader.reload();
 	assert.deepEqual(resourceLoader.getExtensions().errors, []);
@@ -318,6 +321,31 @@ test(
 		await session.prompt("Use the skills tool");
 		assert.match(latestPrompt(), /alpha: Fixture alpha/);
 		assert.deepEqual(errors, []);
+	},
+);
+
+test(
+	"before_agent_start tool changes switch the catalog on the same request",
+	{ timeout: 20_000 },
+	async (t) => {
+		const { session, requests, errors } = await offlineSkillSession(t, {
+			followingExtension(pi) {
+				pi.on("before_agent_start", (event) => {
+					if (event.messageType === "user") pi.setActiveTools([event.prompt]);
+				});
+			},
+		});
+		session.setActiveToolsByName(["read"]);
+		await session.prompt("skills");
+		await session.prompt("read");
+
+		assert.deepEqual(errors, []);
+		const first = requests[0]?.systemPrompt ?? "";
+		assert.match(first, /alpha: Fixture alpha/);
+		assert.doesNotMatch(first, /<available_skills>/);
+		const second = requests[1]?.systemPrompt ?? "";
+		assert.match(second, /<available_skills>/);
+		assert.doesNotMatch(second, /tools\.skills/);
 	},
 );
 

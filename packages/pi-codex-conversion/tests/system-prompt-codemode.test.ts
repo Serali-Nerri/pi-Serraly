@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { createSyntheticSourceInfo } from "@earendil-works/pi-coding-agent";
 import {
 	prepareCodexSystemPrompt,
 	type PiSystemPromptOptions,
@@ -76,6 +77,42 @@ test("prepareCodexSystemPrompt honors isExecActive before selectedTools sync and
 
 	options.selectedTools = ["read", "bash", "codemode"];
 	assert.equal(options.sections["codemode"], "late codemode section");
+});
+
+test("a dynamic skills section takes precedence over the final reader's fallback", () => {
+	const filePath = "/tmp/alpha/SKILL.md";
+	const options = makeOptions({
+		selectedTools: ["skills"],
+		skills: [
+			{
+				name: "alpha",
+				description: "Fixture alpha",
+				filePath,
+				baseDir: "/tmp/alpha",
+				sourceInfo: createSyntheticSourceInfo(filePath, { source: "test" }),
+				disableModelInvocation: false,
+			},
+		],
+	});
+	Object.defineProperty(options.sections, "skills", {
+		configurable: true,
+		enumerable: true,
+		get: () =>
+			options.selectedTools.includes("skills") ? "Tool catalog" : undefined,
+	});
+	prepareCodexSystemPrompt(options, {
+		executionMode: "vm",
+		heavySystemPromptOverwrite: true,
+	});
+
+	for (const tools of [["read"], ["exec", "wait"]]) {
+		options.selectedTools = tools;
+		assert.match(options.sections["skills"] ?? "", /alpha: Fixture alpha/);
+	}
+	options.selectedTools = ["skills"];
+	assert.equal(options.sections["skills"], "Tool catalog");
+	options.sections["skills"] = "Later catalog";
+	assert.equal(options.sections["skills"], "Later catalog");
 });
 
 test("prepareCodexSystemPrompt strips codemode block under forceSystemPrompt", () => {
