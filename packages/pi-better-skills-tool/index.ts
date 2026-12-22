@@ -74,17 +74,26 @@ export default async function skillsExtension(pi: ExtensionAPI): Promise<void> {
 			delete options.sections[SKILL_MODE_SECTION_NAME];
 			activeRunSkillMode = null;
 		}
-		if (options.selectedTools.includes("skills")) {
-			if (options.skills.length) {
-				options.sections["skills"] = runSkills(
-					"",
-					options.skills,
-					ctx.cwd,
-				).output;
-			} else {
-				delete options.sections["skills"];
-			}
-			options.skills = [];
+		const skills = index.getLoadedSkills();
+		if (skills.length) {
+			// Pi resolves setActiveTools after all start hooks. Keep earlier sections
+			// lazy too, so their fallback sees the same final selection.
+			const { sections } = options;
+			const previous = Object.getOwnPropertyDescriptor(sections, "skills");
+			let override: string | undefined;
+			Object.defineProperty(sections, "skills", {
+				configurable: true,
+				enumerable: true,
+				get() {
+					if (override !== undefined) return override;
+					if (options.selectedTools.includes("skills"))
+						return runSkills("", skills, ctx.cwd).output;
+					return previous?.get?.call(sections) ?? previous?.value;
+				},
+				set(value: string) {
+					override = value;
+				},
+			});
 		}
 		if (event.messageType !== "user") return;
 		const message = createMentionMessage(

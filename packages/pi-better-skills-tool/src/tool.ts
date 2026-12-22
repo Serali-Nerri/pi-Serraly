@@ -11,7 +11,7 @@ type SkillsParameters = Static<typeof SkillsParameters>;
 
 export interface SkillsToolOptions {
 	globalRoot?: string;
-	getLoadedSkills?(): readonly LoadedSkill[];
+	getLoadedSkills(): readonly LoadedSkill[];
 }
 
 export function prepareSkillsCodeModeInput(input: unknown): SkillsParameters {
@@ -30,7 +30,11 @@ export function prepareSkillsCodeModeInput(input: unknown): SkillsParameters {
 	return { command: input };
 }
 
-export function createSkillsTool(options: SkillsToolOptions = {}) {
+export function createSkillsTool(options: SkillsToolOptions) {
+	if (typeof options?.getLoadedSkills !== "function")
+		throw new TypeError(
+			"createSkillsTool requires a getLoadedSkills function that returns Pi's loaded skills.",
+		);
 	return defineTool({
 		name: "skills",
 		label: "Skills",
@@ -39,14 +43,24 @@ export function createSkillsTool(options: SkillsToolOptions = {}) {
 			"skills: Read always-applicable and task-relevant skills before work",
 		],
 		parameters: SkillsParameters,
-		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+		prepareArguments(params = {}): SkillsParameters {
+			if (typeof params === "string") return { command: params };
 			if (!checkParameters(params))
 				throw new Error(
 					"Invalid arguments. Call skills({}) to see the catalog and usage.",
 				);
+			return params;
+		},
+		async execute(
+			_toolCallId,
+			params: SkillsParameters,
+			_signal,
+			_onUpdate,
+			ctx,
+		) {
 			const { output, skillReads } = runSkills(
 				params.command ?? "",
-				options.getLoadedSkills?.() ?? [],
+				options.getLoadedSkills(),
 				ctx.cwd,
 				options.globalRoot,
 			);

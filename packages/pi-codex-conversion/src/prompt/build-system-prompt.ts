@@ -141,8 +141,11 @@ export function prepareCodexSystemPrompt(
 		},
 	});
 
-	if (sections["skills"] === undefined && options.skills.length > 0) {
+	const previousSkills = Object.getOwnPropertyDescriptor(sections, "skills");
+	if (previousSkills?.value === undefined && options.skills.length > 0) {
 		defineOwnedSection(sections, "skills", () => {
+			const catalog = previousSkills?.get?.call(sections);
+			if (catalog !== undefined) return catalog;
 			// Pi renders its own catalogue even when the selected reader is hidden.
 			const piWillRender =
 				options.selectedTools.includes("read") ||

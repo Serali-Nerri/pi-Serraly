@@ -2,7 +2,7 @@
 
 Getters see later start-hook edits only. Tool guidance→captured nested catalogue, never outer `exec`/`wait` or live inventory. Live availability→toolkit append, no rebuild/provider patch. Provider serialises/captures only; final payload proves text.
 
-Share `sections["skills"]` with Pi and Better Skills. Pi renders the catalogue if `read` or `bash` is selected, even when hidden. Override only for Compact or to fill the gap with active `exec`. Preserve earlier and later writes. Never parse or edit skill sections in `forceSystemPrompt`.
+Share `sections["skills"]` with Pi and Better Skills. Pi renders the catalogue if `read` or `bash` is selected, even when hidden. Override only for Compact or to fill the gap with active `exec`. Read earlier catalog getters at render time, after Pi resolves the final tool selection. Preserve later writes. Never parse or edit skill sections in `forceSystemPrompt`.
 
 While `exec` is active, hide Pi's native `codemode` catalogue and strip `<codemode>` from `forceSystemPrompt`. Preserve Pi's fallback when inactive. Accept both `api()` and `searchTools()` omission lines. Keep the blank line between deferred tool groups in `toolkit-updates.ts`.
 

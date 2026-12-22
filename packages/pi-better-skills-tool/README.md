@@ -8,7 +8,7 @@ Use `$skill-name` to load a skill in your message or `/skill-mode` to pin it on 
 pi install npm:@thelya/pi-better-skills-tool
 ```
 
-Requires Pi 1.10.0 and Node.js 24 or newer. For Code Mode and Notebook Mode, install `@thelya/pi-codex-conversion`. See [peerDependencies](package.json) for supported versions. If you use the [aggregate](../pi-extensions/README.md), do not register this package separately.
+Requires Pi 1.10.0 and Node.js 24 or newer. Pi's built-in `codemode` works without Conversion. For Conversion's Code Mode and Notebook Mode, install `@thelya/pi-codex-conversion`. See [peerDependencies](package.json) for supported versions. If you use the [aggregate](../pi-extensions/README.md), do not register this package separately.
 
 Better Skills uses all skills Pi loads, including those in `~/.agents/skills/`. `--no-skills` disables automatic discovery and configured skills. You can still load a skill with `--skill <path>`.
 
@@ -36,11 +36,11 @@ You don't need to mention the pinned skill with `$name`: Better Skills skips tha
 
 ## Discover and read with the tool
 
-When Pi selects the `skills` tool, the system prompt includes the first page of `skills()` in `<skills>`. The model can call `read` directly. Use `skills({})` to show the catalog again or `skills({ command: "read code-review" })` to read a skill.
+When Pi selects the `skills` tool, the system prompt includes the first page of `skills()` in `<skills>`. The model can request a skill without listing skills first. Use `skills({})` to show the catalog again or `skills({ command: "read code-review" })` to read a skill.
 
-If you exclude `skills`, Pi or Conversion controls the catalog. You can still mention and pin skills. If an extension replaces the entire system prompt, that extension controls whether the catalog and pinned instructions reach the model.
+The catalog follows the tools Pi selects for each request, including changes made in `before_agent_start`. If you exclude `skills`, Pi or Conversion controls the catalog. You can still mention and pin skills. If an extension replaces the entire system prompt, that extension controls whether the catalog and pinned instructions reach the model.
 
-In Code Mode or Notebook Mode, pass the command directly:
+In Pi's built-in `codemode` and Conversion's Code Mode and Notebook Mode, pass a command string or omit the argument:
 
 ```js
 await tools.skills("read code-review");
@@ -49,6 +49,8 @@ await tools.skills("read code-review; read communication references/style.md");
 await tools.skills("list code session");
 await tools.skills();
 ```
+
+Pi's built-in `codemode` also accepts `tools.skills({ command: "read code-review" })`. In Conversion's TS Notebook, use `tools.skills()` instead of `tools.skills({})` to list skills.
 
 The catalog groups nested skills in `~/.pi/agent/skills/` and `~/.agents/skills/` by the first directory below either root. Matching groups share one heading. Top-level skills have no category. Project skills appear under `session`.
 
@@ -59,5 +61,9 @@ Each page fits in 48 KiB, including the usage text and continuation command. To 
 `read <name>` returns the instructions and package paths. If you request only Markdown references, the tool returns their contents and source paths without the skill body. A short reference name matches `references/` first, then other Markdown files in the same skill.
 
 `read guide references/style.md` looks only in `guide`, even if another skill is named `references`. Name the other skill explicitly to read its files, as in `read guide communication/references/style.md`. Separate independent commands with `;`.
+
+## Register the tool from another extension
+
+If you register the tool yourself, pass `createSkillsTool({ getLoadedSkills })` a function that returns the skills Pi loaded for the current session. Update that list from `event.systemPromptOptions.skills` in `before_agent_start`, even when the list is empty. The default extension handles this for you.
 
 See [UPSTREAM.md](../../UPSTREAM.md#工作区包) for provenance and [CHANGELOG.local.md](CHANGELOG.local.md) for local behavior.
