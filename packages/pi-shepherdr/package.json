@@ -62,8 +62,8 @@
     }
   },
   "devDependencies": {
-    "@thelya/pi-agent-comms": "0.2.2",
-    "@thelya/pi-codex-conversion": "5.5.0",
+    "@thelya/pi-agent-comms": "0.2.3",
+    "@thelya/pi-codex-conversion": "5.5.1",
     "@earendil-works/pi-ai": "1.11.0",
     "@earendil-works/pi-coding-agent": "1.11.0",
     "@earendil-works/pi-tui": "1.11.0",
