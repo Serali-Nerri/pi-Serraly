@@ -8,7 +8,7 @@ Use `$skill-name` to load a skill in your message or `/skill-mode` to pin it on 
 pi install npm:@thelya/pi-better-skills-tool
 ```
 
-Requires Pi 1.10.0 and Node.js 24 or newer. Pi's built-in `codemode` works without Conversion. For Conversion's Code Mode and Notebook Mode, install `@thelya/pi-codex-conversion`. See [peerDependencies](package.json) for supported versions. If you use the [aggregate](../pi-extensions/README.md), do not register this package separately.
+Requires Pi 1.11.0 and Node.js 24 or newer. Pi's built-in `codemode` works without Conversion. For Conversion's Code Mode and Notebook Mode, install `@thelya/pi-codex-conversion`. See [peerDependencies](package.json) for supported versions. If you use the [aggregate](../pi-extensions/README.md), do not register this package separately.
 
 Better Skills uses all skills Pi loads, including those in `~/.agents/skills/`. `--no-skills` disables automatic discovery and configured skills. You can still load a skill with `--skill <path>`.
 

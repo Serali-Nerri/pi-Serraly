@@ -48,9 +48,9 @@
     "pack:dry": "npm pack --dry-run"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.10.0",
-    "@earendil-works/pi-coding-agent": ">=1.10.0",
-    "@earendil-works/pi-tui": ">=1.10.0",
+    "@earendil-works/pi-ai": ">=1.11.0",
+    "@earendil-works/pi-coding-agent": ">=1.11.0",
+    "@earendil-works/pi-tui": ">=1.11.0",
     "@thelya/pi-codex-conversion": ">=5.4.1"
   },
   "peerDependenciesMeta": {
@@ -59,12 +59,12 @@
     }
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.10.0"
+    "@earendil-works/pi-schema": "1.11.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-ai": "1.10.0",
-    "@earendil-works/pi-coding-agent": "1.10.0",
-    "@earendil-works/pi-tui": "1.10.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@earendil-works/pi-tui": "1.11.0",
     "@thelya/pi-codex-conversion": "5.5.0"
   }
 }

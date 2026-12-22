@@ -11,12 +11,12 @@ import type { Component } from "@earendil-works/pi-tui";
 import { Container, Spacer, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { UiConfig } from "./config.js";
 import {
-	clipTitle,
 	fitLine,
 	headingSegments,
 	lineBudget,
 	makePreview,
-	normalizePreviewLines,
+	prepareTitle,
+	type HeadingTitle,
 	type LineBudget,
 	type PreviewResult,
 } from "./thinking-lines.js";
@@ -100,13 +100,15 @@ interface ThinkingReader {
 interface PreviewMemo extends PreviewResult {
 	body: string;
 	width: number;
+	theme: Theme | undefined;
 	previewLines: number;
 }
 
 interface TitleMemo {
-	source: string;
+	source: string | undefined;
 	width: number;
-	text: string;
+	live: boolean;
+	title: HeadingTitle;
 }
 
 interface LayoutMemo {
@@ -219,8 +221,6 @@ class ThinkingView implements Component {
 		this.hiddenLabel =
 			sanitizeThinkingText(hiddenLabel).trim() || "Thinking...";
 		this.reader = reader;
-		this.previewMemo = undefined;
-		this.titleMemo = undefined;
 	}
 
 	invalidate(): void {
@@ -232,13 +232,12 @@ class ThinkingView implements Component {
 
 	render(width: number): string[] {
 		const budget = lineBudget(width, this.padding);
-		const { width: safeWidth, available } = budget;
-		const config = this.reader.config();
-		const useTitles = config.useSummaryTitlesAsThinkingTitle;
+		const { width: safeWidth } = budget;
+		const { useSummaryTitlesAsThinkingTitle: useTitles, previewLines } =
+			this.reader.config();
 		const selectedSummary = useTitles ? this.data.summary : undefined;
 		const title = selectedSummary?.title;
 		const body = selectedSummary ? selectedSummary.body : this.data.fullText;
-		const previewLines = normalizePreviewLines(config.previewLines);
 		const state = this.reader.viewState(
 			this.data.messageTimestamp,
 			this.data.start,
@@ -258,20 +257,16 @@ class ThinkingView implements Component {
 		}
 		this.layoutMemo = undefined;
 		const preview = this.hidden
-			? this.preview(body, available, previewLines)
+			? this.preview(body, budget, previewLines, theme)
 			: undefined;
 		const heading = this.renderHeading(
 			title,
 			theme,
 			state,
 			budget,
-			this.hidden && preview?.truncated === true,
+			preview?.truncated ?? false,
 		);
-		const bodyLines = this.hidden
-			? (preview?.lines ?? []).map((line) =>
-					fitLine(styleThinking(line, theme, false), budget),
-				)
-			: this.nativeBody.render(safeWidth);
+		const bodyLines = preview?.lines ?? this.nativeBody.render(safeWidth);
 		const lines = [...heading, ...bodyLines];
 		if (!state.live)
 			this.layoutMemo = {
@@ -292,16 +287,8 @@ class ThinkingView implements Component {
 		budget: LineBudget,
 		truncated: boolean,
 	): string[] {
-		const clippedTitle =
-			title === undefined ? undefined : this.clipTitle(title, budget.available);
-		const label =
-			state.live && title === undefined
-				? this.clipTitle(this.hiddenLabel, budget.available)
-				: "";
 		const segments = headingSegments(
-			clippedTitle,
-			label,
-			state.live,
+			this.headingTitle(title, budget.available, state.live),
 			state.durationMs,
 			state.frame,
 			truncated,
@@ -320,33 +307,54 @@ class ThinkingView implements Component {
 		);
 	}
 
-	private clipTitle(text: string, available: number): string {
+	private headingTitle(
+		source: string | undefined,
+		available: number,
+		live: boolean,
+	): HeadingTitle | undefined {
+		if (!live && source === undefined) return undefined;
 		const cached = this.titleMemo;
-		if (cached && cached.source === text && cached.width === available)
-			return cached.text;
-		const clipped = clipTitle(text, available);
-		this.titleMemo = { source: text, width: available, text: clipped };
-		return clipped;
+		if (
+			cached &&
+			cached.source === source &&
+			cached.width === available &&
+			cached.live === live
+		)
+			return cached.title;
+		const title = prepareTitle(source, this.hiddenLabel, available, live);
+		this.titleMemo = { source, width: available, live, title };
+		return title;
 	}
 
 	private preview(
 		body: string,
-		available: number,
+		budget: LineBudget,
 		previewLines: number,
+		theme: Theme | undefined,
 	): PreviewResult {
 		const cached = this.previewMemo;
 		if (
 			cached &&
 			cached.body === body &&
-			cached.width === available &&
+			cached.width === budget.width &&
+			cached.theme === theme &&
 			cached.previewLines === previewLines
 		)
 			return cached;
+		const { lines, truncated } = makePreview(
+			body,
+			budget.available,
+			previewLines,
+		);
 		this.previewMemo = {
 			body,
-			width: available,
+			width: budget.width,
+			theme,
 			previewLines,
-			...makePreview(body, available, previewLines),
+			truncated,
+			lines: lines.map((line) =>
+				fitLine(styleThinking(line, theme, false), budget),
+			),
 		};
 		return this.previewMemo;
 	}
@@ -422,7 +430,7 @@ class ThinkingControllerImpl implements ThinkingReader {
 
 	refresh(): void {
 		if (this.disposed) return;
-		if (this.active) this.ensureTimer(true);
+		if (this.active) this.ensureTimer();
 		this.requestRender();
 	}
 
@@ -651,7 +659,6 @@ class ThinkingControllerImpl implements ThinkingReader {
 			active.runStart === runStart
 		) {
 			active.contentIndex = contentIndex;
-			this.ensureTimer(false);
 			return;
 		}
 		if (active) this.finishActive();
@@ -662,7 +669,7 @@ class ThinkingControllerImpl implements ThinkingReader {
 			contentIndex,
 			startedAt: Date.now(),
 		};
-		this.ensureTimer(true);
+		this.ensureTimer();
 		this.requestRender();
 	}
 
@@ -692,13 +699,9 @@ class ThinkingControllerImpl implements ThinkingReader {
 		this.requestRender();
 	}
 
-	private ensureTimer(force: boolean): void {
-		if (this.disposed || !this.active) return;
-		const interval = Number.isFinite(this.config().animationIntervalMs)
-			? Math.max(1, Math.round(this.config().animationIntervalMs))
-			: 90;
-		if (!force && this.timer !== undefined && this.timerInterval === interval)
-			return;
+	private ensureTimer(): void {
+		const interval = this.config().animationIntervalMs;
+		if (this.timerInterval === interval) return;
 		this.clearTimer();
 		this.timerInterval = interval;
 		this.timer = setInterval(() => {

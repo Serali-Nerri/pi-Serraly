@@ -1,6 +1,6 @@
 import type { JsonObject } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { obj, type Static } from "@earendil-works/pi-schema";
+import { obj } from "@earendil-works/pi-schema";
 import { serializeBoardToolResult } from "@howaboua/agent-comms-core/response";
 import {
 	BoardNestedParameters,
@@ -20,7 +20,7 @@ function createBoardTool(board: BoardRuntime) {
 		executionMode: "sequential",
 		async execute(
 			id,
-			params: Static<typeof BoardParameters>,
+			params: ReturnType<typeof parseBoardRequest>,
 			signal,
 			_onUpdate,
 			ctx,

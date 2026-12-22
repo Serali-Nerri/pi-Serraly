@@ -2,7 +2,6 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
-	ReadonlyFooterDataProvider,
 	SessionEntry,
 	Theme,
 } from "@earendil-works/pi-coding-agent";
@@ -31,6 +30,12 @@ type UsageTotals = {
 type FooterFactory = NonNullable<
 	Parameters<ExtensionContext["ui"]["setFooter"]>[0]
 >;
+type FooterLayout = {
+	width: number;
+	main: readonly string[];
+	statuses: [string, string][];
+	lines: readonly string[];
+};
 
 const footerOwners = new WeakMap<ExtensionContext["ui"], symbol>();
 const MAX_RECENT_ASSISTANTS = 512;
@@ -266,16 +271,10 @@ function renderStats(
 }
 
 function extensionStatusLines(
-	footerData: ReadonlyFooterDataProvider,
+	values: [string, string][],
 	theme: Theme,
 	width: number,
 ): string[] {
-	let values: Array<[string, string]>;
-	try {
-		values = Array.from(footerData.getExtensionStatuses().entries());
-	} catch {
-		return [];
-	}
 	const statuses = values
 		.sort(([left], [right]) => left.localeCompare(right))
 		.map(([, text]) => sanitize(text))
@@ -439,7 +438,16 @@ export function installFooter(
 	const factory: FooterFactory = (tui, theme, footerData) => {
 		const generation = ++componentGeneration;
 		latestDisposed = false;
-		requestRender = () => tui.requestRender();
+		let cached: FooterLayout | undefined;
+
+		function invalidate(): void {
+			cached = undefined;
+		}
+
+		requestRender = () => {
+			invalidate();
+			tui.requestRender();
+		};
 		onMount(tui);
 
 		let disposed = false;
@@ -457,13 +465,46 @@ export function installFooter(
 		branchUnsubscribe = unsubscribe;
 		refreshGit();
 
+		function renderMain(allowed: number): string[] {
+			const firstParts: string[] = [];
+			if (cwd)
+				firstParts.push(theme.fg("accent", shortenPath(formatCwd(cwd), 44)));
+			const gitText = renderGitStatus(theme, git);
+			if (gitText) firstParts.push(gitText);
+			if (sessionName)
+				firstParts.push(theme.fg("dim", `session:${sessionName}`));
+			const firstLeft = firstParts.join(theme.fg("dim", " · "));
+			const first = alignRight(
+				firstLeft,
+				renderContext(theme, contextUsage),
+				allowed,
+				theme,
+			);
+
+			const modelText = model
+				? model.provider
+					? `${model.provider}/${model.id}`
+					: model.id
+				: "no-model";
+			const leftParts = [theme.fg("text", modelText)];
+			if (thinkingLevel)
+				leftParts.push(theme.fg("muted", `thinking ${thinkingLevel}`));
+			const secondLeft = leftParts.join(theme.fg("dim", " · "));
+			const second = alignRight(
+				secondLeft,
+				renderStats(theme, totals, latestCacheHitRate),
+				allowed,
+				theme,
+			);
+			return [first, second];
+		}
+
 		return {
-			invalidate() {
-				// Rendering derives everything from the current bounded snapshot.
-			},
+			invalidate,
 			dispose() {
 				if (disposed) return;
 				disposed = true;
+				invalidate();
 				unsubscribe();
 				if (generation !== componentGeneration) return;
 				latestDisposed = true;
@@ -472,47 +513,37 @@ export function installFooter(
 				branchUnsubscribe = undefined;
 				requestRender = undefined;
 			},
-			render(width: number): string[] {
+			render(width: number): readonly string[] {
 				if (disposed || !installed) return [];
 				const allowed = Math.max(0, Math.floor(width));
 				if (allowed === 0) return [];
+				if (cached?.width !== allowed) {
+					const main = renderMain(allowed);
+					cached = { width: allowed, main, statuses: [], lines: main };
+				}
 
-				const firstParts: string[] = [];
-				if (cwd)
-					firstParts.push(theme.fg("accent", shortenPath(formatCwd(cwd), 44)));
-				const gitText = renderGitStatus(theme, git);
-				if (gitText) firstParts.push(gitText);
-				if (sessionName)
-					firstParts.push(theme.fg("dim", `session:${sessionName}`));
-				const firstLeft = firstParts.join(theme.fg("dim", " · "));
-				const first = alignRight(
-					firstLeft,
-					renderContext(theme, contextUsage),
-					allowed,
-					theme,
-				);
-
-				const modelText = model
-					? model.provider
-						? `${model.provider}/${model.id}`
-						: model.id
-					: "no-model";
-				const leftParts = [theme.fg("text", modelText)];
-				if (thinkingLevel)
-					leftParts.push(theme.fg("muted", `thinking ${thinkingLevel}`));
-				const secondLeft = leftParts.join(theme.fg("dim", " · "));
-				const second = alignRight(
-					secondLeft,
-					renderStats(theme, totals, latestCacheHitRate),
-					allowed,
-					theme,
-				);
-
-				return [
-					first,
-					second,
-					...extensionStatusLines(footerData, theme, allowed),
-				];
+				// Pi mutates the status map in place without notifying the footer.
+				let statuses: ReadonlyMap<string, string>;
+				try {
+					statuses = footerData.getExtensionStatuses();
+				} catch {
+					return cached.main;
+				}
+				if (
+					cached.statuses.length === statuses.size &&
+					cached.statuses.every(([key, text]) => statuses.get(key) === text)
+				) {
+					return cached.lines;
+				}
+				cached.statuses = Array.from(statuses);
+				cached.lines =
+					statuses.size === 0
+						? cached.main
+						: [
+								...cached.main,
+								...extensionStatusLines(cached.statuses, theme, allowed),
+							];
+				return cached.lines;
 			},
 		};
 	};

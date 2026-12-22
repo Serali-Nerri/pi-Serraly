@@ -73,7 +73,7 @@ function text(value: string) {
 	return { type: "text", text: value };
 }
 
-function createRuntime() {
+function createRuntime(getTheme = () => theme) {
 	const handlers = new Map<string, Set<(event: unknown) => void>>();
 	const entries: { customType: string; data?: unknown }[] = [];
 	let renders = 0;
@@ -99,7 +99,7 @@ function createRuntime() {
 		requestRender: () => {
 			renders += 1;
 		},
-		getTheme: () => theme,
+		getTheme,
 	});
 	return {
 		config,
@@ -543,6 +543,32 @@ test("restore keeps only valid current-branch records and caps history at 2048",
 	}
 });
 
+test("live highlighting preserves graphemes and the preview follows the current theme", (t) => {
+	const markedTheme = Object.create(theme) as Theme;
+	markedTheme.fg = (color, text) => {
+		if (color === "text") return `<${text}>`;
+		if (color === "thinkingText") return `[${text}]`;
+		return text;
+	};
+	let current = markedTheme;
+	const runtime = createRuntime(() => current);
+	t.mock.timers.enable({ apis: ["setInterval"] });
+	try {
+		const message = assistant(3999, [thinking("**中👩‍💻e\u0301文**\n\nBODY")]);
+		runtime.update(message, { type: "thinking_start", contentIndex: 0 });
+		const component = new AssistantMessageComponent(message, true);
+		assert.ok(rendered(component).includes("[BODY]"));
+		t.mock.timers.tick(runtime.config.animationIntervalMs * 3);
+		assert.ok(rendered(component).includes("[中]<👩‍💻e\u0301>[文]"));
+		current = theme;
+		assert.doesNotMatch(rendered(component), /\[BODY\]/);
+		assert.match(rendered(component), /BODY/);
+	} finally {
+		runtime.controller.dispose();
+		t.mock.timers.reset();
+	}
+});
+
 test("animation refreshes only while live, follows config changes, and stops on finish or dispose", (t) => {
 	const runtime = createRuntime();
 	t.mock.timers.enable({ apis: ["setInterval"] });
@@ -552,6 +578,17 @@ test("animation refreshes only while live, follows config changes, and stops on 
 		const activeBaseline = runtime.renders;
 		t.mock.timers.tick(30);
 		assert.equal(runtime.renders - activeBaseline, 3);
+
+		t.mock.timers.tick(5);
+		runtime.config.previewLines = 1;
+		runtime.controller.refresh();
+		const previewBaseline = runtime.renders;
+		t.mock.timers.tick(5);
+		assert.equal(
+			runtime.renders - previewBaseline,
+			1,
+			"unrelated settings preserve the next tick",
+		);
 
 		runtime.config.animationIntervalMs = 20;
 		runtime.controller.refresh();

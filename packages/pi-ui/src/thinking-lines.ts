@@ -21,9 +21,15 @@ export interface LineBudget {
 	available: number;
 }
 
+export interface HeadingTitle {
+	text: string;
+	tone: "thinking" | "strong";
+	offsets: number[] | undefined;
+}
+
 interface HeadingSegment {
 	text: string;
-	tone: "thinking" | "strong" | "highlight" | "dim";
+	tone: HeadingTitle["tone"] | "highlight" | "dim";
 }
 
 export function lineBudget(width: number, padding: number): LineBudget {
@@ -36,14 +42,22 @@ export function lineBudget(width: number, padding: number): LineBudget {
 	};
 }
 
-export function normalizePreviewLines(value: number): number {
-	return Number.isFinite(value)
-		? Math.max(0, Math.min(20, Math.round(value)))
-		: 3;
-}
-
-export function clipTitle(text: string, available: number): string {
-	return stripTerminalSequences(truncateToWidth(text, Math.max(1, available)));
+export function prepareTitle(
+	title: string | undefined,
+	label: string,
+	available: number,
+	live: boolean,
+): HeadingTitle {
+	const text = stripTerminalSequences(
+		truncateToWidth(title ?? label, available),
+	);
+	return {
+		text,
+		tone: title === undefined ? "thinking" : "strong",
+		offsets: live
+			? Array.from(graphemeSegmenter.segment(text), ({ index }) => index)
+			: undefined,
+	};
 }
 
 export function makePreview(
@@ -92,9 +106,7 @@ export function fitLine(
 }
 
 export function headingSegments(
-	title: string | undefined,
-	label: string,
-	live: boolean,
+	title: HeadingTitle | undefined,
 	durationMs: number | undefined,
 	frame: number,
 	truncated: boolean,
@@ -102,36 +114,28 @@ export function headingSegments(
 	const segments: HeadingSegment[] = [];
 	const duration =
 		durationMs === undefined ? undefined : formatDuration(durationMs);
-	if (live) {
-		const text = title ?? label;
-		const tone = title === undefined ? "thinking" : "strong";
-		const graphemes = Array.from(
-			graphemeSegmenter.segment(text),
-			({ segment }) => segment,
-		);
+	if (title?.offsets) {
+		const { text, tone, offsets } = title;
 		const highlightWidth = Math.max(
 			1,
-			Math.min(5, Math.ceil(graphemes.length * 0.28)),
+			Math.min(5, Math.ceil(offsets.length * 0.28)),
 		);
-		const start =
-			(frame % (graphemes.length + highlightWidth)) - highlightWidth;
-		const end = start + highlightWidth;
-		for (const [index, grapheme] of graphemes.entries()) {
-			const highlighted = index >= start && index < end;
-			segments.push({
-				text: grapheme,
-				tone: highlighted ? "highlight" : tone,
-			});
-		}
-	} else if (title !== undefined) {
-		segments.push({ text: title, tone: "strong" });
+		const end = frame % (offsets.length + highlightWidth);
+		const from = offsets[Math.max(0, end - highlightWidth)] ?? 0;
+		const to = offsets[end] ?? text.length;
+		if (from > 0) segments.push({ text: text.slice(0, from), tone });
+		if (to > from)
+			segments.push({ text: text.slice(from, to), tone: "highlight" });
+		if (to < text.length) segments.push({ text: text.slice(to), tone });
+	} else if (title) {
+		segments.push(title);
 	} else {
 		segments.push({
 			text: duration ? `Thought for ${duration}` : "Thought",
 			tone: "thinking",
 		});
 	}
-	if ((live || title !== undefined) && duration) {
+	if (title && duration) {
 		segments.push({ text: ` · ${duration}`, tone: "dim" });
 	}
 	if (truncated) segments.push({ text: " • click to expand", tone: "dim" });

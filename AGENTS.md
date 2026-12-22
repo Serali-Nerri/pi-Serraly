@@ -14,7 +14,7 @@
 
 ## Implementation principles
 
-- Use supported public APIs on released Pi; never rely on modifying, patching or forking it. Report unavailable capabilities honestly.
+- Target only the latest released Pi using its supported public APIs; never modify, patch, or fork Pi, and report unavailable capabilities honestly. Do not maintain backward compatibility with older Pi versions: remove legacy shims and workarounds, and refactor to cleaner or more efficient APIs as Pi evolves.
 - Validate unknown values once at the owning boundary and pass typed values inward. Do not revalidate guarantees already made by a schema, constructor, or internal type.
 - Do not extract single-use helpers preemptively. Inline the logic unless the helper is reused, hides a genuinely complex boundary, or has a clear independent name that improves the caller.
 - Don't add complexity for speculative races or security edge cases. If a fix materially expands scope or needs a product decision, explain the failure mode, likelihood and cost and get agreement first.

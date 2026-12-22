@@ -27,9 +27,10 @@ export type SourceSlice<SourceId> =
 	| {
 			kind: "container";
 			readonly count: number;
-			readonly partAt: (
-				index: number,
-			) => { readonly source: SourceId; readonly height: number } | undefined;
+			readonly partAt: (index: number) => {
+				readonly source: SourceId;
+				readonly height: number;
+			};
 	  };
 
 export interface Rect {
@@ -120,7 +121,6 @@ export function selectInstructionAbove<BoxId, SourceId>(
 				let childEnd = end;
 				for (let index = source.count - 1; index >= 0; index--) {
 					const part = source.partAt(index);
-					if (!part) continue;
 					const childStart = childEnd - part.height;
 					const result = visitSource(part.source, childStart, childEnd);
 					if (result !== undefined) return result;

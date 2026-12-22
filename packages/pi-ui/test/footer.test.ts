@@ -294,6 +294,24 @@ test("installs through setFooter, mounts the host TUI, and renders without scann
 	assert.equal(h.renderRequests, before);
 });
 
+test("reuses unchanged footer lines and reflects in-place status updates without a footer event", (t) => {
+	const statuses = new Map([["task", "running"]]);
+	const h = harness(t, { statuses });
+	const initial = h.lines();
+	assert.equal(h.lines(), initial);
+	statuses.set("task", "finished");
+	assert.match(h.plain(), /finished/);
+	assert.doesNotMatch(h.plain(), /running/);
+	assert.match(stripTerminalSequences(initial[2]!), /running/);
+	statuses.clear();
+	const main = h.lines();
+	assert.equal(main.length, 2);
+	assert.equal(h.lines(), main);
+	h.current?.invalidate();
+	assert.notEqual(h.lines(), main);
+	assert.ok(h.lines(24).every((line) => visibleWidth(line) <= 24));
+});
+
 test("keeps cumulative usage and the latest request's cache rate without replaying finalizations", (t) => {
 	const historical = assistant(1, 100, 10, 20, 5, 0.125);
 	const h = harness(t, {

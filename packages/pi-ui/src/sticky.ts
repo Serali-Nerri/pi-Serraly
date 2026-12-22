@@ -31,6 +31,7 @@ export interface StickyOptions {
 	getTui: () => TUI | undefined;
 	getTheme: () => Theme;
 	enabled: () => boolean;
+	onUnavailable?: () => void;
 }
 
 export interface StickyHandle {
@@ -60,11 +61,10 @@ interface LayoutFrame {
 interface ContainerChildLines {
 	width: number;
 	children: readonly Component[];
-	parts: readonly (readonly string[])[];
-}
-
-interface ContainerLayouts {
-	readonly childLines?: ContainerChildLines;
+	entries: readonly (
+		| { kind: "lines"; lines: readonly string[] }
+		| { kind: "nested"; childLines: { height: number } }
+	)[];
 }
 
 interface PrivateTui {
@@ -152,10 +152,6 @@ function readBoxSlice(box: LayoutBox): BoxSlice<LayoutBox, Component> {
 	};
 }
 
-function containerLayouts(container: Container): ContainerLayouts {
-	return container as unknown as ContainerLayouts;
-}
-
 function readContainerChildLines(
 	component: Component,
 	tui: TuiAltScreen,
@@ -167,7 +163,17 @@ function readContainerChildLines(
 		(container !== tui && container.render !== Container.prototype.render)
 	)
 		return undefined;
-	return containerLayouts(container).childLines;
+	const { childLines } = container as unknown as {
+		childLines?: ContainerChildLines;
+	};
+	if (
+		!Array.isArray(childLines?.children) ||
+		!Number.isSafeInteger(childLines.width) ||
+		!Array.isArray(childLines.entries) ||
+		childLines.entries.length !== childLines.children.length
+	)
+		throw new Error("Unsupported container layout");
+	return childLines;
 }
 
 function readSourceSlice(
@@ -182,9 +188,18 @@ function readSourceSlice(
 		kind: "container",
 		count: childLines.children.length,
 		partAt(index) {
-			const lines = childLines.parts[index];
+			// Pi keeps nested containers unflattened. Use the measured height, never render them again.
+			const entry = childLines.entries[index];
 			const source = childLines.children[index];
-			return lines && source ? { source, height: lines.length } : undefined;
+			if (!source) throw new Error("Missing container child");
+			if (entry?.kind === "lines" && Array.isArray(entry.lines))
+				return { source, height: entry.lines.length };
+			if (entry?.kind === "nested") {
+				const height = entry.childLines?.height;
+				if (Number.isSafeInteger(height) && height >= 0)
+					return { source, height };
+			}
+			throw new Error("Unsupported container entry");
 		},
 	};
 }
@@ -380,28 +395,37 @@ export function installSticky(options: StickyOptions): StickyHandle {
 			return result;
 		}
 		const { row, top, x, available, padding } = placement;
-		const key = cacheKey(box, scrollView, top, this);
-		const cache =
-			key && instructionCache && sameCache(instructionCache.key, key)
-				? instructionCache
-				: undefined;
-		const cached = cache?.instruction;
-		const instruction =
-			cache &&
-			cachedLineStillMatches(
-				cached,
-				cached && scrollContentLines[cached.bodyRow],
-			)
-				? cached
-				: selectInstructionAbove(
-						box.rect.y,
-						scrollTop,
-						top,
-						box.children,
-						readBoxSlice,
-						(source, width) => readSourceSlice(source, width, this),
-					);
-		if (key) instructionCache = { key, instruction };
+		let instruction: Instruction | undefined;
+		try {
+			const key = cacheKey(box, scrollView, top, this);
+			const cached = instructionCache?.instruction;
+			if (
+				key &&
+				instructionCache &&
+				sameCache(instructionCache.key, key) &&
+				cachedLineStillMatches(
+					cached,
+					cached && scrollContentLines[cached.bodyRow],
+				)
+			) {
+				instruction = cached;
+			} else {
+				instruction = selectInstructionAbove(
+					box.rect.y,
+					scrollTop,
+					top,
+					box.children,
+					readBoxSlice,
+					(source, width) => readSourceSlice(source, width, this),
+				);
+				instructionCache = key ? { key, instruction } : undefined;
+			}
+		} catch {
+			// Only a rendered transcript exposes the host's layout cache.
+			owner.dispose();
+			options.onUnavailable?.();
+			return result;
+		}
 		if (!instruction) return result;
 		const line = stickyLine(instruction.text, available, padding);
 		const theme = options.getTheme();

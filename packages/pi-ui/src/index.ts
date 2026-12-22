@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import { registerActivityCompletion } from "./activity-completion.js";
-import { createUiConfig } from "./config.js";
+import { createUiConfig, type UiConfig } from "./config.js";
 import { installFooter } from "./footer.js";
 import { showSettings } from "./panel.js";
 import { registerSessionTitle } from "./session-title.js";
@@ -13,6 +13,8 @@ export default function piUi(pi: ExtensionAPI): void {
 	const sessionTitle = registerSessionTitle(pi);
 	let tui: TUI | undefined;
 	let store: ReturnType<typeof createUiConfig> | undefined;
+	let settings: Readonly<UiConfig>;
+	const getConfig = () => settings;
 	let thinking: ReturnType<typeof installThinking> | undefined;
 	let sticky: ReturnType<typeof installSticky> | undefined;
 	let unmountFooter: (() => void) | undefined;
@@ -34,13 +36,13 @@ export default function piUi(pi: ExtensionAPI): void {
 		stop();
 		if (!ctx.hasUI || ctx.mode !== "tui") return;
 		const { ui } = ctx;
-		const config = createUiConfig();
-		store = config;
+		store = createUiConfig();
+		settings = store.get();
 		const getTheme = () => ui.theme;
 		completion.start();
 		try {
 			thinking = installThinking(pi, {
-				getConfig: config.get,
+				getConfig,
 				getTheme,
 				requestRender: render,
 			});
@@ -57,7 +59,12 @@ export default function piUi(pi: ExtensionAPI): void {
 			sticky = installSticky({
 				getTui: () => tui,
 				getTheme,
-				enabled: () => config.get().stickyUserMessage,
+				enabled: () => settings.stickyUserMessage,
+				onUnavailable: () =>
+					ui.notify(
+						"pi-ui: Sticky message disabled because the transcript layout is unsupported.",
+						"warning",
+					),
 			});
 		} catch (error) {
 			ui.notify(
@@ -69,7 +76,7 @@ export default function piUi(pi: ExtensionAPI): void {
 			tui = mounted;
 			sticky?.refresh();
 		});
-		sessionTitle.start(ctx, config.get);
+		sessionTitle.start(ctx, getConfig);
 	});
 	pi.on("session_tree", (_event, ctx) => {
 		thinking?.restore(ctx.sessionManager.getBranch());
@@ -89,11 +96,12 @@ export default function piUi(pi: ExtensionAPI): void {
 				ctx.ui.notify("/ui requires TUI mode", "warning");
 				return;
 			}
-			store ??= createUiConfig();
+			const config = (store ??= createUiConfig());
 			await showSettings(
 				ctx.ui,
-				store,
+				config,
 				() => {
+					settings = config.get();
 					thinking?.refresh();
 					sticky?.refresh();
 					sessionTitle.refresh();
