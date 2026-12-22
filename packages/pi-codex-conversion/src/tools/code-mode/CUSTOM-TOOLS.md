@@ -52,15 +52,12 @@ Working, disabled templates ship under the package root's `examples/custom-tools
 
 - `browser`: retained upstream legacy command-backed CDP example for an existing logged-in browser.
 - `agents`: starts persistent explorer and reviewer Pi agents in Herdr panels; remote routing requires explicit installer configuration.
-- `skills`: lists Pi's standard global and session skill catalog, reads one exact skill or reads its references by name.
 - `port_info`: cross-platform listener and process diagnostics.
 - `spawn_agent`: launches isolated explorer or reviewer Pi processes.
 - `vent`: appends batched workflow-friction notes to `VENT.md`.
 - `workflows_create`: creates or updates repo-local workflow skills.
 
 To enable one, copy its top-level TOML and matching companion directory into `codex-conversion-custom-tools/`, preserving their relative layout. Examples are references, not defaults; never copy or enable one merely because it exists.
-
-For `skills`, Pi must be launched with `--no-skills`. Keep global and repository skills in Pi's normal `skills/` and `.pi/skills/` directories. A same-named session skill overrides the global skill. The custom tool cannot change the launch setting; without it, Pi preloads the same instructions and this tool duplicates them on read.
 
 ## Execution
 

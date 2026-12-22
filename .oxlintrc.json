@@ -180,7 +180,6 @@
 		{
 			"files": [
 				"packages/pi-agent-comms/src/notes/saved-session-index.mjs",
-				"packages/pi-codex-conversion/examples/custom-tools/skills/skills.mjs",
 				"packages/pi-pstack/skills/statechart/scripts/test/chart.test.ts"
 			],
 			"rules": {
