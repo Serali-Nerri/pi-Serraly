@@ -92,6 +92,19 @@ test("prepareCodexSystemPrompt strips codemode block under forceSystemPrompt", (
 	assert.equal(options.forceSystemPrompt.includes("leaked catalog"), false);
 });
 
+test("a complete prompt override without a catalog stays free of skill listings", () => {
+	const options = makeOptions({
+		selectedTools: ["exec", "wait"],
+		forceSystemPrompt: "Only the supplied instructions.",
+		sections: { skills: "Structured catalog" },
+	});
+	prepareCodexSystemPrompt(options, { executionMode: "vm" });
+	assert.doesNotMatch(
+		options.forceSystemPrompt ?? "",
+		/<skills>|Structured catalog/,
+	);
+});
+
 test("projectCodeModeMcpSections rewrites Pi 1.9.0 api() and Pi 1.8.0 searchTools() omission lines", () => {
 	const makeMessage = (omissionLine: string): AgentMessage => ({
 		role: "system",

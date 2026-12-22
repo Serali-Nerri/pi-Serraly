@@ -5,20 +5,20 @@ import {
 	type AutocompleteProvider,
 } from "@earendil-works/pi-tui";
 import { createMentionAutocomplete } from "../src/mentions/autocomplete.js";
-import type { IndexedSkill } from "../src/mentions/index-store.js";
+import type { CatalogSkill } from "../src/discovery.js";
 
 const options = { signal: new AbortController().signal };
-const skills: IndexedSkill[] = ["a-b", "ab-more", "ab"].map((name) => ({
+const skills: CatalogSkill[] = ["a-b", "ab-more", "ab"].map((name) => ({
 	name,
 	description: "First line\nSecond line",
 	baseDir: "",
 	filePath: "",
 	category: undefined,
-	scope: "user",
+	sourceInfo: { scope: "user" },
 	disableModelInvocation: name === "ab",
 }));
 
-test("ranks exact, prefix, and fuzzy matches, including manual-only skills", async () => {
+test("ranks exact, prefix, and fuzzy matches, including skills hidden from the model catalog", async () => {
 	const base = new CombinedAutocompleteProvider([], process.cwd());
 	const provider = createMentionAutocomplete({
 		listForUserMention: () => skills,

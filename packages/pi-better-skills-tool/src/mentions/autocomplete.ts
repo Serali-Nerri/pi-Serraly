@@ -1,5 +1,6 @@
 import { type AutocompleteProvider, fuzzyFilter } from "@earendil-works/pi-tui";
-import type { IndexedSkill, SkillIndex } from "./index-store.js";
+import type { CatalogSkill } from "../discovery.js";
+import type { SkillIndex } from "./index-store.js";
 import { hasMentionBoundary } from "./parser.js";
 
 function mentionPrefix(textBeforeCursor: string): string | undefined {
@@ -22,9 +23,9 @@ export function createMentionAutocomplete(
 				const prefix = mentionPrefix(beforeCursor);
 				if (prefix) {
 					const query = prefix.slice(1).toLowerCase();
-					const exact: IndexedSkill[] = [];
-					const startsWith: IndexedSkill[] = [];
-					const rest: IndexedSkill[] = [];
+					const exact: CatalogSkill[] = [];
+					const startsWith: CatalogSkill[] = [];
+					const rest: CatalogSkill[] = [];
 					for (const skill of index.listForUserMention()) {
 						if (skill.name === query) exact.push(skill);
 						else if (skill.name.startsWith(query)) startsWith.push(skill);
@@ -37,7 +38,7 @@ export function createMentionAutocomplete(
 					];
 					const items = matches.map((skill) => {
 						const label = `$${skill.name}`;
-						const source = [skill.scope, skill.category]
+						const source = [skill.sourceInfo?.scope, skill.category]
 							.filter(Boolean)
 							.join("/");
 						const description = skill.description.replace(/\s+/g, " ").trim();

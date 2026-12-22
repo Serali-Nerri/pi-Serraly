@@ -1,6 +1,7 @@
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { compile, obj, opt, type Static, str } from "@earendil-works/pi-schema";
-import { type LoadedSkill, runSkills } from "./catalog.js";
+import { runSkills } from "./catalog.js";
+import type { LoadedSkill } from "./discovery.js";
 
 const SkillsParameters = obj({
 	command: opt(str({ description: "list or read" })),
@@ -35,7 +36,7 @@ export function createSkillsTool(options: SkillsToolOptions = {}) {
 		label: "Skills",
 		description: "Load skill instructions and references",
 		promptGuidelines: [
-			"skills: Empty call once/session start; SHOULD read always-applicable and task-relevant skills before work",
+			"skills: Read always-applicable and task-relevant skills before work",
 		],
 		parameters: SkillsParameters,
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
@@ -43,11 +44,12 @@ export function createSkillsTool(options: SkillsToolOptions = {}) {
 				throw new Error(
 					"Invalid arguments. Call skills({}) to see the catalog and usage.",
 				);
-			const { output, skillReads } = runSkills(params.command ?? "", {
-				...(options.globalRoot ? { globalRoot: options.globalRoot } : {}),
-				projectCwd: ctx.isProjectTrusted() ? ctx.cwd : undefined,
-				loadedSkills: options.getLoadedSkills?.() ?? [],
-			});
+			const { output, skillReads } = runSkills(
+				params.command ?? "",
+				options.getLoadedSkills?.() ?? [],
+				ctx.cwd,
+				options.globalRoot,
+			);
 			return {
 				content: [{ type: "text", text: output }],
 				details: { skillReads },

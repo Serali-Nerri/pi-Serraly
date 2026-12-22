@@ -28,14 +28,15 @@ function buildSkillsContent(
 	skills: PiSystemPromptOptions["skills"],
 	heavySystemPromptOverwrite: boolean,
 ): string {
-	if (skills.length === 0) return "";
+	const visible = skills.filter((skill) => !skill.disableModelInvocation);
+	if (visible.length === 0) return "";
 	const lines = [
 		heavySystemPromptOverwrite
 			? "Read named or task-matching skills; relative paths→skill directory; load needed references"
 			: "Read skills named by the user or relevant to the task. Resolve relative paths from the skill directory and read any references you need.",
 	];
 
-	for (const skill of skills) {
+	for (const skill of visible) {
 		lines.push(
 			`- ${skill.name}: ${skill.description} (file: ${skill.filePath})`,
 		);
@@ -69,42 +70,6 @@ function createExecToolsActiveCheck(
 	};
 }
 
-function prepareStructuredSkills(
-	options: PiSystemPromptOptions,
-	skills: PiSystemPromptOptions["skills"],
-	execToolsActive: () => boolean,
-	heavySystemPromptOverwrite: boolean,
-): void {
-	const sections = (options.sections ??= {});
-	const content = buildSkillsContent(skills, heavySystemPromptOverwrite);
-	delete sections["codex_skills"];
-	if (!content) {
-		delete sections["skill_catalog"];
-		return;
-	}
-	const piWillRenderSkills = () =>
-		options.selectedTools.includes("read") ||
-		options.selectedTools.includes("bash");
-	const hasVisiblePiReader = () =>
-		["read", "bash"].some(
-			(name) =>
-				options.selectedTools.includes(name) &&
-				!options.hiddenTools.includes(name),
-		);
-	if (sections["skills"] === undefined) {
-		defineOwnedSection(sections, "skills", () =>
-			piWillRenderSkills() &&
-			(heavySystemPromptOverwrite ||
-				(!hasVisiblePiReader() && execToolsActive()))
-				? content
-				: "",
-		);
-	}
-	defineOwnedSection(sections, "skill_catalog", () =>
-		!piWillRenderSkills() && execToolsActive() ? content : "",
-	);
-}
-
 /** Mutate Pi's current structured prompt options without forcing a full prompt replacement. */
 export function prepareCodexSystemPrompt(
 	options: PiSystemPromptOptions,
@@ -116,9 +81,6 @@ export function prepareCodexSystemPrompt(
 		options,
 		executionMode,
 		config.isExecActive,
-	);
-	const skills = options.skills.filter(
-		(skill) => !skill.disableModelInvocation,
 	);
 	const sections = (options.sections ??= {});
 	delete sections["codex_runtime"];
@@ -143,12 +105,6 @@ export function prepareCodexSystemPrompt(
 			options.forceSystemPrompt,
 			"runtime_guidelines",
 			renderRuntime(false),
-		);
-		forced = upsertOpaqueSection(forced, "codex_skills", "");
-		forced = upsertOpaqueSection(
-			forced,
-			"skill_catalog",
-			buildSkillsContent(skills, heavySystemPromptOverwrite),
 		);
 		forced = upsertOpaqueSection(forced, "codex_runtime", "");
 		forced = upsertOpaqueSection(forced, "codemode", "");
@@ -185,10 +141,18 @@ export function prepareCodexSystemPrompt(
 		},
 	});
 
-	prepareStructuredSkills(
-		options,
-		skills,
-		execToolsActive,
-		heavySystemPromptOverwrite,
-	);
+	if (sections["skills"] === undefined && options.skills.length > 0) {
+		defineOwnedSection(sections, "skills", () => {
+			// Pi renders its own catalogue even when the selected reader is hidden.
+			const piWillRender =
+				options.selectedTools.includes("read") ||
+				options.selectedTools.includes("bash");
+			const useConversion = piWillRender
+				? heavySystemPromptOverwrite
+				: execToolsActive();
+			return useConversion
+				? buildSkillsContent(options.skills, heavySystemPromptOverwrite)
+				: "";
+		});
+	}
 }

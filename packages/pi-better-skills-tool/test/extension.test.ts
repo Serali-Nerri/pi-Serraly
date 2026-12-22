@@ -25,7 +25,6 @@ import {
 	CombinedAutocompleteProvider,
 	stripTerminalSequences,
 } from "@earendil-works/pi-tui";
-import { SkillIndex } from "../src/mentions/index-store.js";
 
 function isolatedDirectory(t: TestContext): string {
 	const root = mkdtempSync(join(tmpdir(), "better-skills-host-"));
@@ -55,47 +54,16 @@ function userTexts(messages: AgentSession["messages"]): string[] {
 	});
 }
 
-test("the empty-host fallback uses the latest project and trust without losing manual skills", (t) => {
-	const root = isolatedDirectory(t);
-	const originalAgentDir = process.env["PI_CODING_AGENT_DIR"];
-	process.env["PI_CODING_AGENT_DIR"] = join(root, "agent");
-	t.after(() => {
-		if (originalAgentDir === undefined)
-			delete process.env["PI_CODING_AGENT_DIR"];
-		else process.env["PI_CODING_AGENT_DIR"] = originalAgentDir;
-	});
-	const first = join(root, "first");
-	const second = join(root, "second");
-	const firstPath = writeSkill(
-		join(first, CONFIG_DIR_NAME, "skills"),
-		"current",
-		true,
-	);
-	const secondPath = writeSkill(
-		join(second, CONFIG_DIR_NAME, "skills"),
-		"current",
-	);
-	const index = new SkillIndex();
-	const host = { getCommands: () => [] };
-	index.refreshFromHost(host, { cwd: first, isProjectTrusted: () => true });
-	assert.equal(index.resolveByName("current")?.filePath, firstPath);
-	assert.equal(index.resolveByName("current")?.disableModelInvocation, true);
-	index.updateFromSystemPrompt([], first);
-	assert.equal(index.resolveByName("current")?.filePath, firstPath);
-	index.refreshFromHost(host, { cwd: second, isProjectTrusted: () => true });
-	assert.equal(index.resolveByName("current")?.filePath, secondPath);
-	index.refreshFromHost(host, { cwd: second, isProjectTrusted: () => false });
-	assert.equal(index.resolveByName("current"), undefined);
-});
-
 async function offlineSkillSession(
 	t: TestContext,
 	{
 		initialMode,
+		noSkills = false,
 		precedingExtension,
 		retryOnce = false,
 	}: {
 		initialMode?: string;
+		noSkills?: boolean;
 		precedingExtension?: string;
 		retryOnce?: boolean;
 	} = {},
@@ -126,15 +94,18 @@ async function offlineSkillSession(
 		agentDir,
 		settingsManager,
 		noExtensions: true,
+		noSkills,
 		additionalExtensionPaths: [
 			...(precedingExtension ? [precedingExtension] : []),
 			fileURLToPath(new URL("../index.ts", import.meta.url)),
 		],
-		extensionFactories: [
-			(pi) => {
-				pi.on("resources_discover", () => ({ skillPaths: [discovered] }));
-			},
-		],
+		extensionFactories: noSkills
+			? []
+			: [
+					(pi) => {
+						pi.on("resources_discover", () => ({ skillPaths: [discovered] }));
+					},
+				],
 	});
 	await resourceLoader.reload();
 	assert.deepEqual(resourceLoader.getExtensions().errors, []);
@@ -280,6 +251,77 @@ async function offlineSkillSession(
 }
 
 test(
+	"an empty Pi skill list leaves project files out of mentions, mode and the tool",
+	{ timeout: 20_000 },
+	async (t) => {
+		const { session, requests, notices, autocomplete, errors } =
+			await offlineSkillSession(t, { noSkills: true });
+		const options = { signal: new AbortController().signal };
+		assert.equal(
+			await autocomplete.getSuggestions(["$man"], 0, 4, options),
+			null,
+		);
+		await session.prompt("/skill-mode manual");
+		assert.match(notices.at(-1) ?? "", /not loaded/);
+		await session.prompt("Use $manual");
+		assert.doesNotMatch(
+			requests[0]?.systemPrompt ?? "",
+			/<skills>|<skill_mode>/,
+		);
+		assert.ok(
+			!session.messages.some(
+				(message) =>
+					message.role === "custom" &&
+					message.customType === "better-skills:mention",
+			),
+		);
+
+		const tool = session.getToolDefinition("skills");
+		assert.ok(tool);
+		const result = await tool.execute(
+			"list",
+			{},
+			undefined,
+			undefined,
+			session.extensionRunner.createToolContext("list", undefined),
+		);
+		const catalog = result.content[0];
+		assert.equal(catalog?.type, "text");
+		assert.match(catalog.text, /No skills listed/);
+		assert.deepEqual(errors, []);
+	},
+);
+
+test(
+	"tool selection controls the catalog but not mentions or skill mode",
+	{ timeout: 20_000 },
+	async (t) => {
+		const { session, requests, errors } = await offlineSkillSession(t, {
+			initialMode: "manual",
+		});
+		const latestPrompt = () => requests.at(-1)?.systemPrompt ?? "";
+		session.setActiveToolsByName(["read"]);
+		await session.prompt("Use the native reader");
+		assert.match(latestPrompt(), /<available_skills>/);
+		assert.doesNotMatch(latestPrompt(), /tools\.skills/);
+
+		session.setActiveToolsByName([]);
+		await session.prompt("Use $alpha");
+		assert.doesNotMatch(latestPrompt(), /<skills>|tools\.skills/);
+		assert.match(latestPrompt(), /Instructions for manual\./);
+		assert.match(
+			requests.at(-1)?.users.join("\n") ?? "",
+			/<skill name="alpha"/,
+		);
+
+		session.setActiveToolsByName(["skills"]);
+		await session.prompt("Use the skills tool");
+		assert.match(latestPrompt(), /alpha: Fixture alpha/);
+		assert.deepEqual(errors, []);
+	},
+);
+
+test(
 	"released Pi completes discovered skills and delivers idle and queued mentions",
 	{ timeout: 20_000 },
 	async (t) => {
@@ -389,6 +431,9 @@ test(
 		assert.equal(catalog?.type, "text");
 		assert.match(catalog.text, /alpha: Fixture alpha/);
 		assert.doesNotMatch(catalog.text, /manual: Fixture manual/);
+		for (const { systemPrompt } of requests) {
+			assert.ok(systemPrompt.includes(`<skills>\n${catalog.text}\n</skills>`));
+		}
 		assert.deepEqual(errors, []);
 	},
 );
@@ -547,16 +592,19 @@ test(
 );
 
 test(
-	"released Pi receives the pinned skill with an earlier forced system prompt",
+	"an earlier full prompt override preserves project text and owns the skill sections",
 	{ timeout: 20_000 },
 	async (t) => {
 		const precedingExtension = join(isolatedDirectory(t), "force-prompt.mjs");
 		const forcedPrompt = [
-			"Forced prompt prefix.",
-			"<skills>Stale skills.</skills>",
-			"<skill_catalog>Stale catalog.</skill_catalog>",
-			"<skill_mode>Stale mode.</skill_mode>",
-			"Forced prompt suffix.",
+			"<project_context>",
+			"项目规定：技能目录使用 `<skills>` 标签。",
+			"这里还有其他重要的项目指令。",
+			"</project_context>",
+			"",
+			"<skills>",
+			"真正的技能目录",
+			"</skills>",
 		].join("\n");
 		writeFileSync(
 			precedingExtension,
@@ -569,19 +617,13 @@ test(
 		await session.prompt("Use $poteto-mode and $other");
 		const request = requests.at(-1);
 		assert.ok(request);
-		assert.match(request.systemPrompt, /^Forced prompt prefix\./);
-		assert.match(
-			request.systemPrompt,
-			/Forced prompt suffix\.\n\n<skill_mode>\nActive skill mode: poteto-mode\./,
-		);
-		assert.match(request.systemPrompt, /Instructions for poteto-mode\./);
-		assert.doesNotMatch(request.systemPrompt, /Stale/);
+		assert.equal(request.systemPrompt, forcedPrompt);
 		assert.match(request.users.join("\n"), /<skill name="other"/);
-		assert.doesNotMatch(request.users.join("\n"), /<skill name="poteto-mode"/);
+		assert.match(request.users.join("\n"), /<skill name="poteto-mode"/);
 
 		await session.prompt("/skill-mode off");
 		await session.prompt("Continue without a mode");
-		assert.doesNotMatch(requests.at(-1)?.systemPrompt ?? "", /<skill_mode>/);
+		assert.equal(requests.at(-1)?.systemPrompt, forcedPrompt);
 		assert.deepEqual(errors, []);
 	},
 );
