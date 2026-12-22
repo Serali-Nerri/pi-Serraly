@@ -1,18 +1,7 @@
-import {
-	type Dirent,
-	existsSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-	statSync,
-} from "node:fs";
+import { type Dirent, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { getAgentDir, loadSkills } from "@earendil-works/pi-coding-agent";
-import { parseSkillDocument, validateSkill } from "./skill-document.js";
-
-const SKILL_FILENAME = "SKILL.md";
-type SkillCategory = string | undefined;
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
 
 export interface LoadedSkill {
 	name: string;
@@ -23,41 +12,8 @@ export interface LoadedSkill {
 	sourceInfo?: { scope?: string };
 }
 
-export interface CatalogSkill {
-	name: string;
-	description: string;
-	packageName: string;
-	category: SkillCategory;
-	directory: string;
-	path: string;
-	// Standalone discovery already parses the file; Pi supplies metadata only.
-	body?: string;
-}
-
-interface DirectoryCatalog {
-	skills: CatalogSkill[];
-	hiddenNames: Set<string>;
-}
-
-function projectAgentsSkillDirs(cwd: string, userAgentsRoot: string): string[] {
-	const roots: string[] = [];
-	let directory = resolve(cwd);
-	const localRoot = join(directory, ".agents", "skills");
-	while (true) {
-		const skills = join(directory, ".agents", "skills");
-		if (relative(userAgentsRoot, skills) !== "") roots.push(skills);
-		if (existsSync(join(directory, ".git"))) return roots;
-		const parent = dirname(directory);
-		// Outside Git, don't search above the working directory.
-		if (parent === directory)
-			return relative(userAgentsRoot, localRoot) === "" ? [] : [localRoot];
-		directory = parent;
-	}
-}
-
-function skillFileIn(directory: string): string | undefined {
-	const path = join(directory, SKILL_FILENAME);
-	return existsSync(path) ? path : undefined;
+export interface CatalogSkill extends LoadedSkill {
+	category: string | undefined;
 }
 
 export function directoryEntries(directory: string): Dirent[] {
@@ -91,195 +47,51 @@ export function isWithin(root: string, path: string): boolean {
 	);
 }
 
-function loadSkill(
-	directory: string,
-	packageName: string,
-	category: SkillCategory,
-	hiddenNames: Set<string>,
-): CatalogSkill | null | undefined {
-	const path = skillFileIn(directory);
-	if (!path) return undefined;
-	const document = parseSkillDocument(readFileSync(path, "utf8"), packageName);
-	const name = document.frontmatter.name || packageName.split("/").at(-1) || "";
-	if (document.frontmatter.disableModelInvocation) {
-		if (name) hiddenNames.add(name);
-		return null;
-	}
-	const skill = {
-		name,
-		description: document.frontmatter.description ?? "",
-		packageName,
-		category,
-		directory: resolve(directory),
-		path: resolve(path),
-		body: document.body,
-	};
-	validateSkill(skill);
-	return skill;
-}
-
-function categoryRank(category: SkillCategory): number {
+function categoryRank(category: string | undefined): number {
 	if (!category) return 0;
 	if (category === "session") return 1;
 	return 2;
 }
 
-function sortSkills(skills: CatalogSkill[]): CatalogSkill[] {
+export function categorizeSkills(
+	skills: readonly LoadedSkill[],
+	cwd: string,
+	globalRoot = join(getAgentDir(), "skills"),
+): CatalogSkill[] {
+	const projectRoot = join(cwd, CONFIG_DIR_NAME, "skills");
+	const userRoots = [
+		globalRoot,
+		join(process.env["HOME"] || homedir(), ".agents", "skills"),
+	];
+	return skills.map((skill) => {
+		const baseDir = resolve(skill.baseDir);
+		let category: string | undefined;
+		if (
+			skill.sourceInfo?.scope === "project" ||
+			isWithin(projectRoot, baseDir)
+		) {
+			category = "session";
+		} else {
+			const root = userRoots.find((dir) => isWithin(dir, baseDir));
+			if (root) {
+				const [group, nested] = relative(root, baseDir).split(sep);
+				if (nested) category = group;
+			}
+		}
+		return { ...skill, baseDir, filePath: resolve(skill.filePath), category };
+	});
+}
+
+export function toolSkills(
+	loadedSkills: readonly LoadedSkill[],
+	cwd: string,
+	globalRoot?: string,
+): CatalogSkill[] {
+	const skills = categorizeSkills(loadedSkills, cwd, globalRoot);
 	return skills.sort(
 		(left, right) =>
 			categoryRank(left.category) - categoryRank(right.category) ||
 			(left.category ?? "").localeCompare(right.category ?? "") ||
 			left.name.localeCompare(right.name),
 	);
-}
-
-function discoverDirectoryCatalog(root: string): DirectoryCatalog {
-	if (!existsSync(root)) return { skills: [], hiddenNames: new Set() };
-	const hiddenNames = new Set<string>();
-	const skills: CatalogSkill[] = [];
-	for (const entry of directoryEntries(root)) {
-		const directory = join(root, entry.name);
-		if (entryKind(entry, directory) !== "directory") continue;
-
-		const directSkill = loadSkill(
-			directory,
-			entry.name,
-			undefined,
-			hiddenNames,
-		);
-		if (directSkill !== undefined) {
-			if (directSkill) skills.push(directSkill);
-			continue;
-		}
-		if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.name)) {
-			throw new Error(
-				`${entry.name}: category names must contain only lowercase letters, numbers, and single hyphens`,
-			);
-		}
-		for (const child of directoryEntries(directory)) {
-			const childDirectory = join(directory, child.name);
-			if (entryKind(child, childDirectory) !== "directory") continue;
-			const skill = loadSkill(
-				childDirectory,
-				`${entry.name}/${child.name}`,
-				entry.name,
-				hiddenNames,
-			);
-			if (skill) skills.push(skill);
-		}
-	}
-
-	const names = new Map<string, string>();
-	for (const skill of skills) {
-		const existing = names.get(skill.name);
-		if (existing) {
-			throw new Error(
-				`Duplicate skill name "${skill.name}" in packages ${existing} and ${skill.packageName}`,
-			);
-		}
-		names.set(skill.name, skill.packageName);
-	}
-	return { skills: sortSkills(skills), hiddenNames };
-}
-
-function loadedSkillCategory(
-	skill: LoadedSkill,
-	globalRoot: string,
-	sessionRoot: string | undefined,
-): SkillCategory {
-	const directory = resolve(skill.baseDir);
-	if (sessionRoot && isWithin(resolve(sessionRoot), directory))
-		return "session";
-	if (skill.sourceInfo?.scope === "project") return "session";
-	if (!isWithin(resolve(globalRoot), directory)) return undefined;
-	const [category, nested] = relative(resolve(globalRoot), directory).split(
-		sep,
-	);
-	return category && nested ? category : undefined;
-}
-
-function catalogLoadedSkill(
-	skill: LoadedSkill,
-	globalRoot: string,
-	sessionRoot: string | undefined,
-): CatalogSkill {
-	return {
-		name: skill.name,
-		description: skill.description,
-		packageName: skill.name,
-		category: loadedSkillCategory(skill, globalRoot, sessionRoot),
-		directory: resolve(skill.baseDir),
-		path: resolve(skill.filePath),
-	};
-}
-
-export interface SkillDiscoveryOptions {
-	globalRoot?: string;
-	projectCwd?: string | undefined;
-	loadedSkills?: readonly LoadedSkill[];
-}
-
-export function discoverVisibleSkills({
-	globalRoot = join(getAgentDir(), "skills"),
-	projectCwd,
-	loadedSkills = [],
-}: SkillDiscoveryOptions = {}): CatalogSkill[] {
-	const sessionRoot = projectCwd
-		? join(projectCwd, ".pi", "skills")
-		: undefined;
-	const userAgentsRoot = resolve(
-		process.env["HOME"] || homedir(),
-		".agents",
-		"skills",
-	);
-	if (loadedSkills.length > 0) {
-		return sortSkills(
-			loadedSkills
-				.filter(
-					(skill) =>
-						!skill.disableModelInvocation &&
-						!isWithin(userAgentsRoot, resolve(skill.filePath)),
-				)
-				.map((skill) => catalogLoadedSkill(skill, globalRoot, sessionRoot)),
-		);
-	}
-
-	const byName = new Set<string>();
-	const byPath = new Set<string>();
-	const skills: CatalogSkill[] = [];
-	const add = (skill: CatalogSkill) => {
-		if (byName.has(skill.name)) return;
-		const path = realpathSync(skill.path);
-		byName.add(skill.name);
-		if (byPath.has(path)) return;
-		byPath.add(path);
-		skills.push(skill);
-	};
-	if (sessionRoot) {
-		const sessionCatalog = discoverDirectoryCatalog(sessionRoot);
-		for (const skill of sessionCatalog.skills) {
-			add({ ...skill, category: "session" });
-		}
-		for (const name of sessionCatalog.hiddenNames) byName.add(name);
-	}
-	if (projectCwd) {
-		const { skills: projectSkills } = loadSkills({
-			cwd: projectCwd,
-			agentDir: getAgentDir(),
-			includeDefaults: false,
-			skillPaths: projectAgentsSkillDirs(projectCwd, userAgentsRoot).filter(
-				(root) => existsSync(root),
-			),
-		});
-		for (const skill of projectSkills) {
-			if (skill.disableModelInvocation) byName.add(skill.name);
-			else
-				add({
-					...catalogLoadedSkill(skill, globalRoot, sessionRoot),
-					category: "session",
-				});
-		}
-	}
-	for (const skill of discoverDirectoryCatalog(globalRoot).skills) add(skill);
-	return sortSkills(skills);
 }

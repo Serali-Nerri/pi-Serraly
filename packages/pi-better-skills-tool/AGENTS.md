@@ -1,4 +1,5 @@
-- Keep the imported tool and catalog faithful to the pinned upstream. Pi-loaded skills are authoritative; manual mentions include skills marked `disable-model-invocation`, which the model tool must still hide.
+- Use Pi skill commands for mentions before the first prompt. After that, `systemPromptOptions.skills` is authoritative, even when empty. Filter `disable-model-invocation` from listings, not reads.
 - Register the `/skill:` guard before streaming mention delivery. Its leading newline bypasses Pi's expansion; remove it in `message_end` before persistence. Steering can overtake queued follow-ups, so restore only matching user messages.
-- In `before_agent_start`, resolve the branch mode and set `activeRunSkillMode` after `index.updateFromSystemPrompt`, before clearing `options.skills` or building mentions.
+- In `before_agent_start`, resolve the branch mode and set `activeRunSkillMode` after `index.updateFromSystemPrompt`, before building mentions.
+- Leave `options.skills` intact. Choose the catalog at render time because Pi resolves `setActiveTools` after the start hooks. Preserve earlier fallback getters and later section writes. Never parse or rewrite another extension's full prompt override.
 - Reuse the upstream package inventory so symlinked references stay inside the skill root.

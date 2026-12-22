@@ -1,15 +1,12 @@
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { relative, resolve, sep } from "node:path";
-import {
-	type InputEvent,
-	type InputEventResult,
-	type ParsedSkillBlock,
-	stripFrontmatter,
+import { relative, sep } from "node:path";
+import type {
+	InputEvent,
+	InputEventResult,
+	ParsedSkillBlock,
 } from "@earendil-works/pi-coding-agent";
-import { isWithin } from "../discovery.js";
-import { packageFiles } from "../skill-package.js";
-import type { IndexedSkill, SkillIndex } from "./index-store.js";
+import type { CatalogSkill } from "../discovery.js";
+import { packageFiles, readSkillBody } from "../skill-package.js";
+import type { SkillIndex } from "./index-store.js";
 import { parseMentions } from "./parser.js";
 
 export const MENTION_MESSAGE_TYPE = "better-skills:mention";
@@ -28,40 +25,23 @@ interface MentionMessage {
 }
 
 export function buildSkillBlock(
-	skill: IndexedSkill,
-	userAgentsRoot = resolve(
-		process.env["HOME"] || homedir(),
-		".agents",
-		"skills",
-	),
+	skill: CatalogSkill,
 ): ParsedSkillBlock | undefined {
-	const entry = {
-		name: skill.name,
-		description: skill.description,
-		packageName: skill.name,
-		category: skill.category,
-		directory: skill.baseDir,
-		path: skill.filePath,
-	};
-	let body: string;
+	let content: string;
 	let paths: string[];
 	try {
-		body = stripFrontmatter(readFileSync(skill.filePath, "utf8")).trim();
-		paths = packageFiles(entry);
+		content = readSkillBody(skill);
+		paths = packageFiles(skill);
 	} catch {
 		return undefined;
 	}
-	const skillPath = resolve(skill.filePath);
 	const inventory = paths
-		.filter((path) => resolve(path) !== skillPath)
+		.filter((path) => path !== skill.filePath)
 		.map((path) => relative(skill.baseDir, path).replaceAll(sep, "/"));
-	let content = `References are relative to ${skill.baseDir}.\n\n${body}`;
 	if (inventory.length) {
 		const files = inventory.map((path) => `- ${path}`).join("\n");
-		content += `\n\nSkill files:\n${files}`;
-		if (!skill.disableModelInvocation && !isWithin(userAgentsRoot, skillPath)) {
-			content += `\n\nFor cataloged Markdown references, use \`skills read ${skill.name} <reference>\`.`;
-		}
+		if (content) content += "\n\n";
+		content += `Skill files:\n${files}`;
 	}
 	return {
 		name: skill.name,

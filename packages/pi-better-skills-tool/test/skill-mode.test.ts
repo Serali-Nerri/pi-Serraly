@@ -83,10 +83,11 @@ test("mode sections use the skill body and a confined relative inventory", (t) =
 			'<skill name="alpha" location="' + join(review, "SKILL.md") + '">',
 		),
 	);
-	assert.ok(section.includes("References are relative to " + review + "."));
-	assert.match(section, /Review instructions\./);
-	assert.match(section, /- references\/guide\.md/);
-	assert.match(section, /skills read alpha <reference>/);
+	assert.ok(
+		section.includes(
+			">\nReview instructions.\n\nSkill files:\n- references/guide.md\n</skill>",
+		),
+	);
 	assert.doesNotMatch(
 		section,
 		/description:|Guide body|outside\/|excluded\.md|- SKILL\.md/,

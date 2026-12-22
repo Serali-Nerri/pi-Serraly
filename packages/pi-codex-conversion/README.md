@@ -74,6 +74,8 @@ Pi tool allowlists and exclusions still apply. All modes require `exec` and `wai
 
 The Codex toolset reads and searches through `exec_command` and edits with `apply_patch`. When callable, those tools hide Pi's `read`, `bash`, `find`, `grep`, and `ls` or `edit` and `write`, respectively. If a replacement is unavailable, the corresponding selected Pi tools remain available inside `exec`.
 
+Pi lists skills when `read` or `bash` is selected, even if hidden. If neither is selected (for example, with `--no-builtin-tools`), Conversion lists the skills Pi loaded when `exec` is active. **Compact system prompt** shortens the list format. If Pi selects the `skills` tool, Better Skills supplies the list regardless of this setting. Tool changes in `before_agent_start` apply to the same request. Neither extension edits skill lists in another extension's full prompt override.
+
 Background shells survive context compaction and Notes rollover. The agent receives a fresh shell inventory without changing the standing prompt. Uncollected completions are delivered at a completed tool boundary or wake an idle session.
 
 </details>

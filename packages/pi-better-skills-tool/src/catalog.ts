@@ -1,16 +1,14 @@
 import { Buffer } from "node:buffer";
 import {
 	type CatalogSkill,
-	discoverVisibleSkills,
-	type SkillDiscoveryOptions,
+	type LoadedSkill,
+	toolSkills,
 } from "./discovery.js";
 import {
 	readSkillPackage,
 	type SkillRead,
 	type SkillReadOutput,
 } from "./skill-package.js";
-
-export type { LoadedSkill } from "./discovery.js";
 
 const MAX_OUTPUT_BYTES = 48 * 1024;
 // Leave room for an exact continuation command inside the output budget.
@@ -28,9 +26,7 @@ interface SkillsRequest {
 	offset: number;
 }
 
-function parseRequest(input: unknown): SkillsRequest {
-	if (typeof input !== "string")
-		throw new Error("skills expects a string command");
+function parseRequest(input: string): SkillsRequest {
 	const offsetMatch = input.match(/(?:^|\s+)--offset\s+(\d+)\s*$/);
 	const offset = offsetMatch ? Number(offsetMatch[1]) : 0;
 	if (!Number.isSafeInteger(offset))
@@ -110,7 +106,7 @@ function formatSkillList(
 				requestedCategories.includes(category ?? ""),
 			)
 		: skills;
-	if (!selected.length) return "No skills available.";
+	if (!selected.length) return "No skills listed.";
 
 	const topLevel = selected.filter(({ category }) => !category);
 	const groups = new Map<string, CatalogSkill[]>();
@@ -173,9 +169,14 @@ function boundedOutput(result: SkillReadOutput, request: SkillsRequest) {
 	return page(bytes.subarray(offset, end).toString("utf8") + footer(end), end);
 }
 
-export function runSkills(input: unknown, options?: SkillDiscoveryOptions) {
+export function runSkills(
+	input: string,
+	loadedSkills: readonly LoadedSkill[],
+	cwd: string,
+	globalRoot?: string,
+) {
 	const request = parseRequest(input);
-	const skills = discoverVisibleSkills(options);
+	const skills = toolSkills(loadedSkills, cwd, globalRoot);
 	const result: SkillReadOutput = { output: "", reads: [] };
 	for (const [index, command] of request.commands.entries()) {
 		if (index) result.output += "\n\n";
@@ -195,10 +196,11 @@ export function runSkills(input: unknown, options?: SkillDiscoveryOptions) {
 				})),
 			);
 		} else {
+			const visible = skills.filter((skill) => !skill.disableModelInvocation);
 			result.output +=
 				command.action === "discover"
-					? `list [category...] | read <skill> [skill-or-reference...]\nJS: tools.skills("read <skill>")\nSeparate full commands with semicolons. ${REFERENCE_USAGE}\n\n${formatSkillList(skills)}`
-					: `${REFERENCE_USAGE}\n\n${formatSkillList(skills, command.categories)}`;
+					? `list [category...] | read <skill> [skill-or-reference...]\nJS: tools.skills("read <skill>")\nSeparate full commands with semicolons. ${REFERENCE_USAGE}\n\n${formatSkillList(visible)}`
+					: `${REFERENCE_USAGE}\n\n${formatSkillList(visible, command.categories)}`;
 		}
 	}
 	return boundedOutput(result, request);

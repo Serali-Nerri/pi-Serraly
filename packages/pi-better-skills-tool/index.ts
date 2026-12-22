@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { runSkills } from "./src/catalog.js";
 import { createMentionAutocomplete } from "./src/mentions/autocomplete.js";
 import {
 	createMentionMessage,
@@ -42,7 +43,7 @@ export default async function skillsExtension(pi: ExtensionAPI): Promise<void> {
 	pi.on("session_start", (_event, ctx) => {
 		activeRunSkillMode = null;
 		skillCommandGuard.reset();
-		index.refreshFromHost(pi, ctx);
+		index.refreshFromHost(pi, ctx.cwd);
 		if (ctx.hasUI) ctx.ui.addAutocompleteProvider(wrapAutocomplete);
 		syncSkillModeStatus(ctx, index);
 	});
@@ -67,21 +68,32 @@ export default async function skillsExtension(pi: ExtensionAPI): Promise<void> {
 		syncSkillModeStatus(ctx, index, Boolean(section));
 		if (section) {
 			options.sections[SKILL_MODE_SECTION_NAME] = section;
-			activeRunSkillMode = activeMode;
+			activeRunSkillMode =
+				options.forceSystemPrompt === undefined ? activeMode : null;
 		} else {
 			delete options.sections[SKILL_MODE_SECTION_NAME];
 			activeRunSkillMode = null;
 		}
-		options.skills = [];
-		delete options.sections["skills"];
-		delete options.sections["skill_catalog"];
-		if (options.forceSystemPrompt !== undefined) {
-			options.forceSystemPrompt = options.forceSystemPrompt.replace(
-				/<(skills|skill_catalog|skill_mode)>[\s\S]*?<\/\1>/g,
-				"",
-			);
-			if (section)
-				options.forceSystemPrompt += `\n\n<${SKILL_MODE_SECTION_NAME}>\n${section}\n</${SKILL_MODE_SECTION_NAME}>`;
+		const skills = index.getLoadedSkills();
+		if (skills.length) {
+			// Pi resolves setActiveTools after all start hooks. Keep earlier sections
+			// lazy too, so their fallback sees the same final selection.
+			const { sections } = options;
+			const previous = Object.getOwnPropertyDescriptor(sections, "skills");
+			let override: string | undefined;
+			Object.defineProperty(sections, "skills", {
+				configurable: true,
+				enumerable: true,
+				get() {
+					if (override !== undefined) return override;
+					if (options.selectedTools.includes("skills"))
+						return runSkills("", skills, ctx.cwd).output;
+					return previous?.get?.call(sections) ?? previous?.value;
+				},
+				set(value: string) {
+					override = value;
+				},
+			});
 		}
 		if (event.messageType !== "user") return;
 		const message = createMentionMessage(
@@ -117,20 +129,13 @@ async function registerSkillsInCodeMode(
 		return registerCodeModeExtensionTools(pi, () => [
 			adaptToolForCodeMode(tool, {
 				kind: "freeform",
-				discovery: "empty",
+				usage: "tools.skills(command?: string)",
+				inputOptional: true,
 				prepareInput: prepareSkillsCodeModeInput,
 			}),
 		]);
 	} catch (error) {
 		if (isMissingCodeModeExtension(error)) return undefined;
-		if (isOutdatedCodeModeExtension(error)) {
-			throw new Error(
-				"Update " +
-					CODE_MODE_PACKAGE +
-					" to 5.3.0 or newer to use Better Skills with it",
-				{ cause: error },
-			);
-		}
 		throw error;
 	}
 }
@@ -153,22 +158,4 @@ function isMissingCodeModeExtension(error: unknown): boolean {
 		/Cannot find (?:package|module) ['"]([^'"]+)['"]/,
 	)?.[1];
 	return missing === CODE_MODE_PACKAGE || missing === CODE_MODE_MODULE;
-}
-
-function isOutdatedCodeModeExtension(error: unknown): boolean {
-	if (
-		!error ||
-		typeof error !== "object" ||
-		!("code" in error) ||
-		!("message" in error) ||
-		typeof error.message !== "string"
-	)
-		return false;
-	return (
-		(error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED" ||
-			error.code === "ERR_UNSUPPORTED_DIR_IMPORT") &&
-		(error.message.includes(CODE_MODE_MODULE) ||
-			(error.message.includes("Package subpath './code-mode'") &&
-				error.message.includes(CODE_MODE_PACKAGE)))
-	);
 }

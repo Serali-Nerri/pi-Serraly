@@ -16,7 +16,7 @@ import {
 	Text,
 	type TUI,
 } from "@earendil-works/pi-tui";
-import type { IndexedSkill } from "../mentions/index-store.js";
+import type { CatalogSkill } from "../discovery.js";
 
 const OFF_VALUE = "";
 
@@ -36,7 +36,7 @@ export class SkillModePickerComponent extends Container implements Focusable {
 	constructor(
 		tui: PickerTui,
 		theme: Pick<Theme, "fg">,
-		skills: readonly IndexedSkill[],
+		skills: readonly CatalogSkill[],
 		activeSkill: string | null,
 		onSelect: (skill: string | null) => void,
 		onCancel: () => void,
@@ -157,7 +157,7 @@ export class SkillModePickerComponent extends Container implements Focusable {
 
 export function openSkillModePicker(
 	ctx: ExtensionContext,
-	skills: readonly IndexedSkill[],
+	skills: readonly CatalogSkill[],
 	activeSkill: string | null,
 ): Promise<string | null | undefined> {
 	return ctx.ui.custom<string | null | undefined>(

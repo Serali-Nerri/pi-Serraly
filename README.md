@@ -12,7 +12,7 @@ Pi 扩展与技能工作区。工作区包使用 `@thelya/*` 作用域发布到�
 | [@howaboua/pi-ask](https://www.npmjs.com/package/@howaboua/pi-ask/v/0.0.26) | 交互式提问、steer/handoff/review |
 | [@thelya/pi-codex-imagegen](packages/pi-codex-imagegen/README.md) | 图像生成与编辑 |
 | [@thelya/pi-agent-comms](packages/pi-agent-comms/README.md) | Notes、历史检索、上下文窗口、共享任务板与只读查看器 |
-| [@thelya/pi-better-skills-tool](packages/pi-better-skills-tool/README.md) | 按需发现和读取技能，以 `$skill` 显式调用 |
+| [@thelya/pi-better-skills-tool](packages/pi-better-skills-tool/README.md) | 在系统提示中列出技能，按需读取，支持 `$skill` 和 `/skill-mode` |
 | [@thelya/pi-shepherdr](packages/pi-shepherdr/README.md) | Herdr 多代理编排 |
 | [@thelya/pi-auto-trees](packages/pi-auto-trees/README.md) | 会话 marker、prime 与 end |
 | [@thelya/pi-suggestions](packages/pi-suggestions/README.md) | 空输入框中的下一步请求草稿；独立模型，默认关闭 |

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { loadSkillsFromDir } from "@earendil-works/pi-coding-agent";
+import { runSkills } from "../src/catalog.js";
 import {
 	createMentionMessage,
 	deliverStreamingMentions,
@@ -21,6 +22,7 @@ function skillsFixture(t: TestContext) {
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
 	const alpha = join(cwd, "alpha");
 	const manual = join(cwd, "manual");
+	const references = join(cwd, "references");
 	const outside = join(cwd, "outside");
 	for (const dir of [
 		join(alpha, "references"),
@@ -28,6 +30,7 @@ function skillsFixture(t: TestContext) {
 		join(alpha, "assets"),
 		join(alpha, "playbooks"),
 		manual,
+		references,
 		outside,
 	]) {
 		mkdirSync(dir, { recursive: true });
@@ -46,6 +49,11 @@ function skillsFixture(t: TestContext) {
 	writeFileSync(join(alpha, "playbooks", "feature.md"), "Feature playbook.");
 	writeFileSync(join(alpha, "worker.md"), "Worker instructions.");
 	writeFileSync(join(manual, "reference.md"), "Manual reference.");
+	writeFileSync(
+		join(references, "SKILL.md"),
+		"---\nname: references\ndescription: Files only\ndisable-model-invocation: true\n---\n",
+	);
+	writeFileSync(join(references, "guide.md"), "Other guide.");
 	writeFileSync(join(outside, "secret.md"), "Outside the skill package.");
 	symlinkSync(outside, join(alpha, "references", "outside"), "junction");
 	const index = new SkillIndex();
@@ -53,7 +61,7 @@ function skillsFixture(t: TestContext) {
 		loadSkillsFromDir({ dir: cwd, source: "user" }).skills,
 		cwd,
 	);
-	return { index, alpha, manual };
+	return { index, cwd, alpha, manual };
 }
 
 test("delivers ordered skill blocks with confined relative inventories", (t) => {
@@ -67,24 +75,64 @@ test("delivers ordered skill blocks with confined relative inventories", (t) => 
 			'<skill name="alpha" location="' + join(alpha, "SKILL.md") + '">',
 		),
 	);
-	assert.ok(
-		message.content.includes("References are relative to " + alpha + "."),
+	assert.equal(
+		message.details.skills[0]?.content,
+		"Manual instructions.\n\nSkill files:\n- reference.md",
 	);
-	assert.match(message.content, /Manual instructions\./);
-	assert.match(message.content, /Alpha instructions\./);
+	assert.match(
+		message.details.skills[1]?.content ?? "",
+		/^Alpha instructions\.\n\nSkill files:/,
+	);
 	assert.match(message.content, /- references\/guide\.md/);
 	assert.match(message.content, /- scripts\/run\.sh/);
 	assert.match(message.content, /- assets\/sample\.json/);
 	assert.match(message.content, /- playbooks\/feature\.md/);
 	assert.match(message.content, /- worker\.md/);
 	assert.match(message.content, /- reference\.md/);
-	assert.match(message.content, /skills read alpha <reference>/);
 	assert.doesNotMatch(
 		message.content,
-		/Outside the skill|outside\/|Reference details|Alpha summary|Valid YAML comment|disable-model-invocation|skills read manual|- SKILL\.md/,
+		/Outside the skill|outside\/|Reference details|Alpha summary|Valid YAML comment|disable-model-invocation|skills read|- SKILL\.md/,
 	);
 	assert.equal(createMentionMessage(index, "$alpha-v2 $unknown"), undefined);
 	assert.deepEqual(createMentionMessage(index, "$manual $alpha"), message);
+});
+
+test("hidden skills are readable by name and reference lookup stays local", (t) => {
+	const { index, cwd } = skillsFixture(t);
+	const read = (command: string) =>
+		runSkills(command, index.getLoadedSkills(), cwd);
+	assert.doesNotMatch(read("").output, /manual/);
+	assert.doesNotMatch(read("list").output, /manual/);
+	assert.throws(() => read("read missing"), /Available: alpha$/);
+	assert.match(read("read manual").output, /^Manual instructions\./);
+	const reference = read("read manual reference.md");
+	assert.match(reference.output, /^Manual reference\./);
+	assert.doesNotMatch(reference.output, /Manual instructions/);
+	assert.deepEqual(
+		reference.skillReads.reads.map(({ kind }) => kind),
+		["reference"],
+	);
+	assert.throws(
+		() => read("read alpha reference.md"),
+		/Unknown reference .*alpha/,
+	);
+	assert.throws(
+		() => read("read manual references/guide.md"),
+		/Unknown reference .*manual/,
+	);
+	assert.throws(
+		() => read("read manual references/SKILL.md"),
+		/Unknown reference .*manual/,
+	);
+	assert.match(read("read references guide.md").output, /^Other guide\./);
+	assert.match(
+		read("read manual alpha/references/guide.md").output,
+		/^Reference details\./,
+	);
+	assert.match(
+		read("read alpha; read manual reference.md").output,
+		/Manual reference\./,
+	);
 });
 
 test("a deleted skill does not drop sibling mentions", (t) => {
@@ -95,7 +143,17 @@ test("a deleted skill does not drop sibling mentions", (t) => {
 	assert.match(message?.content ?? "", /Alpha instructions\./);
 });
 
-test("a skill from the global .agents directory lists files without a model-tool hint", (t) => {
+test("Pi-loaded skills with no body still deliver their files", (t) => {
+	const { index, cwd } = skillsFixture(t);
+	const message = createMentionMessage(index, "$references");
+	assert.equal(message?.details.skills[0]?.content, "Skill files:\n- guide.md");
+	const result = runSkills("read references", index.getLoadedSkills(), cwd);
+	assert.match(result.output, /^---\nSkill paths \(2\):/);
+	assert.match(result.output, /guide\.md/);
+	assert.deepEqual(result.skillReads.reads, []);
+});
+
+test("both user roots share top-level categories and allow exact reads", (t) => {
 	const home = mkdtempSync(join(tmpdir(), "better-skills-home-"));
 	const originalHome = process.env["HOME"];
 	process.env["HOME"] = home;
@@ -104,23 +162,43 @@ test("a skill from the global .agents directory lists files without a model-tool
 		else process.env["HOME"] = originalHome;
 		rmSync(home, { recursive: true, force: true });
 	});
-	const root = join(home, ".agents", "skills");
-	const directory = join(root, "hidden");
-	mkdirSync(directory, { recursive: true });
+	const agentsRoot = join(home, ".agents", "skills");
+	const piRoot = join(home, ".pi", "agent", "skills");
+	const guide = join(agentsRoot, "writing", "docs", "guide");
+	const style = join(piRoot, "writing", "style");
+	const plain = join(agentsRoot, "plain");
+	for (const dir of [guide, style, plain]) mkdirSync(dir, { recursive: true });
 	writeFileSync(
-		join(directory, "SKILL.md"),
-		"---\nname: hidden\ndescription: Local skill\n---\n\nHidden instructions.",
+		join(guide, "SKILL.md"),
+		"---\nname: guide\ndescription: A guide\n---\nGuide body.",
 	);
-	writeFileSync(join(directory, "guide.md"), "Hidden reference.");
+	writeFileSync(join(guide, "example.md"), "Guide example.");
+	writeFileSync(
+		join(style, "SKILL.md"),
+		"---\nname: style\ndescription: A style\n---\nStyle body.",
+	);
+	writeFileSync(
+		join(plain, "SKILL.md"),
+		"---\nname: plain\ndescription: No group\n---\nPlain body.",
+	);
+	const skills = [agentsRoot, piRoot].flatMap(
+		(dir) => loadSkillsFromDir({ dir, source: "user" }).skills,
+	);
+	const read = (command: string) =>
+		runSkills(command, skills, home, piRoot).output;
+	assert.match(
+		read(""),
+		/- plain: No group\n\n# WRITING\n- guide: A guide\n- style: A style/,
+	);
+	assert.doesNotMatch(read("list writing"), /plain/);
+	assert.match(read("read guide"), /^Guide body\./);
+	assert.match(read("read guide example.md"), /^Guide example\./);
 	const index = new SkillIndex();
-	index.updateFromSystemPrompt(
-		loadSkillsFromDir({ dir: root, source: "user" }).skills,
-		home,
-	);
-	const message = createMentionMessage(index, "$hidden");
+	index.updateFromSystemPrompt(skills, home);
+	const message = createMentionMessage(index, "$guide");
 	assert.ok(message);
-	assert.match(message.content, /- guide\.md/);
-	assert.doesNotMatch(message.content, /skills read hidden/);
+	assert.match(message.content, /- example\.md/);
+	assert.doesNotMatch(message.content, /skills read/);
 });
 
 test("appends skill context to one steer or follow-up input and leaves idle input alone", (t) => {
