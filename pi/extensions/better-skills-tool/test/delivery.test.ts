@@ -144,6 +144,32 @@ test("hidden skills are readable by name and reference lookup stays local", asyn
 	);
 });
 
+test("a standalone skill owns only its file, not its siblings", async (t) => {
+	const { index, cwd } = skillsFixture(t);
+	const file = join(cwd, "helper.md");
+	writeFileSync(file, "---\nname: helper\ndescription: Helper\n---\nHelp.");
+	index.updateFromSystemPrompt(
+		loadSkillsFromDir({ dir: cwd, source: "user" }).skills,
+		cwd,
+	);
+	const read = (command: string) =>
+		runSkills(command, index.getLoadedSkills(), cwd);
+	const mention = await createMentionMessage(index, "$helper");
+	assert.equal(mention?.details.skills[0]?.content, "Help.");
+	assert.equal(
+		(await read("read helper")).output,
+		"Help.\n\n---\nSkill paths (1):\n- " + file,
+	);
+	await assert.rejects(
+		() => read("read helper references/guide.md"),
+		/Unknown reference/,
+	);
+	assert.match(
+		(await read("read helper manual/reference.md")).output,
+		/^Manual reference\./,
+	);
+});
+
 test("a deleted skill does not drop sibling mentions", async (t) => {
 	const { index, manual } = skillsFixture(t);
 	rmSync(join(manual, "SKILL.md"));

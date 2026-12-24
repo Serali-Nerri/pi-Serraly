@@ -83,6 +83,19 @@ async function offlineSkillSession(
 	writeSkill(skillRoot, "poteto-mode", true);
 	writeSkill(skillRoot, "other");
 	const discovered = writeSkill(join(root, "contributed"), "discovered");
+	const team = join(cwd, ".agents", "skills", "team");
+	if (cli === "watch") {
+		writeSkill(join(cwd, ".agents", "skills"), "team");
+		writeFileSync(join(team, ".gitignore"), "SKILL.md\n");
+		writeFileSync(
+			join(team, "helper.md"),
+			"---\nname: helper\ndescription: Helper skill\n---\n",
+		);
+		writeFileSync(
+			join(team, "old.md"),
+			"---\nname: old\ndescription: Old skill\n---\n",
+		);
+	}
 	if (cli) {
 		const argv = process.argv;
 		process.argv = [
@@ -272,6 +285,7 @@ async function offlineSkillSession(
 		autocomplete,
 		alpha,
 		skillRoot,
+		team,
 	};
 }
 
@@ -763,7 +777,7 @@ test(
 	"the standard CLI refreshes changed sources and reports new visible names once",
 	{ timeout: 20_000 },
 	async (t) => {
-		const { session, requests, autocomplete, errors, skillRoot } =
+		const { session, requests, autocomplete, errors, skillRoot, team } =
 			await offlineSkillSession(t, { cli: "watch" });
 		const notices = () =>
 			session.messages.flatMap((m) =>
@@ -773,6 +787,16 @@ test(
 			);
 		await session.prompt("baseline");
 		assert.deepEqual(notices(), []);
+		assert.match(requests[0]?.systemPrompt ?? "", /Old skill/);
+		rmSync(join(team, "old.md"));
+		writeFileSync(
+			join(team, "new.md"),
+			"---\nname: new\ndescription: New skill\n---\n",
+		);
+		writeFileSync(
+			join(team, "..", "top.md"),
+			"---\nname: top\ndescription: Not a skill\n---\n",
+		);
 		writeSkill(skillRoot, "late");
 		writeSkill(skillRoot, "hidden", true);
 		writeSkill(skillRoot, "excluded");
@@ -793,6 +817,9 @@ test(
 			assert.fail("skill membership did not update: " + name);
 		}
 		await waitFor("late", true);
+		await waitFor("new", true);
+		await waitFor("helper", true);
+		await waitFor("old", false);
 		await waitFor("hidden", true);
 		assert.equal(
 			await autocomplete.getSuggestions(["$excluded"], 0, 9, options),
@@ -804,12 +831,12 @@ test(
 			/Instructions for hidden/,
 		);
 		assert.doesNotMatch(requests.at(-1)?.systemPrompt ?? "", /Fixture late/);
-		assert.deepEqual(notices(), ["New skills: late"]);
+		assert.deepEqual(notices(), ["New skills: late, new"]);
 		writeSkill(skillRoot, "late");
 		rmSync(join(skillRoot, "alpha"), { recursive: true });
 		await waitFor("alpha", false);
 		await session.prompt("next");
-		assert.deepEqual(notices(), ["New skills: late"]);
+		assert.deepEqual(notices(), ["New skills: late, new"]);
 		assert.deepEqual(errors, []);
 	},
 );

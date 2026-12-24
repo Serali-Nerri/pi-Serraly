@@ -14,6 +14,8 @@ Better Skills uses all skills Pi loads, including those in `~/.agents/skills/`. 
 
 In the standard interactive Pi CLI, file changes under the automatic skill roots refresh the tool, mentions and picker. Project roots are watched only in trusted projects. Pi's selected skills take precedence over new names. A new visible name is announced once on the next turn of that branch, without changing the standing catalog or starting a turn. Hidden skills, edits and removals do not trigger announcements.
 
+Pi loads standalone `.md` skills directly under its own skill roots, but only in subdirectories of `.agents/skills/`. The watcher follows that distinction. For standalone skills below a linked folder or an ancestor with `.gitignore`, `.ignore` or `.fdignore` inside `.agents/skills/`, use `/reload` so Pi applies the original discovery rules.
+
 Use `/reload` to refresh the standing catalog, configured packages or explicit paths, or when filesystem notifications are unavailable. The watcher and notices stay off under `--no-skills` (`-ns`), in SDK sessions and with custom launchers.
 
 ## Mention skills
@@ -32,7 +34,7 @@ While Pi is responding, Better Skills appends the skill context to your steering
 
 ## Skill mode
 
-Run `/skill-mode` to open a searchable picker, `/skill-mode <name>` to pin a loaded skill directly, or `/skill-mode off` to turn it off. Both `$name` and `/skill-mode` accept skills marked `disable-model-invocation: true`. Both load the path to `SKILL.md` and its body without frontmatter. If the skill has other files, `Skill files` lists their relative paths even when the body is empty.
+Run `/skill-mode` to open a searchable picker, `/skill-mode <name>` to pin a loaded skill directly, or `/skill-mode off` to turn it off. Both `$name` and `/skill-mode` accept skills marked `disable-model-invocation: true`. Both load the skill file's path and its body without frontmatter. If the skill has other files, `Skill files` lists their relative paths even when the body is empty.
 
 The pinned instructions apply on every turn of the current session branch and survive compaction. Branches inherit the mode at their fork point, and changing it on one branch leaves other branches unchanged. The footer shows `mode: <name>` for the active mode and flags it if the skill is missing.
 
@@ -63,6 +65,8 @@ Each page fits in 48 KiB, including the usage text and continuation command. To 
 `disable-model-invocation: true` hides a skill from the catalog and `list`. The model can still read the skill or its references by exact name without a prior mention.
 
 `read <name>` returns the instructions and package paths. If you request only Markdown references, the tool returns their contents and source paths without the skill body. A short reference name matches `references/` first, then other Markdown files in the same skill.
+
+A standalone skill such as `helper.md` lists only its own path. To include references or other files, put the instructions in `helper/SKILL.md` and the files under `helper/`.
 
 `read guide references/style.md` looks only in `guide`, even if another skill is named `references`. Name the other skill explicitly to read its files, as in `read guide communication/references/style.md`. Separate independent commands with `;`.
 

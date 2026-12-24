@@ -25,6 +25,8 @@ Pass a `command` string to the tool:
 - `read guide references/style.md` reads only that file in `guide`. Use `read guide other/references/style.md` to target another skill or separate commands with `;`.
 - Each page fits in 48 KiB. Use the continuation command printed at the end of a partial page, including `--offset`.
 
+A standalone skill such as `helper.md` lists only its own path. To include references or other files, put the instructions in `helper/SKILL.md` and the files under `helper/`.
+
 `disable-model-invocation: true` hides a skill from the catalog and lists, not from exact-name reads. Roam must still offer that skill to the conversation. You do not have to mention it first.
 
 See [UPSTREAM.md](../../../UPSTREAM.md#工作区包) and [local differences](CHANGELOG.local.md).

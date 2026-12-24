@@ -1,6 +1,6 @@
-import { isWithin } from "../shared/skill-files.js";
-import { basename, dirname } from "node:path";
+import { dirname } from "node:path";
 import type { ExtensionAPI, Skill } from "@earendil-works/pi-coding-agent";
+import type { SourceUpdate } from "../live-skills.js";
 import {
 	type CatalogSkill,
 	categorizeSkills,
@@ -8,7 +8,7 @@ import {
 } from "../discovery.js";
 
 export class SkillIndex {
-	private sources: ReadonlyMap<string, readonly Skill[]> = new Map();
+	private sources: readonly SourceUpdate[] = [];
 	private initial: readonly Skill[] = [];
 	private loadedSkills: readonly Skill[] = [];
 	private readonly byName = new Map<string, CatalogSkill>();
@@ -17,7 +17,7 @@ export class SkillIndex {
 		| undefined;
 
 	refreshFromHost(pi: Pick<ExtensionAPI, "getCommands">, cwd: string): void {
-		this.sources = new Map();
+		this.sources = [];
 		this.initial = [];
 		this.loadedSkills = [];
 		this.host = { pi, cwd };
@@ -31,10 +31,7 @@ export class SkillIndex {
 		this.replaceMentions(this.loadedSkills, cwd);
 	}
 
-	updateSources(
-		sources: ReadonlyMap<string, readonly Skill[]>,
-		cwd: string,
-	): void {
+	updateSources(sources: readonly SourceUpdate[], cwd: string): void {
 		this.sources = sources;
 		if (this.host) {
 			delete this.host.key;
@@ -48,12 +45,11 @@ export class SkillIndex {
 	private withChanges<T extends LoadedSkill>(
 		initial: readonly T[],
 	): (T | Skill)[] {
-		if (!this.sources.size) return [...initial];
-		const changedRoots = [...this.sources.keys()];
+		if (!this.sources.length) return [...initial];
 		// Preserve Pi's winners (including explicit paths) ahead of new names.
 		const byName = new Map<string, T | Skill>();
 		const byPath = new Map<string, Skill>();
-		for (const skills of this.sources.values()) {
+		for (const { skills } of this.sources) {
 			for (const skill of skills) byPath.set(skill.filePath, skill);
 		}
 		for (const skill of initial) {
@@ -61,13 +57,7 @@ export class SkillIndex {
 			if (
 				!replacement &&
 				skill.sourceInfo?.source === "auto" &&
-				// Pi's directory loader covers SKILL.md packages and top-level Markdown files.
-				changedRoots.some(
-					(root) =>
-						root === skill.baseDir ||
-						(basename(skill.filePath) === "SKILL.md" &&
-							isWithin(root, skill.filePath)),
-				)
+				this.sources.some((source) => source.covers(skill.filePath))
 			)
 				continue;
 			const current = replacement ?? skill;

@@ -1,4 +1,10 @@
-import { existsSync, realpathSync, watch, type FSWatcher } from "node:fs";
+import {
+	existsSync,
+	readdirSync,
+	realpathSync,
+	watch,
+	type FSWatcher,
+} from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, matchesGlob, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +18,7 @@ import {
 	type ExtensionContext,
 	type Skill,
 } from "@earendil-works/pi-coding-agent";
+import { isWithin } from "./shared/skill-files.js";
 
 interface Source {
 	root: string;
@@ -100,10 +107,58 @@ function enabled(skill: Skill, { root, agents, filters }: Source) {
 	return included || !excluded;
 }
 
+export interface SourceUpdate {
+	readonly skills: Skill[];
+	covers(path: string): boolean;
+}
+
+function loadSource(source: Source): SourceUpdate {
+	const { root, scope, agents } = source;
+	const { skills } = loadSkillsFromDir({ dir: root, source: scope });
+	const deferred: string[] = [];
+
+	// Pi's directory loader accepts loose Markdown only in the directory passed to it.
+	// .agents accepts it below the root instead, stopping at each SKILL.md package.
+	function visit(dir: string) {
+		const entries = readdirSync(dir, { withFileTypes: true });
+		const hasIgnoreFile = entries.some((entry) =>
+			[".gitignore", ".ignore", ".fdignore"].includes(entry.name),
+		);
+		if (!hasIgnoreFile && entries.some((entry) => entry.name === "SKILL.md"))
+			return;
+		if (dir !== root && entries.some((entry) => entry.name.endsWith(".md"))) {
+			const loaded = loadSkillsFromDir({ dir, source: scope });
+			for (const skill of loaded.skills) {
+				if (skill.baseDir !== dir) continue;
+				if (basename(skill.filePath) === "SKILL.md") return;
+				skills.push(skill);
+			}
+		}
+		// A new loader below here would lose Pi's inherited ignore rules.
+		for (const entry of entries) {
+			if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+			const path = join(dir, entry.name);
+			if (entry.isDirectory() && !hasIgnoreFile) visit(path);
+			else if (entry.isDirectory() || entry.isSymbolicLink())
+				deferred.push(path);
+		}
+	}
+	if (agents && existsSync(root)) visit(root);
+	return {
+		skills: skills.filter((skill) => enabled(skill, source)),
+		covers(path) {
+			if (!isWithin(root, path)) return false;
+			if (basename(path) === "SKILL.md") return true;
+			const parent = dirname(path);
+			return !deferred.some((dir) => isWithin(dir, parent));
+		},
+	};
+}
+
 /** Watch only automatic sources. Configured packages and explicit paths stay with Pi until /reload. */
 export function watchSkillSources(
 	ctx: ExtensionContext,
-	update: (sources: ReadonlyMap<string, readonly Skill[]>) => void,
+	update: (sources: SourceUpdate[]) => void,
 ) {
 	if (
 		ctx.mode !== "tui" ||
@@ -114,7 +169,7 @@ export function watchSkillSources(
 	const sources = sourcesFor(ctx);
 	const watchers = new Map<Source, FSWatcher>();
 	const dirty = new Set<Source>();
-	const changed = new Map<string, readonly Skill[]>();
+	const changed = new Map<Source, SourceUpdate>();
 	let timer: NodeJS.Timeout | undefined;
 
 	function flush() {
@@ -123,25 +178,13 @@ export function watchSkillSources(
 		for (const source of dirty) {
 			observe(source);
 			try {
-				const { skills } = loadSkillsFromDir({
-					dir: source.root,
-					source: source.scope,
-				});
-				changed.set(
-					source.root,
-					skills.filter((skill) => enabled(skill, source)),
-				);
+				changed.set(source, loadSource(source));
 			} catch {
 				// Keep the last successful result. Manual /reload remains available.
 			}
 		}
 		dirty.clear();
-		const ordered = new Map<string, readonly Skill[]>();
-		for (const { root } of sources) {
-			const skills = changed.get(root);
-			if (skills) ordered.set(root, skills);
-		}
-		update(ordered);
+		update(sources.flatMap((source) => changed.get(source) ?? []));
 	}
 
 	function observe(source: Source) {

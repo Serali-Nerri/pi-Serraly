@@ -28,11 +28,17 @@ export async function inventory(
 ) {
 	const existing = cache.get(skill);
 	if (existing) return existing;
-	const root = await files.canonical(skill.directory);
-	const referencesRoot = await files.join(skill.directory, "references");
 	const paths: string[] = [];
 	const byQualified = new Map<string, ReferenceEntry>();
 	const byShort = new Map<string, ReferenceEntry>();
+	const result = { paths, byQualified, byShort };
+	if (relative(skill.directory, skill.path) !== "SKILL.md") {
+		paths.push(skill.path);
+		cache.set(skill, result);
+		return result;
+	}
+	const root = await files.canonical(skill.directory);
+	const referencesRoot = await files.join(skill.directory, "references");
 	const visited = new Set<string>();
 	async function visit(
 		directory: string,
@@ -78,7 +84,6 @@ export async function inventory(
 	paths.sort((a, b) =>
 		a === skill.path ? -1 : b === skill.path ? 1 : a.localeCompare(b),
 	);
-	const result = { paths, byQualified, byShort };
 	cache.set(skill, result);
 	return result;
 }

@@ -49,7 +49,7 @@ export async function nativeCatalog(
 	if (!content || /&(?!(?:amp|lt|gt|quot|apos);)/.test(content))
 		return undefined;
 
-	const home = await env.absolutePath("~", context);
+	const home = await env.canonicalPath("~", context);
 	if (!home.ok) return undefined;
 	const roots = [
 		appendedPath(home.value, ".config/pi/skills"),
