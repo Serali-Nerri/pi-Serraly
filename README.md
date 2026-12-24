@@ -26,7 +26,7 @@
 | [@thelya/pi-schedule](pi/extensions/schedule/README.md) | 当前会话的计时器、cron 通知与 `/tasks` |
 | [@howaboua/pi-suggestions](https://www.npmjs.com/package/@howaboua/pi-suggestions/v/0.0.7) | 空输入框的下一条消息草稿；默认开启，`/suggestions` 可关闭 |
 
-**升级前注意**：Suggestions 在未配置时会使用额外的模型额度；Codex Provider 默认会在 Pi 运行期间兑换即将到期的 Reset Credits。详见[升级与默认值](docs/development.md#升级与默认值)，包括旧 Notebook 迁移、请求内容和关闭入口。新版本发布前可在[独立安装工作区](docs/development.md#本地安装工作区)准备本地包。
+**升级前注意**：旧版 Imagegen 和 Suggestions 用户先看[换包和配置迁移](docs/development.md#旧版终端扩展迁移)，`pi update` 不会更换包名。Suggestions 在未配置时会使用额外的模型额度；Codex Provider 默认会在 Pi 运行期间兑换即将到期的 Reset Credits。详见[升级与默认值](docs/development.md#升级与默认值)，包括旧 Notebook 迁移、请求内容和关闭入口。新版本发布前可在[独立安装工作区](docs/development.md#本地安装工作区)准备本地包。
 
 ### 可选扩展
 

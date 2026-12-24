@@ -121,6 +121,7 @@
     "web-tree-sitter": "0.27.3"
   },
   "optionalDependencies": {
+    "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@6.1.0",
     "psychoscript": "0.20.0"
   },
   "engines": {

@@ -31,14 +31,44 @@ interface ExtensionToolsRequest {
 	add(provider: CodeModeExtensionToolProvider, active: boolean): void;
 }
 
+type OfferTools = (request: ExtensionToolsRequest) => void;
+
+// One extension can register independent providers (for example, Notes and Board).
+const subscriptions = new WeakMap<
+	ExtensionAPI,
+	{
+		providers: Set<OfferTools>;
+		stop: () => void;
+	}
+>();
+
+function subscribe(pi: ExtensionAPI, offer: OfferTools) {
+	let subscription = subscriptions.get(pi);
+	if (!subscription) {
+		const providers = new Set<OfferTools>();
+		const stop = pi.events.on(EXTENSION_TOOLS_CHANNEL, (request) => {
+			if (!isExtensionToolsRequest(request)) return;
+			for (const provide of providers) provide(request);
+		});
+		subscription = { providers, stop };
+		subscriptions.set(pi, subscription);
+	}
+	const { providers, stop } = subscription;
+	providers.add(offer);
+	return () => {
+		if (!providers.delete(offer) || providers.size) return;
+		subscriptions.delete(pi);
+		stop();
+	};
+}
+
 export function registerCodeModeExtensionTools(
 	pi: ExtensionAPI,
 	provider: CodeModeExtensionToolProvider,
 	options: CodeModeExtensionToolRegistrationOptions = {},
 ): CodeModeExtensionToolRegistration {
 	let active = options.isActive === undefined;
-	const stopProvider = pi.events.on(EXTENSION_TOOLS_CHANNEL, (value) => {
-		if (!isExtensionToolsRequest(value)) return;
+	const stopProvider = subscribe(pi, (value) => {
 		if (value.refreshGates) active = options.isActive?.(value.context) ?? true;
 		value.add(provider, active);
 	});

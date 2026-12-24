@@ -61,7 +61,7 @@ pi-session-recap 无需构建，运行 `bun run check -- --package pi-session-re
 
 整合包在发布时将九个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。整合包的 8 个上游扩展、独立可选的 MCP 和 Web Run、15 个上游 Roam 插件及两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
 
-上游 Ask、Imagegen、Google Interactions、Reactions、MCP 和 Web Run 声明的可选 PCC peer 是 `@howaboua/pi-codex-conversion`。根工作区和整合包用 npm 别名将该导入指向 `@thelya/pi-codex-conversion`，不额外登记扩展。更新工作区包版本时，同步内部 `devDependencies` 中的精确版本；更新 Conversion 时也同步两份清单的 `optionalDependencies` 别名。
+上游 Ask、Imagegen、Google Interactions、Reactions、MCP 和 Web Run 声明的可选 PCC peer 是 `@howaboua/pi-codex-conversion`。根工作区、终端整合包和独立 PCC 包都用 `optionalDependencies` 的 npm 别名把该导入指向同版 `@thelya/pi-codex-conversion`。这是给扩展解析公共接口用的，不要把别名再登记一次。更新 Conversion 版本时，同步三份清单的别名和内部 `devDependencies` 的精确版本。验收时在仓库外分别验证逐包和整合包安装，避免根目录的别名掩盖遗漏。
 
 先运行 `npm run verify` 和 `bun run sync:audit`。在本地离线试打包（需要 `tar`）：
 
@@ -75,7 +75,7 @@ npm run publish:npm -- --dry-run --skip-registry-check
 
 发布仅使用 GitHub Actions OIDC 进行 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers)：工作流授予 `id-token: write`，无需配置 npm 发布 token secret，也不为 `actions/setup-node` 设置 `registry-url`。在 npmjs.com 上为每个包分别配置 GitHub Actions Trusted Publisher，填写本仓库的所有者和仓库名，工作流文件名填 `release.yml`。从公开仓库发布公开 npm 包时，npm 自动生成 provenance，无需传 `--provenance`。
 
-包发布后可用 `pi install npm:@thelya/pi-codex-conversion` 等命令逐包登记，或选择 `pi install npm:@thelya/pi-extensions`，两种方式不要混用同一个扩展。`@thelya/pi-pstack` 仅提供技能，需单独登记。已登记的 npm 包用 `pi update` 更新；从本地路径迁移时先备份设置及资源过滤，移除旧的登记，再安装 npm 包并恢复过滤。未发布的源码可继续用下述本地流程。
+包发布后可用 `pi install npm:@thelya/pi-codex-conversion` 等命令逐包登记，或选择 `pi install npm:@thelya/pi-extensions`，两种方式不要混用同一个扩展。`@thelya/pi-pstack` 仅提供技能，需单独登记。同名 npm 包用 `pi update` 更新，换名的包见[旧版终端扩展迁移](#旧版终端扩展迁移)；从本地路径迁移时先备份设置及资源过滤，移除旧的登记，再安装 npm 包并恢复过滤。未发布的源码可继续用下述本地流程。
 
 ## 本地安装工作区
 
@@ -148,9 +148,25 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 
 在运行中的 Pi Roam 上使用[插件清单](../roam/README.md)所列的独立 npm 来源；不要用 `pi install` 或终端整合包注册。源码包发布前，可从已构建的完整安装工作区用 `bun pm pack --ignore-scripts --destination <暂存目录>` 在相应插件目录生成 tarball。解到独立的部署目录后，在该目录用 `bun install --production --omit peer --ignore-scripts --linker hoisted` 准备运行依赖；不要把开发目录的 `node_modules` 软链接带过去。通过 `pi-roam plugin check <目录>` 后，获授权才可执行 `pi-roam plugin install <目录>`。目录来源的依赖由使用者维护，SDK 和 React 由宿主提供。升级前先核对 `pi-roam plugin sources`，避免为同一运行时名称添加两个来源。
 
+## 旧版终端扩展迁移
+
+`pi update` 不会把 `@thelya` 自动换成 `@howaboua`。先用 `pi list` 确认来源和登记范围，备份相应的设置文件、资源过滤和 Pi 代理目录中的 `imagegen.json`（如有），确认可恢复。只迁移原来启用的包。
+
+- 旧版 Imagegen 若设置过 `api.provider`、`api.baseUrl` 或自定义 `api.model`，即使选择 Codex，新包也可能在注册 `/imagegen` 前拒绝加载。保留备份，把不兼容的 `imagegen.json` 移出代理目录。重启后用 `/imagegen` 重新选择访问方式和模型，确认计费方式后再使用。不要把旧网关字段复制回来。
+- 下例适用于全局逐包登记。卸载时用 `pi list` 中的旧来源，项目范围用相同范围的命令。若只用了整合包，更新整合包即可，不另装成员。Suggestions 要在其他会写入会话的扩展之后加载。
+
+```sh
+pi remove npm:@thelya/pi-codex-imagegen
+pi remove npm:@thelya/pi-suggestions
+pi install npm:@howaboua/pi-codex-imagegen@0.0.22
+pi install npm:@howaboua/pi-suggestions@0.0.7
+```
+
+用 `pi config` 恢复资源过滤，完整重启后核对 `pi list`，确保没有新旧来源并存。回滚时恢复原登记、版本、资源过滤和配置备份。
+
 ## 升级与默认值
 
-- **PCC 5.x → 6.1**：见[迁移说明](../pi/extensions/codex-conversion/README.md#upgrading-from-5x)。统一为 Cells 和项目级 PCC Notebook，不再选择 TS Notebook 等模式；支持的环境默认开启 Notebook。旧笔记本不再载入，也不删除。`/notebook convert` 仅生成待确认的迁移提示。`view_media` 替代 `view_image`、`read_audio`，按模型能力和格式准备 `ffmpeg`；`/persistent` 需手动开启。继续使用加密 Codex V2 检查点的会话须启用 Codex Provider。
+- **PCC 5.x → 6.1**：见[迁移说明](../pi/extensions/codex-conversion/README.md#upgrading-from-5x)。统一为 Cells 和项目级 PCC Notebook，不再选择 TS Notebook 等模式；支持的环境默认开启 Notebook。旧笔记本不再载入，也不删除。`/notebook convert` 仅生成待确认的迁移提示。使用过旧 Psychoscript profile 的项目，升级前记下原名，运行 `/notebook convert 原名`，大小写要一致。`view_media` 替代 `view_image`、`read_audio`，按模型能力和格式准备 `ffmpeg`；`/persistent` 需手动开启。继续使用加密 Codex V2 检查点的会话须启用 Codex Provider。
 - **Codex Provider**：未设置时开启智能预热，V2 压缩保留 16K 用户消息。Pi 运行时，Reset Credits 默认在到期前 15 分钟自动兑换，即使仍有额度；可在 `/openai-codex` 修改或关闭。
 - **Google Interactions**：使用 Google AI Studio 密钥或 `/login google-ai-ultra`，支持的 Gemini Interactions 模型通过 `attach_media` 读取原始媒体，接替 PCC 的 `view_media`。`/google-usage` 查看 Ultra 用量。普通 Google 模型和 Vertex AI 不因此切换接口。
 - **Imagegen**：不再维护本地网关和自定义模型逻辑。Pi 的 `/imagegen` 可选择默认 Codex OAuth 或独立计费的 OpenAI API，Roam 在插件设置选择。聊天 Provider 的扩展增强不表示图片请求也走同一路线；两种认证不自动互相回退。Pi 自定义地址使用 HTTPS，不含凭据、查询或片段。

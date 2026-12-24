@@ -286,6 +286,7 @@ export async function checkManifestAlignment({
 	for (const [path, manifest] of [
 		["package.json", rootManifest],
 		["pi/bundles/extensions/package.json", aggregate],
+		["pi/extensions/codex-conversion/package.json", conversion],
 	]) {
 		if (manifest.optionalDependencies?.[legacyConversion] !== alias)
 			throw new Error(
