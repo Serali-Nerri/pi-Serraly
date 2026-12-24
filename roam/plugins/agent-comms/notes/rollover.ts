@@ -253,7 +253,8 @@ export function automaticRollover(
 			const id = api.conversationId;
 			const conv = await conversation(id, ctx);
 			if (!conv) return { kind: "decline" };
-			const cut = (guidance?: string) =>
+			const handoff = handoffText("compact", instructions);
+			const cut = () =>
 				conv.commit(async (tx) => {
 					const window = await ensureWindow(tx, id, api.now());
 					const catalog = await tx.doc(NotesState, id);
@@ -264,7 +265,7 @@ export function automaticRollover(
 						return {
 							working: true,
 							summary: (await freshForRequest(tx, id, window, catalog))
-								? handoffText("compact", guidance)
+								? handoff
 								: undefined,
 						};
 					const tail = await rolloverMessages(
@@ -277,10 +278,10 @@ export function automaticRollover(
 					if (tail) await keepOnlyTail(tx, id, firstKept, tail);
 					return {
 						working: false,
-						summary: tail && handoffText("compact", guidance),
+						summary: tail && handoff,
 					};
 				}, ctx);
-			let { summary, working } = await cut(instructions);
+			let { summary, working } = await cut();
 			if (!summary && !working) {
 				await requestCheckpoint(conv, api.taskId, instructions, ctx);
 				summary = (await cut()).summary;

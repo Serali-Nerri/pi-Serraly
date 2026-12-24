@@ -18,7 +18,7 @@ After an eligible answer, Roam schedules an idle check. It resets only if the an
 
 Open **Notes** from the session's **+** menu to read, edit and comment on them. A small icon beside a reply shows that the agent saved a note there.
 
-With normal compaction off, `/compact` uses an eligible checkpoint and the configured tail. If needed while idle, it asks the agent for a checkpoint first. Turn on **Normal compaction** if you'd rather have Roam's own summaries.
+With normal compaction off, `/compact` uses an eligible checkpoint and the configured tail. If needed while idle, it asks the agent for a checkpoint first. In either case, the handoff includes any instructions you add after `/compact`. Turn on **Normal compaction** if you'd rather have Roam's own summaries.
 
 Subagents can read each other's notes and history. They can only write their own.
 
