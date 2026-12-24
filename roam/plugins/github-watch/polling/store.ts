@@ -107,10 +107,10 @@ export function serveStore(host: RoamFacetHost) {
 		const watches = docs.at(key);
 		const running = new Map<string, AbortController>();
 		return {
-			dashboard: async ({ settings, session, canControl }) => ({
+			dashboard: async ({ session, canControl }) => ({
 				canControl,
 				watches: watches.value.items
-					.filter((w) => w.settings === settings && w.session === session)
+					.filter((w) => w.session === session)
 					.map(row),
 			}),
 			control: async ({ settings, session, id, action }, ctx) => {
@@ -119,11 +119,10 @@ export function serveStore(host: RoamFacetHost) {
 					key,
 					(draft) => {
 						const index = draft.items.findIndex(
-							(w) =>
-								w.id === id && w.settings === settings && w.session === session,
+							(w) => w.id === id && w.session === session,
 						);
 						const w = draft.items[index];
-						if (!w) return;
+						if (!w || (action !== "cancel" && w.settings !== settings)) return;
 						if (action === "cancel") draft.items.splice(index, 1);
 						else if (action === "pause") {
 							if (paused(w)) return;
@@ -259,12 +258,19 @@ export function serveStore(host: RoamFacetHost) {
 				await docs.change(
 					key,
 					(draft) => {
+						const exact =
+							thread !== undefined &&
+							draft.items.some(
+								(w) => matches(w, input) && w.target.url === thread,
+							);
 						draft.items = draft.items.filter((w) => {
-							if (
-								!matches(w, input) ||
-								(thread !== undefined && !sameTarget(w, input.host, thread))
-							)
-								return true;
+							if (!matches(w, input)) return true;
+							if (thread !== undefined) {
+								const selected = exact
+									? w.target.url === thread
+									: sameTarget(w, input.host, thread);
+								if (!selected) return true;
+							}
 							ids.push(w.id);
 							return false;
 						});

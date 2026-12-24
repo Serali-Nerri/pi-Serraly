@@ -446,6 +446,20 @@ test(
 			error: "ghp_secret",
 		};
 		await previous.put(row, ctx);
+		const who = { session: "other", conversation: ROOT_CONVERSATION };
+		const host = "ghe.example.com";
+		const url = "https://ghe.example.com/org/repo/pull/1";
+		await previous.put({ ...row, ...who, id: "public" }, ctx);
+		await previous.put(
+			{
+				...row,
+				...who,
+				id: "enterprise",
+				host,
+				target: { ...row.target, url },
+			},
+			ctx,
+		);
 		cpSync(plugin, fixture, {
 			recursive: true,
 			filter: (path) => !/(?:^|[\\/])(?:node_modules|test)$/.test(path),
@@ -462,6 +476,27 @@ test(
 		assert.equal(watch.pending, false);
 		assert.equal(watch.paused, true);
 		assert.doesNotMatch(watch.error, /secret/);
+		await t.test(
+			"a host change and a settings override preserve scoped cancellation",
+			async () => {
+				await store.cancel({ ...who, host, thread: row.target.url }, ctx);
+				const scope = { session: who.session, settings: "override" };
+				const dashboard = await store.dashboard(
+					{ ...scope, canControl: true },
+					ctx,
+				);
+				assert.deepEqual(
+					dashboard.watches.map((w) => w.url),
+					[url],
+				);
+				const control = (id, action) =>
+					store.control({ ...scope, id, action }, ctx);
+				assert.equal(await control(row.id, "cancel"), false);
+				assert.equal(await control("enterprise", "resume"), false);
+				assert.equal(await control("enterprise", "cancel"), true);
+				assert.deepEqual(await store.status(who, ctx), []);
+			},
+		);
 		assert.equal(await store.removeSession({ session: row.session }, ctx), 1);
 		assert.equal(await store.removeSession({ session: row.session }, ctx), 0);
 		assert.deepEqual(server.errors, []);
