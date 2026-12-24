@@ -1,0 +1,478 @@
+/* Theme-respecting styles for howaboua.comms Notes and Swarm panes using Elanor semantic tokens. */
+
+.pane {
+	font: var(--semantic-typography-ui-secondary);
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	container-type: inline-size;
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+}
+
+/* Browsers give form controls their own font. */
+:where(.pane) :is(button, input, select, textarea) {
+	font: inherit;
+}
+.markdown :not(pre, code, pre *, code *) {
+	font-family: inherit;
+}
+
+.header {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+}
+
+.headerTitle {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.headerMeta {
+	font: var(--semantic-typography-ui-tertiary);
+	color: var(--semantic-color-text-secondary);
+	white-space: nowrap;
+}
+
+.spacer {
+	flex: 1 1 auto;
+}
+
+.liveBadge {
+	font: var(--semantic-typography-ui-tertiary);
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-weight: 500;
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+}
+
+.dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	display: inline-block;
+	flex: 0 0 auto;
+}
+
+.dotWorking {
+	background: var(--semantic-color-border-positive);
+}
+
+.dotBlocked {
+	background: var(--semantic-color-border-warning);
+}
+
+.dotWaiting {
+	border: 1.5px solid var(--semantic-color-text-secondary);
+	background: transparent;
+}
+
+.dotKilled {
+	background: var(--semantic-color-text-secondary);
+	opacity: 0.45;
+}
+
+.dotFailed {
+	background: var(--semantic-color-icon-negative);
+}
+
+.tabs {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0 12px;
+	border-bottom: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+}
+
+.tab {
+	font: var(--semantic-typography-ui-tertiary);
+	appearance: none;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	padding: 8px 10px;
+	font-weight: 500;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.tab:hover {
+	color: var(--semantic-color-text-primary);
+}
+
+.tabActive {
+	color: var(--semantic-color-text-primary);
+	border-bottom-color: var(--semantic-color-text-primary);
+}
+
+.tabBadge {
+	font: var(--semantic-typography-ui-tertiary);
+	min-width: 16px;
+	height: 16px;
+	padding: 0 5px;
+	border-radius: 999px;
+	line-height: 16px;
+	text-align: center;
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+}
+
+.tabBadgeAlert {
+	background: var(--semantic-color-border-warning);
+	color: var(--semantic-color-text-primary);
+}
+
+.scrollBody {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	padding: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.notesLayout {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: minmax(150px, 210px) 1fr;
+}
+@container (inline-size < 34rem) {
+	.notesLayout {
+		grid-template-columns: 1fr;
+		grid-template-rows: auto 1fr;
+	}
+	.notesTree {
+		max-block-size: 16rem;
+		border-right: 0;
+		border-bottom: 1px solid var(--semantic-color-border-secondary);
+	}
+}
+
+.notesTree {
+	border-right: 1px solid var(--semantic-color-border-secondary);
+	overflow: auto;
+	padding: 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.treeFolder {
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 600;
+	color: var(--semantic-color-text-secondary);
+	padding: 4px 6px 2px;
+}
+
+.treeItem {
+	font: var(--semantic-typography-ui-tertiary);
+	appearance: none;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	text-align: left;
+	padding: 5px 8px;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	width: 100%;
+}
+
+.treeItem:hover {
+	background: var(--semantic-color-background-fill-ghost-hover);
+}
+
+.treeItemActive {
+	background: var(--semantic-color-background-fill-ghost-active);
+	font-weight: 600;
+}
+
+.notesViewer {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	padding: 12px 16px;
+	gap: 10px;
+}
+
+.searchInput {
+	font: var(--semantic-typography-ui-tertiary);
+	width: 100%;
+	box-sizing: border-box;
+	padding: 5px 8px;
+	border-radius: 6px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+}
+
+.editorArea {
+	font: var(--semantic-typography-ui-tertiary);
+	flex: 1 1 auto;
+	min-height: 240px;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 10px;
+	border-radius: 6px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.commentBox {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.commentQuote {
+	font: var(--semantic-typography-ui-tertiary);
+	color: var(--semantic-color-text-secondary);
+	border-left: 2px solid var(--semantic-color-border-secondary);
+	padding-left: 8px;
+	white-space: pre-wrap;
+}
+
+.card {
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 8px;
+	padding: 10px 12px;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.sectionTitle {
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--semantic-color-text-secondary);
+	margin: 0;
+}
+
+.workstreamRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 0;
+}
+
+.chip {
+	font: var(--semantic-typography-ui-tertiary);
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--semantic-color-background-canvas);
+	border: 1px solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.seqPill {
+	font: var(--semantic-typography-ui-tertiary);
+	appearance: none;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 999px;
+	padding: 0 6px;
+	line-height: 18px;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+	cursor: pointer;
+}
+
+.seqPill:hover {
+	border-color: var(--semantic-color-text-primary);
+}
+
+.mentionPill {
+	display: inline-block;
+	padding: 0 4px;
+	border-radius: 4px;
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+	font-weight: 500;
+}
+
+.postGroup {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 6px 8px;
+	border-left: 2px solid transparent;
+}
+
+.postGroupMention {
+	border-left-color: var(--semantic-color-text-primary);
+}
+
+.postHeader {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.postAuthor {
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 600;
+}
+
+.postTime {
+	font: var(--semantic-typography-ui-tertiary);
+	margin-left: auto;
+	color: var(--semantic-color-text-secondary);
+}
+
+.postBody {
+	white-space: pre-wrap;
+	word-break: break-word;
+	line-height: 1.45;
+}
+
+.postHighlight {
+	background: var(--semantic-color-background-fill-ghost-active);
+	border-radius: 6px;
+}
+
+.composerRow {
+	display: flex;
+	gap: 6px;
+	padding: 8px 12px;
+	border-top: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+}
+
+.memberRow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--semantic-color-border-secondary);
+}
+
+.memberInfo {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.memberNameLine {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.memberKilled {
+	text-decoration: line-through;
+	opacity: 0.6;
+}
+
+.memberActivity {
+	font: var(--semantic-typography-ui-tertiary);
+	color: var(--semantic-color-text-secondary);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.graphWrap {
+	flex: 1 1 auto;
+	min-height: 260px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.graphToolbar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.graphSvg {
+	width: 100%;
+	height: 300px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 8px;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.replayBar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.scrubber {
+	flex: 1 1 auto;
+}
+
+.emptyState {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 24px;
+	text-align: center;
+	color: var(--semantic-color-text-secondary);
+}
+
+.startForm {
+	width: 100%;
+	max-width: 340px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	text-align: left;
+}
+
+.rowActions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}

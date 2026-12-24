@@ -27,15 +27,30 @@ async function checkSyntax(directory) {
 }
 await checkSyntax(join(root, "scripts"));
 await checkSyntax(join(root, "test"));
+await checkSyntax(join(root, "roam/scripts"));
 if (!args.length) {
 	await runIsolated(
 		"bun",
-		["run", "oxfmt", "--check", "scripts/**/*.mjs", "test/**/*.mjs"],
+		[
+			"run",
+			"oxfmt",
+			"--check",
+			"scripts/**/*.mjs",
+			"roam/scripts/**/*.mjs",
+			"shared/**/*.{ts,tsx}",
+			"pi/shared/**/*.ts",
+			"test/**/*.mjs",
+			"roam/tsconfig.base.json",
+			"package.json",
+			".oxfmtrc.json",
+			".oxlintrc.json",
+			"tsconfig.base.json",
+		],
 		{ echo: true },
 	);
 	await runIsolated(
 		"bun",
-		["run", "oxlint", "--type-aware", "scripts", "test"],
+		["run", "oxlint", "--type-aware", "scripts", "roam/scripts", "test"],
 		{
 			echo: true,
 		},

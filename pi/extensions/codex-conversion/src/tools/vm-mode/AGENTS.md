@@ -1,0 +1,12 @@
+- One `node:vm` context/worker per conversation. No shared VM, project heap, lock, snapshot or disk image.
+- Guest-visible objects/functions/accessors from guest realm. Host callback private in prelude closure; primitives only across it, including error data. Construct guest errors. Host functions/errors expose worker `Function` despite disabled guest string generation.
+- No top-level `await`: unchanged. Awaited cell: one module, cell-wide `let`/`const`/`class`, normal closures across awaits. Publish each declarator after initialiser, before next. Later rejection keeps earlier value; throw before init never publishes. No `const` weakening, dead-zone getter or split evaluator.
+- Reject lexical redeclaration/same-cell conflicts before effects. Predeclare `var`; bare redeclaration preserves value, awaited branch uses outer binding. Block lexicals stay local.
+- Binding inventory records native script declarations after compilation and enumerates live guest globals. Include partial failures; never execute guest getters, retain values or scan session history.
+- Failed cell: cancel tools, reject guest promises, flush callbacks before next exec. Don't await host calls. Callbacks cannot emit/invoke tools for later cells.
+- No Node REPL (host loader allows `import("node:fs")`) or `importModuleDynamically`. `tools.<name>` via `CodeModeDelegateRuntime` only. No bare globals, `$`, `edit`, `searchTools`, `describeTool`.
+- Esc cancels delegates and rejects pending guest tools. Drain the cell before reuse; kill the worker if it cannot unwind. No rollback. Stall, memory limit and explicit terminate drop bindings.
+- The bounded JSON store belongs to the conversation, not the worker. Clear only on conversation change or shutdown. Manual and critical-pressure resets replace only idle workers. Sample only with binding inventory using Node old generation, Bun cgroup usage or watchdog RSS. Report resets in the new inventory, not stale binding names. One warning per worker.
+- Hard stop: Node worker, Bun separate process (ignores worker `resourceLimits`). Verify Linux cgroup memory/swap before evaluator; no polling fallback. macOS/Windows RSS watchdog best-effort. IPC/watchdog off evaluator thread.
+- Fallback only: Node < 24, Bun < 1.4 or Psychoscript not installed. No project notebook.
+- `limits.ts`: Node heap/Bun process budgets. `store` caps separate.

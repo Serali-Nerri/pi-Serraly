@@ -1,0 +1,19 @@
+.settingsTabs {
+	min-inline-size: 0;
+	overflow-x: auto;
+}
+.activity {
+	min-width: 0;
+	width: 100%;
+	overflow-wrap: anywhere;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.activity summary {
+	cursor: pointer;
+}
+.activity pre {
+	white-space: pre-wrap;
+	max-height: 18rem;
+	overflow: auto;
+}

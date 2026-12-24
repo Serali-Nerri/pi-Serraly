@@ -7,3 +7,10 @@ test("bundled Pi loads the compiled UI, renders Thinking and releases old frames
 		"test/integration/fixtures/ui-lifetime.mjs",
 	]);
 });
+
+test("published Suggestions accepts drafts only after the final UI timing entry", async () => {
+	await runIsolated(process.execPath, [
+		"--test",
+		"test/integration/fixtures/suggestions.mjs",
+	]);
+});

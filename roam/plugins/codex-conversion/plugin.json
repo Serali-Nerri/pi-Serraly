@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "howaboua.pcc",
+	"version": "0.1.1",
+	"title": "PCC",
+	"description": "Code Mode, Notebook, shell commands, patching, media inspection, reasoning controls and time reminders.",
+	"icon": "code",
+	"requires": ["pi.harness", "pi.sessions", "pi.providers", "pi.transcript"]
+}

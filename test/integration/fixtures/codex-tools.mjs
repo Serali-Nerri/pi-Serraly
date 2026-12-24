@@ -18,12 +18,11 @@ const nestedAdapterTools = [
 	"change_reasoning",
 	"exec_command",
 	"models",
-	"view_image",
+	"view_media",
 	"write_stdin",
 ];
-const mode = process.argv[2];
-const options = JSON.parse(process.argv[3] ?? "{}");
-const expected = options.expected ?? ["exec", "wait"];
+const options = JSON.parse(process.argv[2] ?? "{}");
+const expected = ["exec", "wait"];
 const selectedPiTools = options.selectedPiTools ?? [
 	"read",
 	"bash",
@@ -41,9 +40,8 @@ const expectedActive = [
 	...nestedAdapterTools,
 	...selectedPiTools,
 ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-const expectedAfter = options.expectedAfter ?? expected;
 const expectedActiveAfter = [
-	...expectedAfter,
+	...expected,
 	...nestedAdapterTools.filter((name) => !deselectNestedTools.includes(name)),
 	...selectedPiTools,
 ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -52,19 +50,11 @@ const agentDir = process.env.PI_CODING_AGENT_DIR;
 await mkdir(cwd, { recursive: true });
 const configPath = join(agentDir, "pi-codex-conversion.json");
 let config = JSON.stringify({
-	executionMode: mode,
 	scope: { mode: "all", modelOverrides: {} },
 	tools: { autoReasoning: false },
 	...options.config,
 });
 await writeFile(configPath, config);
-
-// The official Code host is not needed for declaration/lifecycle acceptance.
-// Abort optional prewarming before it can download an executable; the process
-// network guard still rejects any other outbound operation.
-globalThis.fetch = async () => {
-	throw new DOMException("Offline tool declaration fixture", "AbortError");
-};
 
 const eventBus = createEventBus();
 const requests = [];
@@ -106,7 +96,7 @@ try {
 					noThemes: true,
 					noContextFiles: true,
 					additionalExtensionPaths: [
-						join(root, "packages/pi-codex-conversion"),
+						join(root, "pi/extensions/codex-conversion"),
 						join(root, "test/integration/fixtures/codex-tools-extension.mjs"),
 					],
 				},
@@ -154,10 +144,8 @@ try {
 	if (options.switchConfig) {
 		config = JSON.stringify({ ...JSON.parse(config), ...options.switchConfig });
 		await writeFile(configPath, config);
-		await session.reload();
-		await session.setModel(model);
-		assert.deepEqual(session.getActiveToolNames().sort(), expectedActiveAfter);
-	} else if (deselectNestedTools.length > 0) {
+	}
+	if (options.switchConfig || deselectNestedTools.length > 0) {
 		await session.reload();
 		await session.setModel(model);
 		assert.deepEqual(session.getActiveToolNames().sort(), expectedActiveAfter);
@@ -168,7 +156,7 @@ try {
 	);
 	await session.prompt("Continue after loadout synchronization");
 	assert.deepEqual(session.getActiveToolNames().sort(), expectedActiveAfter);
-	assert.deepEqual(requests.at(-1), expectedAfter);
+	assert.deepEqual(requests.at(-1), expected);
 	assert.deepEqual(latestToolkitTools(), expectedToolkitTools);
 	assert.equal(requests.length, 3);
 	assert.deepEqual(errors, []);

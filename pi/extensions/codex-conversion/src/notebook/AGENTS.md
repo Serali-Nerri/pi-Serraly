@@ -1,0 +1,5 @@
+- The project notebook: `.pi/notebook.ts` and `.pi/notebook.json`. Parsing, loading and prompt text live in `shared/codex-conversion/notebook-*.ts`, used by Pi Roam too. Host file access only here.
+- Load only through `notebookIsOn`: setting on, Psychoscript, trusted project. The file runs in every cell session.
+- Loading declares. Host calls under `NOTEBOOK_RUN` fail.
+- List it in the binding notice, never the system prompt. No notebook tool, names, versions or profiles.
+- `conversion.ts` points at old state. Never read, migrate or delete it in code.

@@ -1,0 +1,15 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "howaboua.skills",
+	"version": "0.1.0",
+	"title": "Skills",
+	"description": "Browse a compact catalog of Roam skills, read references on demand and mention skills with $.",
+	"icon": "menu_book",
+	"requires": [
+		"pi.harness",
+		"pi.sessions",
+		"pi.transcript",
+		"pi.prompt",
+		"pi.mentions"
+	]
+}

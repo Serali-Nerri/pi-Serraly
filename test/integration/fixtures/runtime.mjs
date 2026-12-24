@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { basename, join, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -23,7 +23,11 @@ import {
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 
-import { packages, root } from "../../../scripts/lib/workspace.mjs";
+import {
+	isBundlePin,
+	packages,
+	root,
+} from "../../../scripts/lib/workspace.mjs";
 
 async function pathExists(path) {
 	try {
@@ -97,7 +101,7 @@ async function runAcceptance(directory, aggregate) {
 		mkdir(cwd, { recursive: true }),
 		mkdir(agentDir, { recursive: true }),
 	]);
-	// Exercise both opt-in Agent Comms surfaces without changing real user settings.
+	// Exercise explicit Notes and Board settings in an isolated directory.
 	await writeFile(
 		join(agentDir, "pi-agent-comms.json"),
 		JSON.stringify({
@@ -121,7 +125,8 @@ async function runAcceptance(directory, aggregate) {
 	try {
 		const packageEntries = [];
 		for (const entry of await packages(directory)) {
-			if ((entry.name === "pi-extensions") !== aggregate) continue;
+			if (!entry.manifest.pi || (entry.name === "pi-extensions") !== aggregate)
+				continue;
 			packageEntries.push({
 				name: entry.manifest.name,
 				directory: entry.directory,
@@ -129,29 +134,30 @@ async function runAcceptance(directory, aggregate) {
 			});
 		}
 		if (!aggregate) {
+			// Root dependencies also include optional extensions and Roam plugins.
 			const rootManifest = JSON.parse(
 				await readFile(join(directory, "package.json"), "utf8"),
 			);
-			for (const pkgName of Object.keys(rootManifest.dependencies ?? {})) {
-				const logicalDir = join(
-					directory,
-					"node_modules",
-					...pkgName.split("/"),
-				);
+			for (const name of Object.keys(rootManifest.dependencies).filter(
+				isBundlePin,
+			)) {
+				const logicalDir = join(directory, "node_modules", ...name.split("/"));
 				const manifest = JSON.parse(
 					await readFile(join(logicalDir, "package.json"), "utf8"),
 				);
-				if (manifest.pi?.extensions?.length || manifest.pi?.skills?.length) {
-					packageEntries.push({
-						name: manifest.name,
-						directory: logicalDir,
-						realDirectory: await realpath(logicalDir),
-					});
-				}
+				packageEntries.push({
+					name: manifest.name,
+					directory: logicalDir,
+					realDirectory: await realpath(logicalDir),
+				});
 			}
 		}
-		packageEntries.sort((left, right) =>
-			basename(left.directory).localeCompare(basename(right.directory)),
+		// Suggestions snapshots the session leaf after the other settled handlers.
+		packageEntries.sort(
+			(left, right) =>
+				Number(left.name === "@howaboua/pi-suggestions") -
+					Number(right.name === "@howaboua/pi-suggestions") ||
+				left.name.localeCompare(right.name),
 		);
 
 		const authPath = join(agentDir, "auth.json");
@@ -212,6 +218,7 @@ async function runAcceptance(directory, aggregate) {
 				return { path, package: entry?.name };
 			}),
 		);
+		const lastExtension = extensions.at(-1)?.path;
 		extensions.sort((left, right) => left.path.localeCompare(right.path));
 
 		await session.bindExtensions({
@@ -254,11 +261,9 @@ async function runAcceptance(directory, aggregate) {
 		const activeCodeModeTools = codeModeTools.filter((tool) => tool.active);
 		report = {
 			extensions,
-			...(aggregate ? { rawCommands } : {}),
-			tools: aggregate ? [...new Set(rawTools)].sort() : rawTools.sort(),
-			commands: aggregate
-				? [...new Set(rawCommands)].sort()
-				: rawCommands.sort(),
+			lastExtension,
+			tools: rawTools.sort(),
+			commands: rawCommands.sort(),
 			optionalIntegrations: {
 				codeMode: {
 					providers: codeModeProviders.length,

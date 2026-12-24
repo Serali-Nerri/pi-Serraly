@@ -1,6 +1,0 @@
-# Local changes (baseline in repository root `UPSTREAM.md`, [upstream history](./CHANGELOG.md))
-
-- **Settlement and supervision.** Keep native turn settlement, bounded parent-read retries and severity-aware notices to separate failed reads or transport loss from intentional closure. On Windows, an acknowledged close accepts the following socket reset or EOF through the same cleanup path; unacknowledged delivery and cleanup failures still surface.
-- **Helper and monitor lifetimes.** Bound helper attachment admission and shutdown, refresh only affected session monitors and bound saved-session summaries with an entry- and byte-bounded LRU cache. Offline tests (`tests/*.test.mjs`) cover settlement, handoff, notices and helper cleanup.
-- **Optional integrations.** Resolve saved Notes only via the optional Agent Comms peer and direct retained-attachment errors there (`Update Agent Comms and /reload.`). The Core floor stays at 0.1.21.
-- **Packaging.** Publish as `@thelya/pi-shepherdr` with scoped optional workspace peers and unchanged upstream worker protocols and bridge markers. Include `src/remote/shepherdr-peer.mjs` and `src/core/focus-channel-helper.mjs` in `tsconfig.json` even though they load outside the static import graph.

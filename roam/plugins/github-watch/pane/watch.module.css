@@ -1,0 +1,74 @@
+.notice {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+.pane {
+	flex: 1 1 0;
+	min-block-size: 0;
+	min-inline-size: 0;
+	overflow: auto;
+	overflow-wrap: anywhere;
+	padding: var(--semantic-dimension-space-padding-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+.line,
+.facts,
+.target {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.line {
+	flex-wrap: wrap;
+}
+@media (pointer: coarse) {
+	.line button {
+		min-inline-size: 44px;
+		min-block-size: 44px;
+	}
+}
+.target {
+	flex: 1 1 0;
+	min-inline-size: 0;
+}
+.facts,
+.target span {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.toolbar {
+	float: inline-end;
+}
+.repo {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+	margin-block: var(--semantic-dimension-space-padding-medium) 0;
+}
+.row {
+	border-block-start: var(--semantic-dimension-border-width-default) solid
+		var(--semantic-color-border-secondary);
+	margin-block-start: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+}
+.target,
+.facts {
+	flex-wrap: wrap;
+}
+.target a,
+.facts strong {
+	color: var(--semantic-color-text-primary);
+}
+.target a {
+	text-underline-offset: 0.2em;
+}
+.facts {
+	margin-block-start: var(--semantic-dimension-space-gap-x-small);
+	column-gap: var(--semantic-dimension-space-gap-medium);
+}
+.facts time {
+	font-variant-numeric: tabular-nums;
+}
+.pane code {
+	font: var(--semantic-typography-code-secondary);
+}

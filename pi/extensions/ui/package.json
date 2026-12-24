@@ -1,0 +1,52 @@
+{
+  "name": "@thelya/pi-ui",
+  "version": "0.3.5",
+  "type": "module",
+  "description": "Thinking, footer, sticky prompts and automatic session names for Pi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "pi/extensions/ui"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "dist",
+    "types",
+    "README.md",
+    "LICENSE",
+    "licenses"
+  ],
+  "main": "./dist/index.ts",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./dist/index.ts"
+    }
+  },
+  "pi": {
+    "extensions": [
+      "./dist/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=1.11.0",
+    "@earendil-works/pi-coding-agent": ">=1.11.0",
+    "@earendil-works/pi-tui": ">=1.11.0"
+  },
+  "scripts": {
+    "build": "bun build.mjs",
+    "format": "oxfmt '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
+    "check": "bun run lint && bun run typecheck",
+    "test": "node --import tsx --test test/*.test.ts"
+  }
+}

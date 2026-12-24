@@ -1,0 +1,16 @@
+.notice {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.notice summary {
+	cursor: pointer;
+}
+.level {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.level[data-persistent="true"] {
+	color: var(--semantic-color-text-primary);
+}

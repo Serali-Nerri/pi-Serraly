@@ -1,0 +1,25 @@
+.notice {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.notice summary {
+	cursor: pointer;
+}
+.saved {
+	display: inline-flex;
+	color: var(--semantic-color-text-secondary);
+	font-size: 0.875rem;
+}
+.saved svg {
+	width: 1em;
+	height: 1em;
+}
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}

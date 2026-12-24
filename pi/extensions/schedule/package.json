@@ -1,0 +1,67 @@
+{
+  "name": "@thelya/pi-schedule",
+  "version": "0.1.5",
+  "description": "Session-scoped timers and cron notifications for Pi",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "pi/extensions/schedule"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "schedule"
+  ],
+  "files": [
+    "index.ts",
+    "src",
+    "README.md",
+    "LICENSE",
+    "tsconfig.json"
+  ],
+  "main": "index.ts",
+  "exports": "./index.ts",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.11.0",
+    "@earendil-works/pi-tui": ">=1.11.0",
+    "@thelya/pi-codex-conversion": ">=6.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@thelya/pi-codex-conversion": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "1.11.0",
+    "croner": "11.0.1"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@earendil-works/pi-tui": "1.11.0",
+    "@thelya/pi-codex-conversion": "6.1.0",
+    "@types/node": "26.6.11",
+    "oxfmt": "0.79.0",
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "check": "bun run lint && bun run typecheck",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "format": "oxfmt --write '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

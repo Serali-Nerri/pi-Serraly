@@ -1,0 +1,10 @@
+- Conversion activation/nested definitions stay outside.
+- Native `exec`/`wait`: no rename, config or collision fallback. One engine per process: Psychoscript, or VM Code where it cannot run.
+- One standing entry per promoted tool. `ALL_TOOLS` lists current public callables regardless of promotion/notices, excludes deliberately unlisted controls.
+- Only explicit `discovery: "empty"` omits signatures; empty call returns usage without execution. Never infer from optional args or apply to arbitrary third-party tools.
+- `src/code-mode-preflight.ts`: lightweight public guard. Shared protocol dependency stays outside extension graph.
+- Delegation: retire admission before delayed cleanup; keep buffers/exec-session routing through yields; abort controllers before clearing cell stores. Opaque capture: reserve capacity, validate context, then append.
+- Pi-dispatched calls drain before exec/wait returns. Pi records against that parent result; calls reached after yield use the next wait scope. PCC-owned native calls retain canonical PCC preflight/completion around Pi dispatch.
+- Nested failures: report each completed failure once across exec/wait, independently of bounded display traces. UI summary omits only failure occurrences covered by that delivery's traces. Preserve caught-error semantics and the cell's own status.
+- Keep row-local expansion choices and the latest invalidate callback only. Missing trace snapshots preserve state; explicit snapshots prune absent calls. Stop before reading fields beyond trace budgets or audio payloads.
+- Pi owns outer result images. Matching trace occurrences reference that row's images, no byte copies. Live/restored traces consume same counts in order; keep unmatched occurrences except for nested `view_media` (title/path and errors only, never cache its result). Renderers honour `showImages`. UI belongs to row, not capture store.

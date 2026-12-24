@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { initTheme } from "@earendil-works/pi-coding-agent";
-import { renderExecCall } from "../../../packages/pi-codex-conversion/dist/tools/code-mode/call-rendering.js";
-import { renderTrackedCodeModeResult } from "../../../packages/pi-codex-conversion/dist/tools/code-mode/result-rendering.js";
-import { createCodeModeRenderTracker } from "../../../packages/pi-codex-conversion/dist/tools/code-mode/render-tracker.js";
-import { CodeModeNestedRenderStore } from "../../../packages/pi-codex-conversion/dist/tools/code-mode/trace-render-state.js";
+import { renderExecCall } from "../../../pi/extensions/codex-conversion/dist/tools/code-mode/call-rendering.js";
+import { renderTrackedCodeModeResult } from "../../../pi/extensions/codex-conversion/dist/tools/code-mode/result-rendering.js";
+import { createCodeModeRenderTracker } from "../../../pi/extensions/codex-conversion/dist/tools/code-mode/render-tracker.js";
+import { CodeModeNestedRenderStore } from "../../../pi/extensions/codex-conversion/dist/tools/code-mode/trace-render-state.js";
 
 initTheme("dark", false);
 assert.equal(typeof globalThis.gc, "function");

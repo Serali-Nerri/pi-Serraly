@@ -1,0 +1,71 @@
+{
+  "name": "@thelya/pi-roam-codex-conversion",
+  "version": "0.1.1",
+  "description": "Code Mode, Notebook, shell commands, patching, media inspection, reasoning controls and time reminders for Pi Roam.",
+  "license": "MIT",
+  "author": "Howaboua",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "roam/plugins/codex-conversion"
+  },
+  "keywords": [
+    "pi-roam",
+    "plugin",
+    "codex",
+    "apply-patch",
+    "view-media",
+    "auto-reasoning"
+  ],
+  "type": "module",
+  "exports": {
+    "./contract": "./contract.ts"
+  },
+  "files": [
+    "plugin.json",
+    "*.ts",
+    "*.tsx",
+    "catalog",
+    "media",
+    "notebook",
+    "runtime",
+    "shell",
+    "shared",
+    "ui",
+    "CHANGELOG.md",
+    "CHANGELOG.local.md"
+  ],
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "dependencies": {
+    "psychoscript": "0.20.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.11.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-roam": "1.11.0",
+    "@earendil-works/pi-schema": "1.11.0",
+    "@earendil-works/elanor-react": "0.3.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.2.14",
+    "react": "19.3.0",
+    "tsrs": "7.1.0"
+  },
+  "scripts": {
+    "format": "oxfmt --write '**/*.{mjs,ts,tsx,json,css}'",
+    "format:check": "oxfmt --check '**/*.{mjs,ts,tsx,json,css}'",
+    "lint": "node ../../../scripts/lint-paired-package.mjs",
+    "typecheck": "tsrs --noEmit --fast",
+    "check:plugin": "pi-roam plugin check . && node ../../scripts/check-package.mjs",
+    "sync:shared": "node ../../../scripts/sync-shared.mjs",
+    "check": "bun run sync:shared && bun run lint && bun run typecheck && bun run check:plugin",
+    "prepack": "bun run sync:shared",
+    "pack:dry": "bun pm pack --dry-run"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

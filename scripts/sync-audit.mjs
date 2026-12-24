@@ -3,7 +3,13 @@ import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { marked } from "marked";
-import { packages, requireNode, root } from "./lib/workspace.mjs";
+import {
+	isBundlePin,
+	packages,
+	requireNode,
+	root,
+	workspaceGlobs,
+} from "./lib/workspace.mjs";
 
 const usage = "Usage: node scripts/sync-audit.mjs [--json | --help]";
 const githubTree =
@@ -15,8 +21,10 @@ const maintenanceByName = {
 	"@thelya/pi-better-skills-tool": "跟踪上游",
 	"@thelya/pi-pstack": "跟踪上游",
 	"@thelya/pi-auto-trees": "自有分叉",
-	"@thelya/pi-suggestions": "自有分叉",
-	"@thelya/pi-codex-imagegen": "自有分叉",
+	"@thelya/pi-roam-codex-conversion": "跟踪上游",
+	"@thelya/pi-roam-agent-comms": "跟踪上游",
+	"@thelya/pi-roam-better-skills-tool": "跟踪上游",
+	"@thelya/pi-roam-github-watch": "自有分叉",
 	"@thelya/pi-github-watch": "自有分叉",
 	"@thelya/pi-ui": "本地原创",
 	"@thelya/pi-session-recap": "本地原创",
@@ -195,10 +203,12 @@ export async function auditSync({ rootDir = root } = {}) {
 	const manifest = JSON.parse(manifestText);
 	if (
 		!Array.isArray(manifest.workspaces) ||
-		manifest.workspaces.length !== 1 ||
-		manifest.workspaces[0] !== "packages/*"
+		manifest.workspaces.length !== workspaceGlobs.length ||
+		workspaceGlobs.some((glob) => !manifest.workspaces.includes(glob))
 	)
-		throw new Error('package.json: expected workspaces ["packages/*"]');
+		throw new Error(
+			"package.json: expected workspaces " + workspaceGlobs.join(", "),
+		);
 	const byName = new Map(workspaces.map((pkg) => [pkg.manifest.name, pkg]));
 	for (const name of Object.keys(maintenanceByName)) {
 		if (!byName.has(name)) throw new Error(`Missing workspace package ${name}`);
@@ -227,10 +237,6 @@ export async function auditSync({ rootDir = root } = {}) {
 	const workspacePackages = [];
 	for (const { name, version, maintenance, sourceCell } of workspaceRows) {
 		const pkg = byName.get(name);
-		if (name !== `@thelya/${pkg.name}`)
-			throw new Error(
-				`packages/${pkg.name}/package.json: expected name @thelya/${pkg.name}, got ${name}`,
-			);
 		if (
 			!Object.hasOwn(maintenanceByName, name) ||
 			maintenance !== maintenanceByName[name]
@@ -239,7 +245,7 @@ export async function auditSync({ rootDir = root } = {}) {
 				`UPSTREAM.md: unexpected maintenance category for ${name}: ${maintenance}`,
 			);
 
-		const path = `packages/${pkg.name}/CHANGELOG.local.md`;
+		const path = `${pkg.relativeDir}/CHANGELOG.local.md`;
 		const changelogPath = join(pkg.directory, "CHANGELOG.local.md");
 		const entry = lstatSync(changelogPath, { throwIfNoEntry: false });
 		let baselineSource = null;
@@ -275,10 +281,13 @@ export async function auditSync({ rootDir = root } = {}) {
 			([, version]) => version !== "workspace:*",
 		),
 	);
-	for (const name of new Set([...pins.keys(), ...aggregatePins.keys()])) {
-		if (pins.get(name) !== aggregatePins.get(name))
+	for (const name of new Set([
+		...[...pins.keys()].filter(isBundlePin),
+		...aggregatePins.keys(),
+	])) {
+		if (!isBundlePin(name) || pins.get(name) !== aggregatePins.get(name))
 			throw new Error(
-				`packages/pi-extensions/package.json: npm pin for ${name} does not match the root manifest`,
+				`pi/bundles/extensions/package.json: npm pin for ${name} does not match the root manifest`,
 			);
 	}
 	const npmExtensions = auditedRows(tokens, 2, "锁定的 npm 扩展", pins, 2).map(

@@ -1,0 +1,77 @@
+{
+  "name": "@thelya/pi-auto-trees",
+  "version": "0.1.23",
+  "description": "A Pi package that adds /marker and /end commands for incremental long-running coding sessions.",
+  "type": "module",
+  "license": "MIT",
+  "author": "pi-auto-trees contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "pi/extensions/auto-trees"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bugs": {
+    "url": "https://github.com/Serali-Nerri/pi-Serraly/issues"
+  },
+  "homepage": "https://github.com/Serali-Nerri/pi-Serraly/tree/main/pi/extensions/auto-trees#readme",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi-coding-agent",
+    "coding-agent",
+    "slash-command",
+    "session-management"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "index.ts",
+    "src",
+    "README.md",
+    "LICENSE",
+    "tsconfig.json",
+    "CHANGELOG.md",
+    "CHANGELOG.local.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.11.0",
+    "@earendil-works/pi-tui": ">=1.11.0",
+    "@thelya/pi-codex-conversion": ">=6.1.0"
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "1.11.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@thelya/pi-codex-conversion": "6.1.0",
+    "oxfmt": "0.79.0"
+  },
+  "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsrs --noEmit",
+    "check": "bun run lint && bun run typecheck",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "format": "oxfmt --write '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'"
+  },
+  "overrides": {
+    "uuid": "14.0.0"
+  },
+  "main": "index.ts",
+  "exports": "./index.ts",
+  "peerDependenciesMeta": {
+    "@thelya/pi-codex-conversion": {
+      "optional": true
+    }
+  }
+}

@@ -2,16 +2,17 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { requireNode, root } from "./lib/workspace.mjs";
+import { requireNode, root, workspaceGlobs } from "./lib/workspace.mjs";
 
 const rootConfigs = new Set([
 	"package.json",
 	".oxfmtrc.json",
 	".oxlintrc.json",
 	"tsconfig.base.json",
+	"roam/tsconfig.base.json",
 ]);
-const packageFile =
-	/^packages\/[^/]+\/.+\.(?:js|cjs|mjs|jsx|ts|cts|mts|tsx|json|jsonc|json5|css)$/s;
+const formattedFile =
+	/\.(?:js|cjs|mjs|jsx|ts|cts|mts|tsx|json|jsonc|json5|css)$/s;
 const regularModes = new Set(["100644", "100755"]);
 const maxBuffer = 64 * 1024 * 1024;
 
@@ -23,8 +24,8 @@ function stagedBlob(path) {
 	return git(["show", `:${path}`]);
 }
 
-function stagedRegularFiles(pathspec) {
-	const entries = git(["ls-files", "--stage", "-z", "--", pathspec])
+function stagedRegularFiles(...pathspecs) {
+	const entries = git(["ls-files", "--stage", "-z", "--", ...pathspecs])
 		.toString("utf8")
 		.split("\0");
 	const paths = [];
@@ -54,29 +55,23 @@ function checkStagedFormat() {
 		const [, newMode] = changes[index].split(" ");
 		if (regularModes.has(newMode)) staged.push(changes[index + 1]);
 	}
-	const packagePaths = staged.filter((path) => packageFile.test(path));
-	const managed = staged.filter(
-		(path) => rootConfigs.has(path) || /^(scripts|test)\/.+\.mjs$/s.test(path),
+	const manifests = stagedRegularFiles(
+		...workspaceGlobs.map((glob) => ":(glob)" + glob + "/package.json"),
 	);
-	if (packagePaths.length) {
-		const manifests = new Set(
-			stagedRegularFiles(":(glob)packages/*/package.json"),
+	const managed = staged.filter(
+		(path) =>
+			rootConfigs.has(path) ||
+			/^(?:scripts|roam\/scripts|test)\/.+\.mjs$/s.test(path) ||
+			(/^(?:pi\/)?shared\//.test(path) && formattedFile.test(path)),
+	);
+	for (const manifest of manifests) {
+		const prefix = manifest.slice(0, -"package.json".length);
+		const paths = staged.filter(
+			(path) => path.startsWith(prefix) && formattedFile.test(path),
 		);
-		const formattedPackages = new Map();
-		for (const path of packagePaths) {
-			const [, pkg] = path.split("/");
-			if (!formattedPackages.has(pkg)) {
-				const manifest = `packages/${pkg}/package.json`;
-				const scripts = manifests.has(manifest)
-					? JSON.parse(stagedBlob(manifest).toString("utf8")).scripts
-					: undefined;
-				formattedPackages.set(
-					pkg,
-					Object.hasOwn(scripts ?? {}, "format:check"),
-				);
-			}
-			if (formattedPackages.get(pkg)) managed.push(path);
-		}
+		if (!paths.length) continue;
+		const { scripts } = JSON.parse(stagedBlob(manifest).toString("utf8"));
+		if (Object.hasOwn(scripts ?? {}, "format:check")) managed.push(...paths);
 	}
 	if (!managed.length) return [];
 

@@ -1,9 +1,0 @@
-- `bridge-client.ts`: framing. `bridge-session.ts`: per-process startup, decode, poll, exit, terminate. `session-manager.ts`: IDs, retention, wait policy, snapshots, public operations.
-- The bridge runs requests concurrently. Wait for startup before terminating a process, including on cancellation. Order stdin writes per session without serialising their output waits or blocking other sessions.
-- Decode arbitrary bytes incrementally per process stream; flush after bridge closes. Raw bounded TTY. Display strips controls/collapses CR and backspace, no grid.
-- Wait policy host-side. Non-TTY output extends inactivity wait; silence yields session. Intermediate reads use bounded waits.
-- Finalised sessions outlive helper retention. Serve stored output without polling/writing expired handles; replay bound doesn't limit exit-observing delivery. Copy replay-cache tails into independent UTF-16 storage.
-- Queue background reads serially. Track output sequence and decoder state per process.
-- Completion snapshots leave output untouched until persistence; truncated notices preserve unread output. Ctrl-C isn't shell exit.
-- Agent termination → validate exposed process and conversation owner before bridge request. Keep completion delivery; UI-only termination stays silent.
-- Native terminate requests kill the process group without aborting the waiter/readers. Shutdown may tear down those observers.

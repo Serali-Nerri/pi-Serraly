@@ -24,22 +24,17 @@ const options = JSON.parse(process.argv[2] ?? "{}");
 const defaultTools = options.defaultTools ?? ["read", "bash", "edit", "write"];
 const codemodeSetting = options.codemodeSetting;
 const withMcpServer = options.withMcpServer ?? false;
-const expectedTools = options.expectedTools ?? ["exec", "notebook", "wait"];
+const expectedTools = ["exec", "wait"];
 const cwd = join(process.env.HOME, "work");
 const agentDir = process.env.PI_CODING_AGENT_DIR;
 await mkdir(cwd, { recursive: true });
 await writeFile(
 	join(agentDir, "pi-codex-conversion.json"),
 	JSON.stringify({
-		executionMode: "ts",
 		scope: { mode: "all", modelOverrides: {} },
 		tools: { autoReasoning: false },
 	}),
 );
-
-globalThis.fetch = async () => {
-	throw new DOMException("Offline codemode integration fixture", "AbortError");
-};
 
 const captured = [];
 const errors = [];
@@ -150,7 +145,7 @@ try {
 					noThemes: true,
 					noContextFiles: true,
 					additionalExtensionPaths: [
-						join(root, "packages/pi-codex-conversion"),
+						join(root, "pi/extensions/codex-conversion"),
 						"builtin:codemode",
 						"builtin:tool-search",
 						"builtin:mcp",

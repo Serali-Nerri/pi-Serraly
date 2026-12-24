@@ -1,12 +1,19 @@
 import { isUtf8 } from "node:buffer";
+import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as ts from "typescript/unstable/ast";
-import { bundledCodexToolBinaries } from "../../packages/pi-codex-conversion/scripts/bundled-codex-tool-binaries.mjs";
+import { bundledCodexToolBinaries } from "../../pi/extensions/codex-conversion/scripts/bundled-codex-tool-binaries.mjs";
 import { checkNoTestSourceReads } from "./test-source-reads.mjs";
 import { parseSources } from "./typescript-ast.mjs";
-import { resolveNpmCommand, root, runIsolated } from "./workspace.mjs";
+import {
+	isBundlePin,
+	resolveNpmCommand,
+	root,
+	runIsolated,
+	standaloneNpm,
+	workspaceGlobs,
+} from "./workspace.mjs";
 
 export { checkNoTestSourceReads };
 
@@ -91,7 +98,7 @@ function checkForwarder(source, member) {
 			return;
 	}
 	throw new Error(
-		`packages/pi-extensions/extensions/${basename(source.fileName)}: expected a default re-export from ${member}`,
+		`pi/bundles/extensions/extensions/${basename(source.fileName)}: expected a default re-export from ${member}`,
 	);
 }
 
@@ -182,32 +189,44 @@ export async function checkManifestAlignment({
 }) {
 	assertExact(
 		rootManifest.workspaces,
-		["packages/*"],
+		workspaceGlobs,
 		"package.json workspaces",
 	);
-	const standalone = workspacePackages.filter(
-		({ name }) => name !== "pi-extensions" && name !== "pi-pstack",
+	const standalone = workspacePackages.filter(({ relativeDir }) =>
+		relativeDir.startsWith("pi/extensions/"),
+	);
+	const plugins = workspacePackages.filter(({ relativeDir }) =>
+		relativeDir.startsWith("roam/plugins/"),
 	);
 	const skills = workspacePackages.find(({ name }) => name === "pi-pstack")
 		?.manifest.pi;
 	if (
-		workspacePackages.length !== 13 ||
-		standalone.length !== 11 ||
+		workspacePackages.length !== 15 ||
+		standalone.length !== 9 ||
+		plugins.length !== 4 ||
 		!workspacePackages.some(({ name }) => name === "pi-extensions") ||
 		!Array.isArray(skills?.skills) ||
 		!skills.skills.length ||
 		["extensions", "prompts", "themes"].some((key) => skills[key]?.length)
 	) {
 		throw new Error(
-			"Expected 13 workspace packages: pi-extensions, skills-only pi-pstack, and eleven standalone extensions",
+			"Expected nine Pi extensions, pi-extensions, four Roam plugins and the skills-only pi-pstack",
 		);
 	}
 
-	const aggregateDir = join(rootDir, "packages/pi-extensions");
+	const aggregateDir = join(rootDir, "pi/bundles/extensions");
 	const aggregate = await readJson(join(aggregateDir, "package.json"));
 	const pinned = Object.entries(rootManifest.dependencies ?? {});
+	const bundled = pinned.filter(([name]) => isBundlePin(name));
+	const npmPlugins = pinned.filter(([name]) =>
+		name.startsWith("@howaboua/pi-roam-"),
+	);
 	if (
-		pinned.length !== 4 ||
+		bundled.length !== 8 ||
+		npmPlugins.length !== 15 ||
+		![...standaloneNpm].every((name) =>
+			Object.hasOwn(rootManifest.dependencies, name),
+		) ||
 		pinned.some(
 			([name, version]) =>
 				!/^@howaboua\/pi-[a-z0-9-]+$/.test(name) ||
@@ -216,17 +235,48 @@ export async function checkManifestAlignment({
 		)
 	)
 		throw new Error(
-			"package.json: expected four exact @howaboua npm extension pins",
+			"package.json: expected exact pins for eight bundled Pi extensions, MCP, Web Run and fifteen Roam plugins",
 		);
+	const installed = new Map();
+	for (const [name, version] of pinned) {
+		const directory = "node_modules/" + name;
+		const manifest = await readJson(join(rootDir, directory, "package.json"));
+		if (manifest.name !== name || manifest.version !== version)
+			throw new Error(
+				`${directory}/package.json: expected installed ${name}@${version}`,
+			);
+		if (standaloneNpm.has(name)) memberExtension(manifest, directory);
+		installed.set(name, { slug: name.split("/")[1], manifest, directory });
+	}
+
+	const pluginIds = new Set();
+	for (const [dir, manifest] of [
+		...plugins.map(({ relativeDir, manifest }) => [relativeDir, manifest]),
+		...npmPlugins.map(([name]) => [
+			"node_modules/" + name,
+			installed.get(name).manifest,
+		]),
+	]) {
+		const plugin = await readJson(join(rootDir, dir, "plugin.json"));
+		if (
+			plugin.version !== manifest.version ||
+			!plugin.name ||
+			pluginIds.has(plugin.name)
+		)
+			throw new Error(
+				dir + "/plugin.json: expected matching version and unique plugin name",
+			);
+		pluginIds.add(plugin.name);
+	}
 	assertExact(
 		Object.entries(aggregate.dependencies ?? {}).map(
 			([name, spec]) => `${name} ${spec}`,
 		),
 		[
 			...standalone.map(({ manifest }) => `${manifest.name} workspace:*`),
-			...pinned.map(([name, version]) => `${name} ${version}`),
+			...bundled.map(([name, version]) => `${name} ${version}`),
 		],
-		"packages/pi-extensions/package.json dependencies",
+		"pi/bundles/extensions/package.json dependencies",
 	);
 	const conversion = standalone.find(
 		({ name }) => name === "pi-codex-conversion",
@@ -235,7 +285,7 @@ export async function checkManifestAlignment({
 	const alias = `npm:${conversion?.name}@${conversion?.version}`;
 	for (const [path, manifest] of [
 		["package.json", rootManifest],
-		["packages/pi-extensions/package.json", aggregate],
+		["pi/bundles/extensions/package.json", aggregate],
 	]) {
 		if (manifest.optionalDependencies?.[legacyConversion] !== alias)
 			throw new Error(
@@ -244,24 +294,12 @@ export async function checkManifestAlignment({
 	}
 
 	const members = [
-		...standalone.map(({ name, manifest }) => ({
+		...standalone.map(({ name, manifest, relativeDir }) => ({
 			slug: name,
 			manifest,
-			directory: `packages/${name}`,
+			directory: relativeDir,
 		})),
-		...(await Promise.all(
-			pinned.map(async ([name, version]) => {
-				const directory = `node_modules/${name}`;
-				const manifest = await readJson(
-					join(rootDir, directory, "package.json"),
-				);
-				if (manifest.name !== name || manifest.version !== version)
-					throw new Error(
-						`${directory}/package.json: expected installed ${name}@${version}`,
-					);
-				return { slug: name.split("/")[1], manifest, directory };
-			}),
-		)),
+		...bundled.map(([name]) => installed.get(name)),
 	];
 
 	const expectedForwarders = members.map(({ slug }) => `${slug}.ts`);
@@ -271,13 +309,18 @@ export async function checkManifestAlignment({
 	assertExact(
 		forwarding,
 		expectedForwarders,
-		"packages/pi-extensions/extensions",
+		"pi/bundles/extensions/extensions",
 	);
 	assertExact(
 		aggregate.pi?.extensions,
 		expectedForwarders.map((file) => `./extensions/${file}`),
-		"packages/pi-extensions/package.json pi.extensions",
+		"pi/bundles/extensions/package.json pi.extensions",
 	);
+
+	if (aggregate.pi.extensions.at(-1) !== "./extensions/pi-suggestions.ts")
+		throw new Error(
+			"Suggestions must load after the extensions that write session metadata on agent_settled",
+		);
 
 	const [rootProvenance, [runtime, ...forwarders]] = await Promise.all([
 		readFile(join(rootDir, "UPSTREAM.md"), "utf8"),
@@ -306,7 +349,7 @@ export async function checkManifestAlignment({
 		members.map(({ manifest, directory }) =>
 			memberExtension(manifest, directory),
 		),
-		[...members.map(({ directory }) => directory), "packages/pi-pstack"],
+		[...members.map(({ directory }) => directory), "skills/pstack"],
 	);
 }
 
@@ -357,7 +400,7 @@ function firstPrivatePath(text) {
 }
 
 async function checkPackedPath(pkg, path, platform) {
-	const label = `packages/${pkg.name}/${path}`;
+	const label = `${pkg.relativeDir}/${path}`;
 	const bytes = await readFile(join(pkg.directory, path));
 	if (platform) {
 		const magic = bytes.toString("hex", 0, 4);
@@ -402,7 +445,7 @@ export async function checkPacklistsAndPaths({ workspacePackages }) {
 	]);
 	const results = await Promise.allSettled(
 		workspacePackages.map(async (pkg) => {
-			const label = `packages/${pkg.name}/package.json`;
+			const label = `${pkg.relativeDir}/package.json`;
 			if (!Array.isArray(pkg.manifest.files) || !pkg.manifest.files.length)
 				throw new Error(`${label}: expected a nonempty files allowlist`);
 			if (
@@ -429,13 +472,16 @@ export async function checkPacklistsAndPaths({ workspacePackages }) {
 			const required = ["LICENSE"];
 			const platformByPath = new Map();
 			if (pkg.name === "pi-codex-conversion") {
-				for (const {
-					platformArch,
-					path,
-					provenancePath,
-				} of bundledCodexToolBinaries) {
+				required.push(
+					"vendor/tree-sitter-bash/LICENSE",
+					"vendor/tree-sitter-bash/UPSTREAM",
+					"vendor/tree-sitter-bash/tree-sitter-bash.wasm",
+					"src/shared/patch/LICENSE.md",
+					"src/tools/exec/rust/UPSTREAM",
+					"src/tools/rust/crates/codex-utils-pty/UPSTREAM",
+				);
+				for (const { platformArch, path } of bundledCodexToolBinaries) {
 					required.push(path);
-					if (provenancePath) required.push(provenancePath);
 					platformByPath.set(path, platformArch.split("-")[0]);
 				}
 			}
@@ -465,17 +511,39 @@ export async function checkPacklistsAndPaths({ workspacePackages }) {
 }
 
 export async function checkPccOfflineAssets({ rootDir }) {
-	const cwd = join(rootDir, "packages/pi-codex-conversion");
+	const cwd = join(rootDir, "pi/extensions/codex-conversion");
 	await runIsolated(
 		process.execPath,
 		["scripts/verify-codex-tool-binaries.mjs"],
 		{ cwd, echo: true },
 	);
-	await runIsolated(
-		process.execPath,
-		[fileURLToPath(new URL("./pcc-host-assets.mjs", import.meta.url))],
-		{ cwd, echo: true },
-	);
+	const vendor = join(cwd, "vendor/tree-sitter-bash");
+	const provenance = await readFile(join(vendor, "UPSTREAM"), "utf8");
+	const expected = /^Asset SHA-256: ([a-f0-9]{64})$/m.exec(provenance)?.[1];
+	const grammar = await readFile(join(vendor, "tree-sitter-bash.wasm"));
+	if (createHash("sha256").update(grammar).digest("hex") !== expected)
+		throw new Error(
+			"tree-sitter-bash.wasm does not match its vendor/UPSTREAM pin",
+		);
+}
+
+async function checkPinnedRoamPlugins(rootManifest) {
+	for (const name of Object.keys(rootManifest.dependencies)) {
+		if (!name.startsWith("@howaboua/pi-roam-")) continue;
+		const { stdout } = await runIsolated("bun", [
+			"run",
+			"pi-roam",
+			"plugin",
+			"check",
+			"node_modules/" + name,
+			"--json",
+		]);
+		const findings = JSON.parse(stdout);
+		for (const finding of findings)
+			console.log(
+				name + ": " + finding.level + " " + finding.path + ": " + finding.text,
+			);
+	}
 }
 
 export async function runRepoChecks({ workspacePackages, onTiming }) {
@@ -495,6 +563,7 @@ export async function runRepoChecks({ workspacePackages, onTiming }) {
 			"packlists and private paths",
 			() => checkPacklistsAndPaths({ workspacePackages }),
 		],
+		["Roam npm plugins", () => checkPinnedRoamPlugins(rootManifest)],
 		["test source reads", () => checkNoTestSourceReads({ rootDir: root })],
 		["PCC offline assets", () => checkPccOfflineAssets({ rootDir: root })],
 	];

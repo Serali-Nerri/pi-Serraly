@@ -1,0 +1,206 @@
+.pane {
+	font: var(--semantic-typography-ui-secondary);
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	overflow: hidden;
+	color: var(--semantic-color-text-primary);
+	background: var(--semantic-color-background-canvas);
+	--line: var(--semantic-color-border-secondary);
+	--muted: var(--semantic-color-text-secondary);
+	--hover: var(--semantic-color-background-fill-ghost-neutral-hover);
+	--selected: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+/* Browsers give form controls their own font. */
+:where(.pane) :is(button, input, select, textarea) {
+	font: inherit;
+}
+.tools,
+.byline {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.tools {
+	padding: 8px 12px;
+}
+.tools > strong,
+.tools > select {
+	flex: 1;
+	min-width: 0;
+}
+.tools > strong,
+.byline > strong,
+.byline > span,
+.author {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.pane > .tools {
+	border-bottom: 1px solid var(--line);
+}
+.pane button[aria-pressed="true"],
+.status,
+.unread {
+	background: var(--selected);
+	border-radius: 6px;
+}
+.status,
+.unread {
+	font: var(--semantic-typography-ui-tertiary);
+	padding: 2px 6px;
+	white-space: nowrap;
+	color: var(--semantic-color-text-primary);
+}
+.scroll {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+.pane p {
+	text-align: center;
+	padding: 24px;
+	color: var(--muted);
+}
+.thread,
+.author,
+.pane select,
+.composer input,
+.composer textarea {
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: none;
+	text-align: start;
+}
+.thread,
+.author,
+.pane select {
+	cursor: pointer;
+}
+.pane select {
+	padding: 6px 4px;
+	border-radius: 6px;
+}
+.pane select option {
+	color: var(--semantic-color-text-primary);
+	background: var(--semantic-color-background-canvas);
+}
+.pane select:hover,
+.thread:hover,
+.author:hover {
+	background: var(--hover);
+}
+.thread,
+.post {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 14px 16px;
+	border-bottom: 1px solid var(--line);
+	overflow-wrap: anywhere;
+}
+.thread:focus-visible {
+	outline-offset: -3px;
+}
+.preview {
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	line-height: 1.5;
+	margin: 6px 0 9px;
+}
+.byline {
+	font: var(--semantic-typography-ui-tertiary);
+	gap: 6px;
+	color: var(--muted);
+}
+.byline time,
+.unread,
+.composer button {
+	margin-inline-start: auto;
+	flex-shrink: 0;
+}
+.byline time {
+	font: var(--semantic-typography-ui-tertiary);
+}
+.byline > svg,
+.author svg {
+	height: 15px;
+	width: 15px;
+	flex-shrink: 0;
+}
+.byline strong,
+.author {
+	color: var(--semantic-color-text-primary);
+	font-weight: 600;
+}
+.author {
+	padding: 3px 0;
+}
+.author svg {
+	display: inline;
+	vertical-align: middle;
+	margin-inline-start: 4px;
+	color: var(--muted);
+}
+.post {
+	padding-block: 10px 16px;
+}
+.body {
+	white-space: pre-wrap;
+	line-height: 1.55;
+	margin-top: 5px;
+}
+.end {
+	height: 1px;
+}
+.composer {
+	position: sticky;
+	bottom: 0;
+	background: var(--semantic-color-background-canvas);
+	padding: 12px;
+	border-top: 1px solid var(--line);
+	overflow: auto;
+}
+.composer input,
+.composer textarea {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	line-height: 1.5;
+	padding: 8px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	resize: vertical;
+}
+.composer input {
+	margin-bottom: 8px;
+}
+.composer .tools,
+.post .tools {
+	padding: 6px 0 0;
+}
+.composer select {
+	flex: 0 1 auto;
+}
+@media (pointer: coarse) {
+	.tools button,
+	.byline button {
+		min-width: 38px;
+		min-height: 38px;
+	}
+	.tools {
+		gap: 4px;
+	}
+	.composer textarea,
+	.composer input {
+		font-size: 16px;
+	}
+}

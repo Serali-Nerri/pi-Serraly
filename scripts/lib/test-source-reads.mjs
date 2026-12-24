@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as ts from "typescript/unstable/ast";
 import { parseSources } from "./typescript-ast.mjs";
-import { runIsolated } from "./workspace.mjs";
+import { runIsolated, workspaceGlobs } from "./workspace.mjs";
 
 const readCalls = new Set([
 	"fs.readFile",
@@ -22,11 +22,12 @@ const modules = new Map([
 const maxConstHops = 8;
 const testDirectories = [
 	"test",
-	"packages/*/test*",
-	"packages/pi-pstack/skills/*/scripts/test",
+	...workspaceGlobs.map((glob) => glob + "/test*"),
+	"skills/pstack/skills/*/scripts/test",
 ];
 const prunedDirectories = new Set(["node_modules", "dist", "vendor"]);
-const workspaceSource = /^packages\/[^/]+\/src(?:\/|$)/;
+const workspaceSource =
+	/^(?:(?:pi\/(?:extensions|bundles)|skills)\/[^/]+\/src|(?:pi\/)?shared|roam\/plugins\/[^/]+\/(?!test(?:s)?\/).+\.[cm]?[jt]sx?$)(?:\/|$)/;
 
 function skipDirectory(name) {
 	return name.startsWith(".") || prunedDirectories.has(name);
@@ -107,11 +108,13 @@ function filePath(url) {
 
 function findSourceReads(source, rootDir, testPath) {
 	const lookup = localBindings(source);
-	const skillRunner =
-		/^(packages\/pi-pstack\/skills\/[^/]+\/scripts)\/test\//.exec(
+	const skillRunner = /^(skills\/pstack\/skills\/[^/]+\/scripts)\/test\//.exec(
+		testPath,
+	)?.[1];
+	const packageDir =
+		/^(?:pi\/(?:extensions|bundles)|roam\/plugins|skills)\/[^/]+/.exec(
 			testPath,
-		)?.[1];
-	const packageDir = /^packages\/[^/]+/.exec(testPath)?.[0];
+		)?.[0];
 	const cwd = join(rootDir, skillRunner ?? packageDir ?? "");
 	const sourceDir = dirname(source.fileName);
 	const sourceUrl = pathToFileURL(source.fileName).href;

@@ -39,7 +39,8 @@
 
 ## Installation and upstream sync
 
-- Install released `@thelya/*` packages with native `pi install npm:<package>`, or use a separate complete local install workspace without `.git`. Use normal Bun workspace commands for local installs and update that workspace as a whole. Keep Git history in development. Register packages individually by default; never load an aggregate alongside its members. Don't register the development checkout in real settings or add a custom installer/state file.
+- Install released `@thelya/*` packages with the matching native command (`pi install npm:<package>` for Pi, `pi-roam plugin install npm:<package>` for Roam), or use a separate complete local install workspace without `.git`. Use normal Bun workspace commands for local installs and update that workspace as a whole. Keep Git history in development. Register packages individually by default; never load an aggregate alongside its members. Don't register the development checkout in real settings or add a custom installer/state file.
+- Edit shared logic in the [staging map](scripts/shared-sources.mjs) sources. Never edit staged `pi/extensions/<name>/src/shared/` or `roam/plugins/<name>/shared/` copies. Refresh with `bun run sync:shared` and verify both hosts. Keep upstream npm-only plugins out of the source workspaces.
 - Real settings changes require explicit authorization, a verified backup and restore-based rollback.
 - Publish only the `@thelya/*` workspace packages, using the [npm publish workflow and script](docs/development.md#npm-发布). Set release versions explicitly; the publisher skips versions already on npm. No Changesets or upstream npm publishing/version automation.
 - Preserve upstream licenses, binaries, WASM, vendor files, profiles and pins. Compare and merge upstream changes without overwriting intentional local behavior. Keep the upstream `@howaboua/*` npm dependencies, runtime protocol names and managed bridge markers unchanged by the workspace scope. Use normal SemVer patch increments for local-only releases. When an upstream-tracked package moves ahead of its upstream release, append `；上游 x.y.z` to its version in [UPSTREAM.md](UPSTREAM.md#工作区包).
@@ -51,15 +52,56 @@
 | --- | --- | --- |
 | L1 | ESM entrypoints, public API and host peers | Workspace manifests declare `type: module`. Standalone extension manifests declare `exports` and host peers; `pi-pstack` and `pi-extensions` intentionally omit `exports`. |
 | L2 | Types, imports and formatting | Where configured, checks run type-aware Oxlint (`.oxlintrc.json`, including `eslint/no-restricted-imports` for public imports and canonical relative paths), `tsrs` or `tsc`, and `oxfmt --check`. Conversion's `public-tools.ts` is exempt from `typescript/no-explicit-any`. `pi-pstack` runs shell and Node syntax checks plus two `tsc` checks. |
-| L2 | Workspace alignment and empty root resources | `scripts/lib/repo-checks.mjs`: `checkManifestAlignment` checks manifests, forwarders, runtime assertions and root `UPSTREAM.md`; `assertEmptyRootResources` checks root Pi resource arrays. |
-| L2 | Packlists, private home paths and native assets | In `scripts/lib/repo-checks.mjs`, `checkPacklistsAndPaths` uses offline npm packlists and scans packed files for recognized absolute home-path forms, with allowlisted sample usernames. `checkPccOfflineAssets` checks binaries and Code Mode host metadata. |
-| L2 | Test source-text reads | `scripts/lib/test-source-reads.mjs` detects statically resolvable filesystem reads targeting `packages/*/src` in scanned test directories. |
+| L2 | Workspace alignment and empty root resources | `scripts/lib/repo-checks.mjs`: `checkManifestAlignment` checks workspace directories, pinned upstream packages, distinct Roam plugin identities, bundle forwarders, runtime assertions and root `UPSTREAM.md`; `assertEmptyRootResources` checks root Pi resource arrays. |
+| L2 | Packlists, private home paths and native assets | In `scripts/lib/repo-checks.mjs`, `checkPacklistsAndPaths` uses offline npm packlists and scans packed files for recognized absolute home-path forms, with allowlisted sample usernames. `checkPccOfflineAssets` checks the bundled execution bridges and verifies the Bash WASM against its vendor pin. |
+| L2 | Test source-text reads | `scripts/lib/test-source-reads.mjs` detects statically resolvable filesystem reads targeting extension sources, shared modules and Roam plugin code in scanned test directories. |
 | L3 | Runtime data and behavior | Owning validators (including `@earendil-works/pi-schema`); `npm test` runs package behavior/state tests and integration tests. |
 | L5 | Branch, staged format and cross-OS verification gates | Opt in with `git config core.hooksPath .githooks`. Where present, `.githooks/pre-commit` blocks direct commits to `main` and checks staged formatting; `.githooks/pre-push` runs `node scripts/check.mjs` except for deletion-only pushes. [Verify CI](.github/workflows/verify.yml) runs on `ubuntu-latest` and `windows-latest`. |
 
 Configuring the hook path does not install the hooks. Git runs them only on checkouts containing `.githooks/`: `dev` and feature branches with the hooks, and `main` once the hooks are merged there. Older commits without `.githooks/` do not run these hooks. On a cold checkout, install dependencies and run `npm run build` before `pre-push`.
 
 Run `bun run sync:audit` manually for provenance- or changelog-only changes skipped by Verify CI's `paths-ignore`.
+
+## Pi Roam References
+
+These paths are relative to the repository root after installing workspace dev dependencies. For the same release online, see the [upstream overview](https://github.com/earendil-works/pi/blob/v1.11.0/apps/roam/docs/README.md).
+
+### Official Documentation
+
+- [Documentation overview](node_modules/@earendil-works/pi-roam/docs/README.md)
+- [Architecture and core concepts](node_modules/@earendil-works/pi-roam/docs/pi-roam.md)
+- [Writing plugins](node_modules/@earendil-works/pi-roam/docs/writing-plugins.md)
+- [Plugin structure, contracts, and registries](node_modules/@earendil-works/pi-roam/docs/plugins.md)
+- [Standalone apps, routing, and app switching](node_modules/@earendil-works/pi-roam/docs/apps.md)
+- [Pages, views, and navigation](node_modules/@earendil-works/pi-roam/docs/page.md)
+- [UI extension points and component overrides](node_modules/@earendil-works/pi-roam/docs/ui-extension-points.md)
+- [Things, workspaces, and permissions](node_modules/@earendil-works/pi-roam/docs/things.md)
+- [Data storage and migrations](node_modules/@earendil-works/pi-roam/docs/data.md)
+- [Sessions](node_modules/@earendil-works/pi-roam/docs/sessions.md)
+- [Agent runtime and tools](node_modules/@earendil-works/pi-roam/docs/harness.md)
+- [Development recipes](node_modules/@earendil-works/pi-roam/docs/recipes.md)
+- [Testing](node_modules/@earendil-works/pi-roam/docs/testing.md)
+- [Naming](node_modules/@earendil-works/pi-roam/docs/names.md)
+- [Migrating to the first Pi Roam release](node_modules/@earendil-works/pi-roam/docs/migrate.md)
+- [API reference](node_modules/@earendil-works/pi-roam/docs/target-api.md)
+
+### SDK Source Code
+
+- [Public API](node_modules/@earendil-works/pi-roam/src/api/)
+- [Web API](node_modules/@earendil-works/pi-roam/src/web/)
+- [Built-in plugin directory](node_modules/@earendil-works/pi-roam/plugins/)
+
+### Built-in Plugin References
+
+- [Coding: The coding app and its workspaces](node_modules/@earendil-works/pi-roam/plugins/coding/README.md)
+- [Home: Start page](node_modules/@earendil-works/pi-roam/plugins/home/README.md)
+- [Chrome: App shell and app switcher](node_modules/@earendil-works/pi-roam/plugins/chrome/README.md)
+- [Onboarding: Home tile and guided tour](node_modules/@earendil-works/pi-roam/plugins/onboarding/README.md)
+- [Layout: Pane layout](node_modules/@earendil-works/pi-roam/plugins/layout/README.md)
+- [Transcript: Conversation view and composer](node_modules/@earendil-works/pi-roam/plugins/transcript/README.md)
+- [Sessions: Session management](node_modules/@earendil-works/pi-roam/plugins/sessions/README.md)
+- [Markdown Documents: Example plugin](node_modules/@earendil-works/pi-roam/plugins/markdown-documents/README.md)
+- [Control: Plugin management](node_modules/@earendil-works/pi-roam/plugins/control/README.md)
 
 <!-- CODEGRAPH_START -->
 ## CodeGraph

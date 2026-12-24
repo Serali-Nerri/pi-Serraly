@@ -1,0 +1,4 @@
+- `register.ts` composition root. `events.ts` explicit Pi event routing. Keep optional provider lookups at execution boundaries.
+- Opaque checkpoints require a provider route claim.
+- Shell notices: active → Pi boundary draft after tool results, never steering or follow-up. Idle → Notes admission before kickoff. Acknowledge only persisted notices. Skip aborted shell delivery, briefings and inventory samples, but keep durable receipts for completed resets.
+- Binding inventories: append after the toolkit at inference admission; never reorder sent notices. Resample after successful compaction, when the notice is no longer visible, and at a turn start after `.pi/notebook.ts` changed.

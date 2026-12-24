@@ -3,8 +3,15 @@ node_modules/
 dist/
 .codegraph/
 *.tsbuildinfo
-packages/*/changelog.js
-packages/*/src/**/target/
+pi/extensions/*/changelog.js
+pi/extensions/*/src/**/target/
+
+# Staged from shared/ and pi/shared/ for self-contained packages
+/pi/extensions/agent-comms/src/shared/
+/pi/extensions/better-skills-tool/src/shared/
+/pi/extensions/codex-conversion/src/shared/
+/pi/extensions/github-watch/src/shared/
+/roam/plugins/*/shared/
 
 # Test output, caches and temporary work
 coverage/

@@ -1,0 +1,4 @@
+- Wrap only Roam's native `skills` section. Preserve its text if the tool or environment is unavailable or the complete format is not recognized. Resolve the original section on each tool call, never a cached prompt page.
+- Use the current conversation's native sources and permission-checked skill mention for exact lookup. Do not infer hidden skills from visible paths or resolve paths on the worker host.
+- Keep `$` on the native mention pipeline. Do not replace `@`, rewrite messages or add a second discovery pass.
+- Edit canonical commands, inventory and pagination in `../../../shared/better-skills-tool`, not generated copies.

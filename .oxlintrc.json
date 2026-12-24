@@ -58,11 +58,11 @@
 						"message": "Use a canonical relative import path."
 					},
 					{
-						"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+						"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 						"message": "Use the workspace package's public exports."
 					},
 					{
-						"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+						"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 						"message": "Use the workspace package's public exports."
 					},
 					{
@@ -92,7 +92,9 @@
 							"!@earendil-works/pi-ai/providers",
 							"!@earendil-works/pi-ai/providers/**",
 							"!@earendil-works/pi-ai/utils",
-							"!@earendil-works/pi-ai/utils/**"
+							"!@earendil-works/pi-ai/utils/**",
+							"!@earendil-works/pi-roam/v1",
+							"!@earendil-works/pi-roam/v1/**"
 						],
 						"caseSensitive": true,
 						"message": "Use a public export of the installed Pi SDK."
@@ -135,8 +137,6 @@
 						"group": [
 							"@thelya/pi-auto-trees/**",
 							"@thelya/pi-better-skills-tool/**",
-							"@thelya/pi-codex-imagegen/**",
-							"@thelya/pi-suggestions/**",
 							"@thelya/pi-extensions/**",
 							"@thelya/pi-pstack/**",
 							"@thelya/pi-schedule/**",
@@ -160,7 +160,7 @@
 		},
 		{
 			"files": [
-				"packages/pi-codex-conversion/src/tools/code-mode/public-tools.ts"
+				"pi/extensions/codex-conversion/src/tools/code-mode/public-tools.ts"
 			],
 			"rules": {
 				"typescript/no-explicit-any": "off"
@@ -168,10 +168,10 @@
 		},
 		{
 			"files": [
-				"packages/pi-agent-comms/src/board/runtime/owner.ts",
-				"packages/pi-agent-comms/src/notes/index.ts",
-				"packages/pi-shepherdr/src/ancestry-record.ts",
-				"packages/pi-shepherdr/src/core/remote-helper.ts"
+				"pi/extensions/agent-comms/src/board/runtime/owner.ts",
+				"pi/extensions/agent-comms/src/notes/index.ts",
+				"pi/extensions/shepherdr/src/ancestry-record.ts",
+				"pi/extensions/shepherdr/src/core/remote-helper.ts"
 			],
 			"rules": {
 				"typescript/await-thenable": "off"
@@ -179,8 +179,8 @@
 		},
 		{
 			"files": [
-				"packages/pi-agent-comms/src/notes/saved-session-index.mjs",
-				"packages/pi-pstack/skills/statechart/scripts/test/chart.test.ts"
+				"pi/extensions/agent-comms/src/notes/saved-session-index.mjs",
+				"skills/pstack/skills/statechart/scripts/test/chart.test.ts"
 			],
 			"rules": {
 				"typescript/require-array-sort-compare": "off"
@@ -188,8 +188,8 @@
 		},
 		{
 			"files": [
-				"packages/pi-codex-conversion/src/shell/bash.ts",
-				"packages/pi-pstack/skills/statechart/scripts/backends/mermaid.ts"
+				"pi/extensions/codex-conversion/src/shell/bash.ts",
+				"skills/pstack/skills/statechart/scripts/backends/mermaid.ts"
 			],
 			"rules": {
 				"typescript/no-misused-spread": "off"
@@ -197,15 +197,13 @@
 		},
 		{
 			"files": [
-				"packages/pi-ui/**/*",
-				"packages/pi-better-skills-tool/**/*",
-				"packages/pi-session-recap/**/*",
-				"packages/pi-schedule/**/*",
-				"packages/pi-github-watch/**/*",
-				"packages/pi-auto-trees/**/*",
-				"packages/pi-suggestions/**/*",
-				"packages/pi-codex-imagegen/**/*",
-				"packages/pi-extensions/**/*",
+				"pi/extensions/ui/**/*",
+				"pi/extensions/better-skills-tool/**/*",
+				"pi/extensions/session-recap/**/*",
+				"pi/extensions/schedule/**/*",
+				"pi/extensions/github-watch/**/*",
+				"pi/extensions/auto-trees/**/*",
+				"pi/bundles/extensions/**/*",
 				"scripts/**/*.mjs",
 				"test/**/*.mjs"
 			],
@@ -218,7 +216,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-ui/test/lifecycle.test.ts"],
+			"files": ["pi/extensions/ui/test/lifecycle.test.ts"],
 			"rules": {
 				"typescript/unbound-method": "off"
 			}
@@ -250,15 +248,15 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
 								"group": [
-									"**/pi-*/dist",
-									"**/pi-*/dist/**",
-									"!**/pi-codex-conversion/dist",
-									"!**/pi-codex-conversion/dist/**"
+									"**/pi/extensions/*/dist",
+									"**/pi/extensions/*/dist/**",
+									"!**/pi/extensions/codex-conversion/dist",
+									"!**/pi/extensions/codex-conversion/dist/**"
 								],
 								"caseSensitive": true,
 								"message": "Only compiled PCC is allowed in these integration fixtures."
@@ -290,7 +288,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -333,8 +333,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -351,7 +349,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-codex-conversion/**/*"],
+			"files": ["pi/extensions/codex-conversion/**/*"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -374,11 +372,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -412,7 +410,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -455,8 +455,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -473,7 +471,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-codex-conversion/src/tools/vm-mode/**/*"],
+			"files": ["pi/extensions/codex-conversion/src/tools/vm-mode/**/*"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -496,11 +494,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -538,7 +536,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -581,8 +581,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -599,7 +597,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-codex-conversion/src/code-mode-preflight.ts"],
+			"files": ["pi/extensions/codex-conversion/src/code-mode-preflight.ts"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -622,11 +620,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -664,7 +662,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -707,8 +707,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -734,7 +732,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-agent-comms/src/notes/**/*"],
+			"files": ["pi/extensions/agent-comms/src/notes/**/*"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -757,11 +755,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -800,7 +798,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -843,8 +843,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -861,7 +859,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-agent-comms/src/notes/compaction-protocol.ts"],
+			"files": ["pi/extensions/agent-comms/src/notes/compaction-protocol.ts"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -884,11 +882,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -926,7 +924,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -969,8 +969,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -987,7 +985,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-agent-comms/src/notes/integrations.ts"],
+			"files": ["pi/extensions/agent-comms/src/notes/integrations.ts"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -1010,11 +1008,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -1052,7 +1050,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -1090,8 +1090,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -1109,7 +1107,7 @@
 		},
 		{
 			"files": [
-				"packages/pi-agent-comms/src/notes/{saved-session,saved-session-index,tree-archive-manifest}.mjs"
+				"pi/extensions/agent-comms/src/notes/{saved-session,saved-session-index,tree-archive-manifest}.mjs"
 			],
 			"rules": {
 				"eslint/no-restricted-imports": [
@@ -1133,11 +1131,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -1185,7 +1183,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -1228,8 +1228,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -1246,7 +1244,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-agent-comms/src/board/viewer/*.{ts,tsx,mjs,js}"],
+			"files": ["pi/extensions/agent-comms/src/board/viewer/*.{ts,tsx,mjs,js}"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -1269,11 +1267,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -1312,7 +1310,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -1355,8 +1355,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -1373,7 +1371,9 @@
 			}
 		},
 		{
-			"files": ["packages/pi-agent-comms/src/board/viewer/*/*.{ts,tsx,mjs,js}"],
+			"files": [
+				"pi/extensions/agent-comms/src/board/viewer/*/*.{ts,tsx,mjs,js}"
+			],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -1396,11 +1396,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -1439,7 +1439,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -1482,8 +1484,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -1501,7 +1501,7 @@
 		},
 		{
 			"files": [
-				"packages/pi-agent-comms/src/board/{integration,config,identity,protocol}.ts"
+				"pi/extensions/agent-comms/src/board/{integration,config,identity,protocol}.ts"
 			],
 			"rules": {
 				"eslint/no-restricted-imports": [
@@ -1525,11 +1525,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -1568,7 +1568,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -1611,8 +1613,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -1629,7 +1629,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-shepherdr/index.ts"],
+			"files": ["pi/extensions/shepherdr/index.ts"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -1652,11 +1652,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -1690,7 +1690,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -1733,8 +1735,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -1751,7 +1751,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-shepherdr/src/**/*"],
+			"files": ["pi/extensions/shepherdr/src/**/*"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -1774,11 +1774,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -1818,7 +1818,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -1861,8 +1863,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -1879,7 +1879,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-shepherdr/src/worker-role.ts"],
+			"files": ["pi/extensions/shepherdr/src/worker-role.ts"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -1902,11 +1902,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -1945,7 +1945,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -1988,8 +1990,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",
@@ -2006,7 +2006,7 @@
 			}
 		},
 		{
-			"files": ["packages/pi-shepherdr/src/remote/shepherdr-checkpoints.mjs"],
+			"files": ["pi/extensions/shepherdr/src/remote/shepherdr-checkpoints.mjs"],
 			"rules": {
 				"eslint/no-restricted-imports": [
 					"error",
@@ -2029,11 +2029,11 @@
 								"message": "Use a canonical relative import path."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/(?:src|types|lib|index\\.[^/]+)(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
-								"regex": "^(?:\\.\\./)+(?:packages/)?pi-[^/]+/dist(?:/|$)",
+								"regex": "^(?:\\.\\./)+(?:(?:pi/)?(?:extensions|bundles)/[^/]+|agent-comms|auto-trees|better-skills-tool|codex-conversion|github-watch|schedule|session-recap|shepherdr|ui)/dist(?:/|$)",
 								"message": "Use the workspace package's public exports."
 							},
 							{
@@ -2073,7 +2073,9 @@
 									"!@earendil-works/pi-ai/providers",
 									"!@earendil-works/pi-ai/providers/**",
 									"!@earendil-works/pi-ai/utils",
-									"!@earendil-works/pi-ai/utils/**"
+									"!@earendil-works/pi-ai/utils/**",
+									"!@earendil-works/pi-roam/v1",
+									"!@earendil-works/pi-roam/v1/**"
 								],
 								"caseSensitive": true,
 								"message": "Use a public export of the installed Pi SDK."
@@ -2116,8 +2118,6 @@
 								"group": [
 									"@thelya/pi-auto-trees/**",
 									"@thelya/pi-better-skills-tool/**",
-									"@thelya/pi-codex-imagegen/**",
-									"@thelya/pi-suggestions/**",
 									"@thelya/pi-extensions/**",
 									"@thelya/pi-pstack/**",
 									"@thelya/pi-schedule/**",

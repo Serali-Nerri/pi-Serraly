@@ -1,0 +1,77 @@
+.pane,
+.empty {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+	height: 100%;
+	overflow: hidden;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.empty {
+	justify-content: center;
+	align-items: center;
+	color: var(--semantic-color-text-secondary);
+	padding: var(--semantic-dimension-space-padding-medium);
+}
+.scroll {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--semantic-dimension-space-gap-large);
+	min-height: 0;
+	overflow: auto;
+	flex: 1;
+	padding: var(--semantic-dimension-space-padding-medium);
+}
+.scroll > button {
+	align-self: start;
+}
+.note {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+}
+.head {
+	display: flex;
+	align-items: start;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+}
+.title {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+}
+.title span {
+	color: var(--semantic-color-text-secondary);
+}
+.source {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-small)
+		var(--semantic-dimension-space-padding-medium);
+	max-height: 24rem;
+	overflow: auto;
+	font: var(--semantic-typography-code-secondary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	tab-size: 2;
+	border-radius: 8px;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.editor {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.code {
+	font: var(--semantic-typography-code-secondary);
+	tab-size: 2;
+}
+.actions {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+}

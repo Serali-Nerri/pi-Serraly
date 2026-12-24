@@ -18,18 +18,17 @@
     "**/target/",
     "**/vendor/",
     "**/package-lock.json",
-    "packages/pi-codex-conversion/src/tools/apply-patch/bin/",
-    "packages/pi-codex-conversion/src/tools/exec/bin/",
-    "packages/pi-codex-conversion/src/tools/view-image/bin/",
-    "packages/pi-agent-comms/src/board/viewer/web/"
+    "pi/extensions/codex-conversion/src/tools/exec/bin/",
+    "pi/extensions/agent-comms/src/board/viewer/web/"
   ],
   "overrides": [
     {
       "files": [
         "package.json",
+        "roam/plugins/*/package.json",
         ".oxfmtrc.json",
         "tsconfig.base.json",
-        "packages/pi-codex-conversion/*.json"
+        "pi/extensions/codex-conversion/*.json"
       ],
       "options": { "useTabs": false, "tabWidth": 2 }
     }

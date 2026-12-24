@@ -1,0 +1,7 @@
+{
+	"name": "watchtest.machine",
+	"title": "Test machine",
+	"description": "Offline GitHub Watch machine",
+	"version": "1.0.0",
+	"requires": ["pi.environments", "pi.harness"]
+}

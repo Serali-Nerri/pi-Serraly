@@ -28,9 +28,10 @@ function visit(pkg) {
 }
 for (const pkg of selected) visit(pkg);
 for (const pkg of ordered) {
-	if (!pkg.manifest.scripts?.build) continue;
-	console.log(`Build ${pkg.name}`);
-	await runIsolated("bun", ["run", "build"], {
+	const action = pkg.manifest.scripts?.build ? "build" : "sync:shared";
+	if (!pkg.manifest.scripts?.[action]) continue;
+	console.log(`${action} ${pkg.name}`);
+	await runIsolated("bun", ["run", action], {
 		cwd: pkg.directory,
 		echo: true,
 	});

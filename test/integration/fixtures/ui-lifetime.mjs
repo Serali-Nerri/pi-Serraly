@@ -21,7 +21,7 @@ await mkdir(cwd);
 const loaded = await discoverAndLoadExtensions(
 	[
 		fileURLToPath(
-			new URL("../../../packages/pi-ui/dist/index.ts", import.meta.url),
+			new URL("../../../pi/extensions/ui/dist/index.ts", import.meta.url),
 		),
 	],
 	cwd,

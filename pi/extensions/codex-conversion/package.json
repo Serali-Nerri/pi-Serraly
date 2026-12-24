@@ -1,0 +1,129 @@
+{
+  "name": "@thelya/pi-codex-conversion",
+  "version": "6.1.0",
+  "description": "Codex-oriented tools and prompts for Pi",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Serali-Nerri/pi-Serraly.git",
+    "directory": "pi/extensions/codex-conversion"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://github.com/Serali-Nerri/pi-Serraly/tree/main/pi/extensions/codex-conversion#readme",
+  "bugs": {
+    "url": "https://github.com/Serali-Nerri/pi-Serraly/issues"
+  },
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "extension",
+    "codex",
+    "adapter",
+    "apply-patch"
+  ],
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./code-mode-hooks": {
+      "types": "./dist/code-mode-hooks.d.ts",
+      "import": "./dist/code-mode-hooks.js"
+    },
+    "./code-mode-preflight": {
+      "types": "./dist/code-mode-preflight.d.ts",
+      "import": "./dist/code-mode-preflight.js"
+    },
+    "./code-mode": {
+      "types": "./dist/code-mode.d.ts",
+      "import": "./dist/code-mode.js"
+    },
+    "./developer-messages": {
+      "types": "./dist/developer-messages.d.ts",
+      "import": "./dist/developer-messages.js"
+    },
+    "./compaction": {
+      "types": "./dist/compaction.d.ts",
+      "import": "./dist/compaction.js"
+    },
+    "./agent-relationship": {
+      "types": "./dist/agent-relationship.d.ts",
+      "import": "./dist/agent-relationship.js"
+    },
+    "./apply-patch-display": {
+      "types": "./dist/apply-patch-display.d.ts",
+      "import": "./dist/apply-patch-display.js"
+    }
+  },
+  "pi": {
+    "extensions": [
+      "./dist/index.js"
+    ]
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "src/**/*.ts",
+    "src/**/*.md",
+    "src/tools/vm-mode/bunfig.toml",
+    "types/**/*.d.ts",
+    "vendor/tree-sitter-bash/**",
+    "examples/code-mode-extension",
+    "examples/custom-tools",
+    "CHANGELOG.md",
+    "CHANGELOG.local.md",
+    "README.md",
+    "LICENSE",
+    "src/tools/**/bin/**",
+    "src/tools/exec/rust/UPSTREAM",
+    "src/tools/rust/crates/codex-utils-pty/UPSTREAM",
+    "!src/**/AGENTS.md",
+    "!src/tools/target/**"
+  ],
+  "scripts": {
+    "build": "bun run sync:shared && node -e \"const fs=require('node:fs'); fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "check": "bun run sync:shared && bun run lint && bun run typecheck",
+    "verify:codex-tool-binaries": "node scripts/verify-codex-tool-binaries.mjs",
+    "build:changed-native-tools": "node scripts/build-changed-native-tool-binaries.mjs",
+    "build:native-tool": "node scripts/build-native-tool-binary.mjs",
+    "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
+    "lint": "node ../../../scripts/lint-paired-package.mjs",
+    "sync:shared": "node ../../../scripts/sync-shared.mjs"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=1.11.0",
+    "@earendil-works/pi-coding-agent": ">=1.11.0",
+    "@earendil-works/pi-tui": ">=1.11.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-agent-core": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@earendil-works/pi-tui": "1.11.0",
+    "@types/node": "26.6.12",
+    "tsrs": "7.1.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "1.11.0",
+    "@howaboua/pi-codex-wire": "0.2.1",
+    "acorn": "8.19.2",
+    "smol-toml": "1.9.1",
+    "web-tree-sitter": "0.27.3"
+  },
+  "optionalDependencies": {
+    "psychoscript": "0.20.0"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

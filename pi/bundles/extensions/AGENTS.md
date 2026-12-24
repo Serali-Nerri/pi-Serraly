@@ -1,0 +1,2 @@
+- Each manifest entry forwards one public default export. Keep Suggestions last: its agent_settled handler must snapshot the leaf after UI timing and other synchronous session writes.
+- Do not bundle Roam plugins, the skills package, or the optional Pi MCP and Codex Web Run extensions. Registering the bundle with its own members causes duplicate activation.

@@ -1,0 +1,10 @@
+{
+	"description": "Reviews changes and reports defects. Read-only. Use at task end.",
+	"blocking": true,
+	"model": "openai-codex/gpt-6.3-astra",
+	"thinking": "low",
+	"prompt": "prompt.md",
+	"prepare": "prepare.mjs",
+	"accepts": ["base"],
+	"pi_args": []
+}

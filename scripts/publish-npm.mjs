@@ -1,7 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
+import { sharedSources, sharedTarget } from "./shared-sources.mjs";
 import {
 	packages,
 	requireNode,
@@ -79,10 +80,14 @@ async function main() {
 			);
 	}
 	const ordered = publicationOrder(workspaces);
+	execFileSync(process.execPath, ["scripts/sync-shared.mjs"], {
+		cwd: root,
+		timeout,
+	});
 	const tempDir = await mkdtemp(join(tmpdir(), "pi-serraly-npm-"));
 	try {
 		const tarballs = ordered.map(
-			({ directory, manifest: { name, version } }) => {
+			({ directory, relativeDir, manifest: { name, version } }) => {
 				const tarball = execFileSync(
 					"bun",
 					[
@@ -103,6 +108,23 @@ async function main() {
 				);
 				if (packed.name !== name || packed.version !== version)
 					throw new Error(`${tarball}: expected ${name}@${version}`);
+				const entries = execFileSync("tar", ["-tzf", tarball], {
+					encoding: "utf8",
+					timeout,
+				}).split(/\r?\n/);
+				const required = ["LICENSE", ...(packed.pi?.extensions ?? [])];
+				if (relativeDir.startsWith("roam/plugins/"))
+					required.push("plugin.json", "plugin.ts");
+				for (const path of required)
+					if (!entries.includes(posix.join("package", path)))
+						throw new Error(`${tarball}: missing ${path}`);
+				if (
+					sharedSources.has(relativeDir) &&
+					!entries.some((path) =>
+						path.startsWith("package/" + sharedTarget(relativeDir) + "/"),
+					)
+				)
+					throw new Error(`${tarball}: missing staged shared sources`);
 				for (const field of [
 					"dependencies",
 					"optionalDependencies",

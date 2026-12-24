@@ -9,26 +9,67 @@ const networkGuard = new URL("./network-guard.mjs", import.meta.url).href;
 
 export function requireNode(version = process.versions.node) {
 	const parts = version.split(".").map(Number);
+	const [major, minor, patch] = parts;
 	if (
 		parts.length !== 3 ||
 		parts.some((part) => !Number.isInteger(part)) ||
-		parts[0] < 24
+		major < 26 ||
+		(major === 26 && (minor < 15 || (minor === 15 && patch < 1)))
 	) {
-		throw new Error("Node >=24.0.0 is required");
+		throw new Error("Node >=26.15.1 is required");
 	}
+}
+
+const workspacePrefixes = {
+	"pi/extensions": "pi-",
+	"pi/bundles": "pi-",
+	"roam/plugins": "pi-roam-",
+	skills: "pi-",
+};
+export const workspaceGlobs = Object.keys(workspacePrefixes).map(
+	(dir) => dir + "/*",
+);
+
+export const standaloneNpm = new Set([
+	"@howaboua/pi-mcp",
+	"@howaboua/pi-codex-web-run",
+]);
+
+export function isBundlePin(name) {
+	return !name.startsWith("@howaboua/pi-roam-") && !standaloneNpm.has(name);
 }
 
 export async function packages(directory = root) {
 	const result = [];
-	for (const entry of await readdir(join(directory, "packages"), {
-		withFileTypes: true,
-	})) {
-		if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-		const path = join(directory, "packages", entry.name);
-		const manifest = JSON.parse(
-			await readFile(join(path, "package.json"), "utf8"),
-		);
-		result.push({ name: entry.name, directory: path, manifest });
+	for (const [parent, prefix] of Object.entries(workspacePrefixes)) {
+		const entries = await readdir(join(directory, parent), {
+			withFileTypes: true,
+		});
+		for (const entry of entries) {
+			if (
+				!entry.isDirectory() ||
+				entry.name.startsWith(".") ||
+				entry.name === "node_modules"
+			)
+				continue;
+			const relativeDir = parent + "/" + entry.name;
+			const dir = join(directory, relativeDir);
+			const manifest = JSON.parse(
+				await readFile(join(dir, "package.json"), "utf8"),
+			);
+			const name = prefix + entry.name;
+			if (
+				manifest.name !== "@thelya/" + name ||
+				manifest.repository?.directory !== relativeDir
+			)
+				throw new Error(
+					relativeDir +
+						"/package.json: expected @thelya/" +
+						name +
+						" and matching repository.directory",
+				);
+			result.push({ name, directory: dir, relativeDir, manifest });
+		}
 	}
 	return result.sort((a, b) => a.name.localeCompare(b.name));
 }

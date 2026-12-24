@@ -11,16 +11,16 @@ import {
 	Text,
 	visibleWidth,
 } from "@earendil-works/pi-tui";
-import { renderExecCall } from "../../packages/pi-codex-conversion/dist/tools/code-mode/call-rendering.js";
-import { renderTrackedCodeModeResult } from "../../packages/pi-codex-conversion/dist/tools/code-mode/result-rendering.js";
-import { createCodeModeRenderTracker } from "../../packages/pi-codex-conversion/dist/tools/code-mode/render-tracker.js";
-import { CodeModeNestedRenderStore } from "../../packages/pi-codex-conversion/dist/tools/code-mode/trace-render-state.js";
-import { CodeModeDelegateRuntime } from "../../packages/pi-codex-conversion/dist/tools/code-mode/delegate-runtime.js";
-import { prepareCodeModeToolInput } from "../../packages/pi-codex-conversion/dist/tools/code-mode/tool-input.js";
-import { createApplyPatchTool } from "../../packages/pi-codex-conversion/dist/tools/apply-patch/tool.js";
-import { createExecCommandTool } from "../../packages/pi-codex-conversion/dist/tools/exec/command-tool.js";
-import { createExecCommandTracker } from "../../packages/pi-codex-conversion/dist/tools/exec/command-state.js";
-import { createViewImageTool } from "../../packages/pi-codex-conversion/dist/tools/view-image/tool.js";
+import { renderExecCall } from "../../pi/extensions/codex-conversion/dist/tools/code-mode/call-rendering.js";
+import { renderTrackedCodeModeResult } from "../../pi/extensions/codex-conversion/dist/tools/code-mode/result-rendering.js";
+import { createCodeModeRenderTracker } from "../../pi/extensions/codex-conversion/dist/tools/code-mode/render-tracker.js";
+import { CodeModeNestedRenderStore } from "../../pi/extensions/codex-conversion/dist/tools/code-mode/trace-render-state.js";
+import { CodeModeDelegateRuntime } from "../../pi/extensions/codex-conversion/dist/tools/code-mode/delegate-runtime.js";
+import { prepareCodeModeToolInput } from "../../pi/extensions/codex-conversion/dist/tools/code-mode/tool-input.js";
+import { createApplyPatchTool } from "../../pi/extensions/codex-conversion/dist/tools/apply-patch/tool.js";
+import { createExecCommandTool } from "../../pi/extensions/codex-conversion/dist/tools/exec/command-tool.js";
+import { createExecCommandTracker } from "../../pi/extensions/codex-conversion/dist/tools/exec/command-state.js";
+import { createViewMediaTool } from "../../pi/extensions/codex-conversion/dist/tools/view-media/tool.js";
 import { runIsolated } from "../../scripts/lib/workspace.mjs";
 
 initTheme("dark", false);
@@ -92,7 +92,7 @@ function fixture(tools = [], store = new CodeModeNestedRenderStore()) {
 		store,
 		call: (ctx = context(), mode) =>
 			renderExecCall({ code }, theme, ctx, tracker, mode),
-		output: (ctx = context(), mode = true, minimal = false, update = result) =>
+		output: (ctx = context(), mode = "preview", update = result) =>
 			renderTrackedCodeModeResult(
 				update,
 				{ expanded: ctx.expanded, isPartial: ctx.isPartial },
@@ -102,7 +102,6 @@ function fixture(tools = [], store = new CodeModeNestedRenderStore()) {
 				store,
 				tools,
 				mode,
-				minimal,
 			),
 	};
 }
@@ -116,7 +115,7 @@ function hostCard(f, mode) {
 		{
 			renderCall: (_args, _theme, context) => f.call(context, mode),
 			renderResult: (result, _options, _theme, context) =>
-				f.output(context, mode, false, result),
+				f.output(context, mode, result),
 		},
 		{ requestRender() {} },
 		process.env.HOME,
@@ -496,15 +495,15 @@ test(
 			},
 			renderResult: (result) => new Text(result.content[0].text, 0, 0),
 		};
-		const viewImage = createViewImageTool();
+		const viewMedia = createViewMediaTool();
 		const image = {
 			kind: "function",
-			name: "view_image",
-			usage: "view_image({ path })",
+			name: "view_media",
+			usage: "view_media({ path })",
 			deferLoading: false,
 			executionPipeline: "adapter",
-			renderCall: viewImage.renderCall,
-			renderResult: viewImage.renderResult,
+			renderCall: viewMedia.renderCall,
+			renderResult: viewMedia.renderResult,
 			async invoke(_input, context) {
 				context.onUpdate(imageResult);
 				context.captureResult(imageResult);
@@ -517,7 +516,6 @@ test(
 		);
 		const card = hostCard(f);
 		const runtime = new CodeModeDelegateRuntime(
-			() => {},
 			prepareCodeModeToolInput,
 			f.store,
 		);
@@ -555,7 +553,7 @@ test(
 	},
 );
 
-test("nested view_image never draws images; only script-emitted images reach the Pi display", async (t) => {
+test("nested view_media never draws images; only script-emitted images reach the Pi display", async (t) => {
 	const capabilities = getCapabilities();
 	t.after(() => setCapabilities(capabilities));
 	setCapabilities({ images: "kitty", trueColor: true, hyperlinks: true });
@@ -564,7 +562,7 @@ test("nested view_image never draws images; only script-emitted images reach the
 		mimeType: "image/png",
 		data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=",
 	};
-	const viewImage = createViewImageTool();
+	const viewMedia = createViewMediaTool();
 	for (const emitted of [false, true]) {
 		for (const custom of [false, true]) {
 			await t.test(`emitted=${emitted}, custom=${custom}`, () => {
@@ -573,22 +571,22 @@ test("nested view_image never draws images; only script-emitted images reach the
 						? [
 								{
 									kind: "function",
-									name: "view_image",
+									name: "view_media",
 									invoke() {
 										throw new Error("Rendering only");
 									},
-									renderCall: viewImage.renderCall,
-									renderResult: viewImage.renderResult,
+									renderCall: viewMedia.renderCall,
+									renderResult: viewMedia.renderResult,
 								},
 							]
 						: [],
 				);
-				const nested = { content: [image], details: { viewImage: true } };
+				const nested = { content: [image], details: { viewMedia: true } };
 				f.result.content = emitted ? [image] : [{ type: "text", text: "OK" }];
 				f.result.details.traces = [
 					{
 						id: "image-call",
-						name: "view_image",
+						name: "view_media",
 						status: "done",
 						input: { path: "/fixture.png" },
 						result: nested,
@@ -600,7 +598,7 @@ test("nested view_image never draws images; only script-emitted images reach the
 				for (const expanded of [false, true]) {
 					card.setExpanded(expanded);
 					if (custom || expanded) assert.match(text(card), /fixture\.png/);
-					if (custom) assert.match(text(card), /Viewed Image/);
+					if (custom) assert.match(text(card), /Viewed/);
 					assert.equal(
 						f
 							.output(f.context(expanded))
@@ -636,18 +634,19 @@ test("nested view_image never draws images; only script-emitted images reach the
 	}
 });
 
-test("local console clicks obey disabled details and the minimal preview setting", () => {
+test("minimal mode permits local expansion and respects global expansion changes", () => {
 	const f = fixture();
-	let output = f.output(f.context(), true, true);
+	let output = f.output(f.context(), "minimal");
 	assert.doesNotMatch(text(output), /output_0|output_9/);
 	assert.equal(mouseAt(output, /10 lines/).handled, true);
-	output = f.output(f.context(), true, true);
+	output = f.output(f.context(), "minimal");
 	assert.match(text(output), /output_0/);
 	assert.equal(mouseAt(output, /output_0/).handled, true);
-	assert.doesNotMatch(text(f.output(f.context(), true, true)), /output_9/);
-	assert.doesNotMatch(text(f.output(f.context(), false)), /output_9/);
-	assert.doesNotMatch(text(f.output(f.context(true), false)), /output_9/);
-	assert.match(text(f.output(f.context(true), false)), /nested_result_0/);
+	assert.doesNotMatch(text(f.output(f.context(), "minimal")), /output_9/);
+	const expanded = text(f.output(f.context(true), "minimal"));
+	assert.match(expanded, /output_9/);
+	assert.match(expanded, /nested_result_0/);
+	assert.doesNotMatch(text(f.output(f.context(false), "minimal")), /output_9/);
 });
 
 test("400 streamed frames release obsolete call and result components", async () => {

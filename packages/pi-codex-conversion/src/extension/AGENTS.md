@@ -1,4 +1,0 @@
-- `register.ts` composition root. `events.ts` explicit Pi event routing. Keep optional provider lookups at execution boundaries.
-- Notebook checkpoint and VM reset participate in ordered compaction preparation even when provider runs first. Opaque checkpoints require a provider route claim.
-- Shell notices: active → Pi boundary draft after tool results, never steering or follow-up. Idle → Notes admission before kickoff. Acknowledge only persisted notices; skip delivery and shell briefings when the context is aborted.
-- Binding inventories: append after the toolkit at inference admission; never reorder sent notices. VM resamples after successful compaction; TS resamples if its notice is no longer visible. Suppress aborted-run briefing failures and discard non-reset binding samples or failures on abort. A completed VM reset still gets a durable receipt.

@@ -1,0 +1,5 @@
+- Resolve the context limit with the agent’s provider Thing ID. Probe with a transported assistant message whose provider name differs from that ID. A same-name fixture misses skipped reminders.
+- A local checkpoint qualifies a rollover; it never requests one. Task-completion rollover permits explicit `new_context({resume:false})`. Let the agent reply, then reset only after that run answers successfully. Never carry the request into a retry or successor.
+- Keep idle admission separate. Recheck the latest answer, live run, compactions and inbox in the transaction that appends the reset. A queued input wins.
+- Board: resolve live names to conversation paths before combining explicit notify with subscriptions. Names can be reused after archival. Never persist aliases or grant wake access through discovery.
+- Swarm pane: admit the person's task with the Board and swarm documents. Register swarm tools after admission but before the commit callback returns. Durable can start generation before the caller resumes. Publish active state only after commit. The typed `/swarm` command already has an input.

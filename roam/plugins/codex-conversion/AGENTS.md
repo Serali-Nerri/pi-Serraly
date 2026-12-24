@@ -1,0 +1,6 @@
+- Two switches: cells, and PCC Notebook on top. Psychoscript is the only engine. The notebook is `.pi/notebook.ts` and works as in the TUI. Shared parsing and prompt text → `shared/codex-conversion/notebook-*.ts`.
+- Compare activation with TUI `src/adapter/activation/runtime-plan.ts` and `src/adapter/code-mode.ts`. Check what the model sees as well as what executes: direct tools, cell discovery and call guards are separate paths.
+- Preserve native Code Mode when PCC cannot supply all execution controls. Keep model-only tools direct. Never let a saved alias resolve to a different registration.
+- Restore temporary reasoning only on the original model if the applied level still holds. A manual change wins.
+- Native Steps uses the running label for pending calls too. Verify Durable dispatch and terminal result before diagnosing a stuck cell.
+- Context rollover refreshes shell inventory, not processes. Keep truncated exits readable after notification. Never restart commands from a briefing.

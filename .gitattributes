@@ -9,6 +9,4 @@
 *.exe binary
 *.tar.gz binary
 *.zip binary
-packages/pi-codex-conversion/src/tools/apply-patch/bin/** binary
-packages/pi-codex-conversion/src/tools/exec/bin/** binary
-packages/pi-codex-conversion/src/tools/view-image/bin/** binary
+pi/extensions/codex-conversion/src/tools/exec/bin/** binary
