@@ -78,6 +78,17 @@ async function applyActions(
 					);
 				const newContent = updateContents(read.value, path, action.chunks);
 				if (movePath !== undefined) {
+					// An earlier action may have created the destination or one of its aliases.
+					const target = await env.canonicalPath(movePath);
+					if (!target.ok && target.error.code !== "not_found")
+						throw target.error;
+					if (target.ok) {
+						const source = getOrThrow(await env.canonicalPath(path));
+						if (pathIdentity(source) === pathIdentity(target.value))
+							throw new Error(
+								"Both paths refer to the same file. Omit Move to: to edit in place.",
+							);
+					}
 					const overwrittenMoveContent = await files.optionalRead(movePath);
 					await files.write(movePath, newContent, true);
 					const writeIndex = changes.length;

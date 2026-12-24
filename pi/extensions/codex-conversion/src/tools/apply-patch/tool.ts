@@ -4,11 +4,9 @@ import {
 	type ExtensionAPI,
 	type KeybindingHints,
 	type ToolDefinition,
-	withFileMutationQueue,
 } from "@earendil-works/pi-coding-agent";
 import { Container, Text } from "@earendil-works/pi-tui";
 import { parsePatchActions } from "../../patch/parser.ts";
-import { resolvePatchPath } from "../../patch/paths.ts";
 import type { ParsedPatchAction } from "../../patch/types.ts";
 import { executePatch } from "../../shared/patch/executor.ts";
 import { describeFailure } from "../../shared/patch/failure-diagnostics.ts";
@@ -113,42 +111,6 @@ function tryParsePatchActions(
 		// The engine remains authoritative for malformed patch errors.
 		return undefined;
 	}
-}
-
-function touchedPatchPaths(
-	cwd: string,
-	parsedActions: readonly ParsedPatchAction[] | undefined,
-): string[] {
-	if (!parsedActions) return [];
-	try {
-		const paths = parsedActions.flatMap((action) => [
-			action.path,
-			action.movePath,
-		]);
-		return [
-			...new Set(
-				paths
-					.filter((path): path is string => !!path)
-					.map((patchPath) => resolvePatchPath({ cwd, patchPath })),
-			),
-		].sort();
-	} catch {
-		// The engine remains authoritative for malformed patch errors.
-		return [];
-	}
-}
-
-async function withTouchedFileMutationQueues<T>(
-	cwd: string,
-	parsedActions: readonly ParsedPatchAction[] | undefined,
-	fn: () => Promise<T>,
-): Promise<T> {
-	const paths = touchedPatchPaths(cwd, parsedActions);
-	const run = (index: number): Promise<T> =>
-		index >= paths.length
-			? fn()
-			: withFileMutationQueue(paths[index]!, () => run(index + 1));
-	return run(0);
 }
 
 export type { ExecutePatchResult } from "../../shared/patch/patch-outcome.ts";
@@ -260,11 +222,7 @@ export function createApplyPatchTool(
 			const env = patchEnvironment(ctx.cwd, signal);
 			let outcome: PatchOutcome;
 			try {
-				outcome = await withTouchedFileMutationQueues(
-					ctx.cwd,
-					parsedActions,
-					() => executePatch(env, typedParams.patchText),
-				);
+				outcome = await executePatch(env, typedParams.patchText);
 			} catch (error) {
 				if (error instanceof ExecutePatchError) {
 					const { message, failedTargets } = describeFailure(env, error);

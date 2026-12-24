@@ -55,8 +55,7 @@ export class PatchFileMutations {
 
 	async noteSupport(path: string): Promise<void> {
 		const info = await this.env.fileInfo(path);
-		// The native metadata adapter follows symlinks, while Durable fileInfo uses lstat.
-		// A dangling link reports NotFound there, not an existing unsupported delta target.
+		// A write through a dangling link creates the missing target.
 		if (info.ok && info.value.kind === "symlink") {
 			const target = await this.env.canonicalPath(path);
 			if (!target.ok && target.error.code === "not_found") return;

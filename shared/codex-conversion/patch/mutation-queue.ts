@@ -20,9 +20,7 @@ function untilAborted(
 const tails = new Map<string, Promise<void>>();
 
 export function pathIdentity(path: string): string {
-	return /^[A-Za-z]:[\\/]|^\\\\/.test(path)
-		? path.replace(/[A-Z]/g, (ch) => ch.toLowerCase())
-		: path;
+	return /^[A-Za-z]:[\\/]|^\\\\/.test(path) ? path.toLowerCase() : path;
 }
 
 async function canonical(env: PatchEnvironment, path: string): Promise<string> {
@@ -42,10 +40,13 @@ export async function withMutationKeys<T>(
 	warnings: string[] = [],
 ): Promise<T> {
 	const keys = new Set<string>();
+	const targets = new Map<string, string>();
 	for (const path of paths) {
-		keys.add(`${env.id}\0${pathIdentity(path)}`);
+		let identity = pathIdentity(path);
+		keys.add(`${env.id}\0${identity}`);
 		try {
-			keys.add(`${env.id}\0${pathIdentity(await canonical(env, path))}`);
+			identity = pathIdentity(await canonical(env, path));
+			keys.add(`${env.id}\0${identity}`);
 		} catch (error) {
 			if (
 				env.signal?.aborted ||
@@ -58,6 +59,7 @@ export async function withMutationKeys<T>(
 				`Canonical-path locking unavailable for ${path}: ${error instanceof Error ? error.message : String(error)}. Serialized by resolved path only`,
 			);
 		}
+		targets.set(identity, path);
 	}
 	// Reserve the complete set without awaiting. Multi-file patches cannot deadlock or interleave.
 	const previous = Promise.all(
@@ -71,7 +73,11 @@ export async function withMutationKeys<T>(
 	for (const key of keys) tails.set(key, tail);
 	try {
 		await untilAborted(previous, env.signal);
-		return await run();
+		if (!env.withFileMutationQueues) return await run();
+		const queuePaths = [...targets.keys()]
+			.sort()
+			.map((key) => targets.get(key)!);
+		return await env.withFileMutationQueues(queuePaths, run);
 	} finally {
 		release();
 		// Keep an aborted waiter chained until its predecessor releases ownership.

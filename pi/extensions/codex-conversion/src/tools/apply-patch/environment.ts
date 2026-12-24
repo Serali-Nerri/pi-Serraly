@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { getSystemErrorMessage } from "node:util";
+import { withFileMutationQueue } from "@earendil-works/pi-coding-agent";
 import type {
 	PatchEnvironment,
 	PatchFileResult,
@@ -42,6 +43,13 @@ export function patchEnvironment(
 		id: "local",
 		cwd,
 		signal,
+		withFileMutationQueues<T>(paths: readonly string[], run: () => Promise<T>) {
+			const next = (index: number): Promise<T> =>
+				index === paths.length
+					? run()
+					: withFileMutationQueue(paths[index]!, () => next(index + 1));
+			return next(0);
+		},
 		absolutePath: async (path) => ({ ok: true, value: resolve(cwd, path) }),
 		joinPath: async (parts) => ({ ok: true, value: join(...parts) }),
 		canonicalPath: (path) => attempt(() => realpath(path)),

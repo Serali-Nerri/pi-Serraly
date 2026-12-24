@@ -18,7 +18,7 @@ PCC stands for Pi Codex Conversion. It works on its own with Pi Roam 1.11.0. Thi
 - **Persistent.** Choose it in the thinking level menu and the agent keeps going until your goal is done. It can sleep while it waits. The renewable 24-hour work budget is not a deadline.
 - **Short instructions.** Written in shorthand, so more of the context is yours.
 
-Open **Steps** in the chat to see the code, the output and what went wrong.
+Open **Steps** in the chat to see the code, the output and what went wrong. A patch that moves a file onto itself is rejected before writing. Omit `Move to:` to edit it in place.
 
 ## PCC Notebook
 

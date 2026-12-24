@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -110,6 +116,73 @@ test(
 		assert.match(
 			result.content[0]?.type === "text" ? result.content[0].text : "",
 			/note\.txt/,
+		);
+	},
+);
+
+test(
+	"moves reject aliases of their source without writing or waiting on their own queue",
+	{ timeout: 10_000 },
+	async (t) => {
+		const cwd = temporaryDirectory(t);
+		const source = join(cwd, "note.txt");
+		writeFileSync(source, before + "\n");
+		const tool = createApplyPatchTool();
+		const ctx = { cwd } as Parameters<typeof tool.execute>[4];
+		const move = (destination: string) =>
+			tool.execute(
+				"move-" + destination,
+				{
+					input: [
+						"*** Begin Patch",
+						"*** Update File: note.txt",
+						"*** Move to: " + destination,
+						"@@",
+						"-" + before,
+						"+" + after,
+						"*** End Patch",
+					].join("\n"),
+				},
+				t.signal,
+				undefined,
+				ctx,
+			);
+
+		await assert.rejects(move("./note.txt"), /same file/);
+		const caseInsensitive = existsSync(join(cwd, "Note.txt"));
+		if (caseInsensitive) await assert.rejects(move("Note.txt"), /same file/);
+		assert.equal(readFileSync(source, "utf8"), before + "\n");
+
+		const chained = await tool.execute(
+			"move-twice",
+			{
+				input: [
+					"*** Begin Patch",
+					"*** Update File: note.txt",
+					"*** Move to: tmp.txt",
+					"@@",
+					"-" + before,
+					"+" + after,
+					"*** Update File: tmp.txt",
+					"*** Move to: Tmp.txt",
+					"@@",
+					"-" + after,
+					"+final",
+					"*** End Patch",
+				].join("\n"),
+			},
+			t.signal,
+			undefined,
+			ctx,
+		);
+		assert.equal(existsSync(source), false);
+		assert.equal(
+			chained.details.status,
+			caseInsensitive ? "partial_failure" : "success",
+		);
+		assert.equal(
+			readFileSync(join(cwd, "Tmp.txt"), "utf8"),
+			caseInsensitive ? after + "\n" : "final\n",
 		);
 	},
 );

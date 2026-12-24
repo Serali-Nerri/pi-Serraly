@@ -12,6 +12,10 @@ export interface PatchEnvironment {
 	readonly id: string;
 	readonly cwd: string;
 	readonly signal: AbortSignal | undefined;
+	withFileMutationQueues?<T>(
+		paths: readonly string[],
+		run: () => Promise<T>,
+	): Promise<T>;
 	absolutePath(path: string): Promise<PatchFileResult<string>>;
 	joinPath(parts: string[]): Promise<PatchFileResult<string>>;
 	canonicalPath(path: string): Promise<PatchFileResult<string>>;
