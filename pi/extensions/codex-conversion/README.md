@@ -35,7 +35,7 @@ New installs start with the recommended settings: PCC Notebook, auto reasoning a
 
 Version 6 has one way to run cells. **Code**, **VM Code**, **Psychoscript Code**, **Psychoscript Notebook** and **TS Notebook** are no longer separate choices, and the `notebook` tool is gone. Startup migrates older settings. PCC Notebook defaults to on where supported; the compact prompt is now the only built-in style. Turn the notebook off in `/pcc` if you don't want it.
 
-Old notebooks are not loaded or deleted. Run `/notebook convert` in the project to get a prompt that asks the agent to move the useful parts to `.pi/notebook.ts`. This replaces named notebooks, profiles and pins. Review the suggested migration before sending it. Cells can't import npm packages or use Node APIs, so helpers that did need rewriting.
+Old notebooks are not loaded or deleted. Run `/notebook convert` in the project to get a prompt that asks the agent to move the useful parts to `.pi/notebook.ts`. If you used a Psychoscript profile, note its exact name before upgrading and run `/notebook convert MyProfile` in the original folder. The name only locates old data for conversion. Startup cannot find those folders by project path alone. Review the suggested migration before sending it. Cells can't import npm packages or use Node APIs, so helpers that did need rewriting.
 
 `view_media` replaces `view_image` and `read_audio`. Update tool allowlists, permission rules and scripts; send returned blocks with `content()`. File patches and image processing now run in TypeScript. `tools.customRustBinariesDir` only affects `exec_bridge`.
 
@@ -137,11 +137,11 @@ Run `/notebook` to edit it in `$VISUAL` or `$EDITOR`, or change the file any oth
 
 - Write functions, `const`, `let` and `class` at the top level.
 - Loading the file only declares things. Scripts can't call tools until a cell runs them.
-- With the notebook on, `store()` and `load()` keep values in `.pi/notebook.json` for the whole project.
+- With the notebook on, `store()` and `load()` share `.pi/notebook.json` across chats using the same directory. `store(key, undefined)` removes a value. Other chats see the deletion on their next cell. Variables declared in an ordinary cell stay in that chat.
 - Both files are plain text. Commit them if you want to share them. **Don't put secrets in them.**
 - The agent loads them unless you declined to trust the folder. Pi only asks about folders with their own `.pi` settings, extensions, skills, prompts, themes or MCP servers, so read a `.pi/notebook.ts` that came with someone else's project.
 
-Turn off **PCC Notebook** under `/pcc` → **General** to keep the agent away from both files. It works the same in [Pi Roam](../../../roam/plugins/codex-conversion).
+Turn off **PCC Notebook** under `/pcc` → **General** to stop loading both files. With the notebook off, `store()` and `load()` use a separate set of values for this chat. Switching it on or off never copies values between the two stores or resets ordinary cell variables. [Pi Roam](../../../roam/plugins/codex-conversion) works the same way.
 
 ### VM Code
 

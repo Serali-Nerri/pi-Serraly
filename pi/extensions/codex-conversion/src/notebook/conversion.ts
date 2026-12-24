@@ -18,7 +18,10 @@ const exists = (path: string) =>
 	);
 
 /** Where the notebooks before .pi/notebook.ts kept this project's work. */
-async function oldNotebooks(cwd: string): Promise<string[]> {
+async function oldNotebooks(
+	cwd: string,
+	formerProfile?: string,
+): Promise<string[]> {
 	const agentDir = getAgentDir();
 	const hash = (text: string) =>
 		createHash("sha256").update(text).digest("hex");
@@ -27,6 +30,10 @@ async function oldNotebooks(cwd: string): Promise<string[]> {
 		join(agentDir, "psychoscript-notebook", hash(cwd).slice(0, 16)),
 		join(agentDir, "named-notebooks", hash(await realpath(cwd))),
 	];
+	if (formerProfile) {
+		const key = hash(`${cwd}\0${formerProfile}`).slice(0, 16);
+		paths.push(join(agentDir, "psychoscript-notebook", key));
+	}
 	const found = await Promise.all(paths.map(exists));
 	return paths.filter((_, i) => found[i]);
 }
@@ -49,15 +56,18 @@ export async function noticeOldNotebook(
 	);
 }
 
-export async function conversionPrompt(cwd: string): Promise<string> {
+export async function conversionPrompt(
+	cwd: string,
+	formerProfile?: string,
+): Promise<string> {
 	const agentDir = getAgentDir();
-	const found = await oldNotebooks(cwd);
+	const found = await oldNotebooks(cwd, formerProfile);
 	return `Move this project's old notebook into ${NOTEBOOK_FILE}.
 
 What I want to keep: everything reusable [or name the helpers and data]
 
 Where it is:
-${found.length ? found.map((path) => "- " + path).join("\n") : "- No saved state for this folder. Look at the profiles and sessions below."}
+${found.length ? found.map((path) => "- " + path).join("\n") : "- No matching notebook found. Check this project’s sessions below for reusable cell source."}
 - Profiles for every project: ${join(agentDir, "ts-state", "profiles")}
 - Pi sessions, with the source of every cell: ${process.env["PI_CODING_AGENT_SESSION_DIR"] ?? join(agentDir, "sessions")}
 

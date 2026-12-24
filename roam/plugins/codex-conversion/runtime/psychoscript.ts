@@ -83,6 +83,7 @@ const CodeStoreDoc = defineDoc<{ entries: Record<string, string> }>({
 });
 
 type SessionSlot = {
+	store: PsychoscriptStore;
 	aliases?: Map<string, string>;
 	session: Runtime.Session | undefined;
 	activeCell: ActiveCell | undefined;
@@ -91,7 +92,8 @@ type SessionSlot = {
 
 type ConvState = {
 	readonly shells: ShellSessions;
-	readonly store: PsychoscriptStore;
+	readonly sessionStore: PsychoscriptStore;
+	readonly projectStore: PsychoscriptStore;
 	stopped: boolean;
 	hydrated: boolean;
 	persisted: Promise<void>;
@@ -200,6 +202,7 @@ export function createPsychoscriptController(
 	const getState = (convId: ConversationId): ConvState => {
 		let state = codeStates.get(convId);
 		if (!state) {
+			const sessionStore = new PsychoscriptStore();
 			state = {
 				shells: new ShellSessions(
 					options.getHarness,
@@ -207,11 +210,16 @@ export function createPsychoscriptController(
 					options.acquireShell,
 					deliverShellExit,
 				),
-				store: new PsychoscriptStore(),
+				sessionStore,
+				projectStore: new PsychoscriptStore(),
 				stopped: false,
 				hydrated: false,
 				persisted: Promise.resolve(),
-				slot: { session: undefined, activeCell: undefined },
+				slot: {
+					session: undefined,
+					activeCell: undefined,
+					store: sessionStore,
+				},
 				cells: new Map(),
 				cellSeq: 0,
 			};
@@ -223,37 +231,39 @@ export function createPsychoscriptController(
 		callable: Agent["callable"];
 		allowAudio: boolean;
 		state: ConvState;
-		slot: SessionSlot;
+		env: ToolExecutionApi["env"] | undefined;
 		code: string;
 		yieldMs: number;
 		maxTokens: number;
 		api: ToolExecutionApi;
 		context: Context;
 	}) => {
-		const { state, slot, code, yieldMs, api, context } = params;
+		const { state, env, code, yieldMs, api, context } = params;
+		const { slot } = state;
 		await ensureWarm();
 		if (state.stopped) throw new Error("Execution session closed");
 		context.abortSignal?.throwIfAborted();
 		if (slot.activeCell)
 			throw new Error("A cell is still running; wait for it or stop it first.");
 		const open = options.getHarness();
+		const store = env ? state.projectStore : state.sessionStore;
+		slot.store = store;
 		if (!slot.session) {
 			slot.aliases = new Map();
 			slot.session = cellRuntime(
 				true,
-				state.store,
+				() => slot.store,
 				slot.aliases,
 				() => slot.activeCell,
 			).experimental.session({ typescript: true });
 		}
 		const session = slot.session;
 		// Before the cell is active: loading the file must not reach its tools.
-		const env = options.getConfig().notebook ? api.env : undefined;
 		const notebook = env && (slot.notebook ??= new LoadedNotebook());
 		const refresh = (ctx: Context) =>
 			notebook?.refresh(
 				session,
-				state.store,
+				store,
 				notebookFiles(env!, ctx),
 				ctx.abortSignal,
 			);
@@ -307,36 +317,34 @@ export function createPsychoscriptController(
 				if (slot.activeCell === cell) {
 					slot.activeCell = undefined;
 				}
-				if (state.store.dirty && notebook && env)
+				if (store.dirty && notebook && env) {
+					const revision = store.revision;
 					await notebook
-						.save(state.store, notebookFiles(env, BACKGROUND_CONTEXT))
+						.save(store, notebookFiles(env, BACKGROUND_CONTEXT))
+						.then(() => store.markClean(revision))
 						.catch((error: unknown) => {
 							cell.error ??=
 								"Stored values were not saved for the project: " +
 								(error instanceof Error ? error.message : String(error));
 						});
-				if (state.store.dirty && open) {
+				} else if (!env && store.dirty && open) {
 					// Serialize commits and snapshot at the head of the queue.
 					state.persisted = state.persisted
 						.then(async () => {
-							if (
-								!state.store.dirty ||
-								open.closing ||
-								open !== options.getHarness()
-							)
+							if (!store.dirty || open.closing || open !== options.getHarness())
 								return;
 							const conv = await open.durable.conversation(
 								api.conversationId,
 								BACKGROUND_CONTEXT,
 							);
 							if (!conv) return;
-							const revision = state.store.revision;
-							const entries = state.store.snapshot();
+							const revision = store.revision;
+							const entries = store.snapshot();
 							await conv.commit(async (tx) => {
 								const doc = await tx.doc(CodeStoreDoc, api.conversationId);
 								doc.entries = entries;
 							}, BACKGROUND_CONTEXT);
-							state.store.markClean(revision);
+							store.markClean(revision);
 						})
 						.catch(() => {
 							cell.error ??=
@@ -465,14 +473,15 @@ export function createPsychoscriptController(
 						options,
 					);
 					const state = getState(api.conversationId);
-					if (!state.hydrated) {
+					const env = config.notebook ? api.env : undefined;
+					if (!env && !state.hydrated) {
 						const snap = await api.snapshot(
 							CodeStoreDoc,
 							api.conversationId,
 							context,
 						);
 						if (!state.hydrated && snap?.entries)
-							state.store.hydrate(snap.entries);
+							state.sessionStore.hydrate(snap.entries);
 						state.hydrated = true;
 					}
 					const slot = state.slot;
@@ -485,7 +494,9 @@ export function createPsychoscriptController(
 						slot.session = undefined;
 						if (active) await active.done;
 						bindings.forget(api.conversationId);
-						const summary = state.store.describeRetainedKeys();
+						const summary = (
+							env ? state.projectStore : state.sessionStore
+						).describeRetainedKeys();
 						return {
 							output: [
 								{
@@ -508,7 +519,7 @@ export function createPsychoscriptController(
 						allowAudio,
 						callable,
 						state,
-						slot,
+						env,
 						code,
 						yieldMs: yieldTimeMs ?? DEFAULT_EXEC_YIELD_MS,
 						maxTokens: maxOutputTokens ?? DEFAULT_EXEC_OUTPUT_TOKENS,

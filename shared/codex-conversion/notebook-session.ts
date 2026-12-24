@@ -45,21 +45,30 @@ async function readNotebookData(files: NotebookFiles): Promise<NotebookData> {
 	);
 }
 
-/** Writes only what this chat changed, so two chats don’t undo each other. */
-async function saveNotebookData(
-	files: NotebookFiles,
+function withLocalChanges(
+	project: NotebookData,
 	before: NotebookData,
 	after: NotebookData,
 ) {
 	const known = [...new Set([...Object.keys(before), ...Object.keys(after)])];
 	const keys = known.filter((key) => before[key] !== after[key]);
-	if (!keys.length) return;
-	const merged: Record<string, string> = { ...(await readNotebookData(files)) };
+	if (!keys.length) return project;
+	const merged = new Map(Object.entries(project));
 	for (const key of keys) {
-		const value = after[key];
-		if (value === undefined) delete merged[key];
-		else merged[key] = value;
+		if (Object.hasOwn(after, key)) merged.set(key, after[key]!);
+		else merged.delete(key);
 	}
+	return Object.fromEntries(merged);
+}
+
+async function saveNotebookData(
+	files: NotebookFiles,
+	before: NotebookData,
+	after: NotebookData,
+) {
+	const project = await readNotebookData(files);
+	const merged = withLocalChanges(project, before, after);
+	if (merged === project) return;
 	const values = Object.fromEntries(
 		Object.entries(merged)
 			.sort(([a], [b]) => a.localeCompare(b))
@@ -72,8 +81,8 @@ async function saveNotebookData(
 export class LoadedNotebook {
 	#text: string | undefined;
 	#problem: string | undefined;
-	#worked = false;
-	#data: NotebookData = {};
+	#hasLoadedScript = false;
+	#baseline: NotebookData = {};
 
 	/** What the file declares, so a list of bindings can leave it out. */
 	get names(): ReadonlySet<string> {
@@ -94,9 +103,13 @@ export class LoadedNotebook {
 		let text: string;
 		try {
 			text = await readNotebook(files);
-			this.#data = await readNotebookData(files);
-			const own = store.dirty ? store.snapshot() : {};
-			store.hydrate({ ...store.snapshot(), ...this.#data, ...own });
+			const project = await readNotebookData(files);
+			store.hydrate(
+				store.dirty
+					? withLocalChanges(project, this.#baseline, store.snapshot())
+					: project,
+			);
+			this.#baseline = project;
 		} catch (error) {
 			signal?.throwIfAborted();
 			return error instanceof Error ? error.message : String(error);
@@ -110,11 +123,11 @@ export class LoadedNotebook {
 			typescript: true,
 			...(signal && { signal }),
 		});
-		if (loaded.ok) this.#worked = true;
+		if (loaded.ok) this.#hasLoadedScript = true;
 		else
 			this.#problem =
 				NOTEBOOK_FILE +
-				(this.#worked
+				(this.#hasLoadedScript
 					? " does not load. Its last working version stays in use. Fix it: "
 					: " does not load, so nothing in it is available. Fix it: ") +
 				formatCellDiagnostic(loaded.error);
@@ -123,8 +136,8 @@ export class LoadedNotebook {
 
 	async save(store: NotebookStore, files: NotebookFiles) {
 		const after = store.snapshot();
-		await saveNotebookData(files, this.#data, after);
-		this.#data = after;
+		await saveNotebookData(files, this.#baseline, after);
+		this.#baseline = after;
 	}
 }
 

@@ -36,15 +36,17 @@ export function registerNotebookCommand(pi: ExtensionAPI, state: AdapterState) {
 					]
 				: [],
 		handler: async (args, ctx) => {
-			const action = args.trim().toLowerCase();
-			if (action && action !== "convert") {
-				ctx.ui.notify("Usage: /notebook [convert]", "warning");
+			const action = args.trim();
+			const convert = /^convert(?:\s+(.+))?$/i.exec(action);
+			if (action && !convert) {
+				ctx.ui.notify("Usage: /notebook [convert [old profile]]", "warning");
 				return;
 			}
 			const blocked = whyUnavailable(ctx, state);
 			if (blocked) ctx.ui.notify(blocked, "warning");
-			if (action === "convert") {
-				if (!blocked) ctx.ui.setEditorText(await conversionPrompt(ctx.cwd));
+			if (convert) {
+				if (!blocked)
+					ctx.ui.setEditorText(await conversionPrompt(ctx.cwd, convert[1]));
 				return;
 			}
 			await editNotebook(ctx);

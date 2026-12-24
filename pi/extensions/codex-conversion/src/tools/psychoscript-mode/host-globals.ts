@@ -48,7 +48,7 @@ export interface PsychoscriptCellSlot {
 export interface PsychoscriptRuntimeHost {
 	readonly slots: Map<string, PsychoscriptCellSlot>;
 	readonly delegate: CodeModeDelegateRuntime;
-	readonly store: VmStore;
+	currentStore(): VmStore;
 	currentTools(): PsychoscriptToolCatalog;
 }
 
@@ -165,12 +165,16 @@ export function createPsychoscriptRuntime(
 		string,
 		string | number | boolean | null
 	>();
-	let cachedStoreGen = host.store.generation;
-	const syncStoreCache = () => {
-		if (cachedStoreGen !== host.store.generation) {
+	let cachedStore = host.currentStore();
+	let cachedGeneration = cachedStore.generation;
+	const currentStore = () => {
+		const store = host.currentStore();
+		if (store !== cachedStore || store.generation !== cachedGeneration) {
 			primitiveStoreCache.clear();
-			cachedStoreGen = host.store.generation;
+			cachedStore = store;
+			cachedGeneration = store.generation;
 		}
+		return store;
 	};
 
 	return Runtime.make({
@@ -241,7 +245,7 @@ export function createPsychoscriptRuntime(
 				host.delegate.notifyDirect(slot.cell.id, text);
 			}),
 			store: Host.fn((args) => {
-				syncStoreCache();
+				const store = currentStore();
 				const key = args[0];
 				if (typeof key !== "string" || !key) {
 					throw Host.fail(
@@ -252,7 +256,7 @@ export function createPsychoscriptRuntime(
 				const value = args[1];
 				if (value === undefined) {
 					primitiveStoreCache.delete(key);
-					host.store.set(key, undefined);
+					store.set(key, undefined);
 					return;
 				}
 				const isCacheablePrimitive =
@@ -264,26 +268,26 @@ export function createPsychoscriptRuntime(
 					isCacheablePrimitive &&
 					primitiveStoreCache.has(key) &&
 					Object.is(primitiveStoreCache.get(key), value) &&
-					host.store.get(key) !== undefined
+					store.get(key) !== undefined
 				) {
 					return;
 				}
 				const json = JSON.stringify(value);
 				if (json === undefined) {
 					primitiveStoreCache.delete(key);
-					host.store.set(key, undefined);
+					store.set(key, undefined);
 					return;
 				}
-				host.store.set(key, json);
+				store.set(key, json);
 				if (isCacheablePrimitive)
 					primitiveStoreCache.set(key, Object.is(value, -0) ? 0 : value);
 				else primitiveStoreCache.delete(key);
 			}),
 			load: Host.fn((args) => {
-				syncStoreCache();
+				const store = currentStore();
 				const key = args[0];
 				if (typeof key !== "string" || !key) return undefined;
-				const raw = host.store.get(key);
+				const raw = store.get(key);
 				if (raw === undefined) {
 					primitiveStoreCache.delete(key);
 					return undefined;

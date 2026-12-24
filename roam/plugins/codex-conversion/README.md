@@ -22,7 +22,7 @@ Open **Steps** in the chat to see the code, the output and what went wrong. A pa
 
 ## PCC Notebook
 
-One file, `.pi/notebook.ts`, that you and the agent share:
+Use `.pi/notebook.ts` for scripts that every chat in this directory can use:
 
 ```ts
 // Lists dependencies that aren't pinned to an exact version
@@ -38,10 +38,10 @@ Open **PCC Notebook** from the **+** menu to add, edit or delete scripts, or to 
 The agent reads each script's name, arguments and the comment above it. It saves scripts of its own and repairs ones that stop working. If the file has a mistake, the pane shows it and the agent is told.
 
 - Write functions, `const`, `let` and `class` at the top level. Types are optional and not checked. Imports don't work.
-- Values the agent keeps with `store()` go in `.pi/notebook.json`.
+- `store()` and `load()` share `.pi/notebook.json` with chats using the same directory on the execution machine. A deletion with `store(key, undefined)` is visible on the next cell. Ordinary cell variables stay in the chat.
 - Both files are plain text in your project. Commit them if you want to share them. **Don't put secrets in them.**
 
-It works the same in [the terminal](../../../pi/extensions/codex-conversion).
+With the notebook off, `store()` and `load()` use a separate set of values for this chat. Switching it on or off never copies values between the two stores or resets ordinary cell variables. [The terminal](../../../pi/extensions/codex-conversion) works the same way.
 
 ## Settings
 

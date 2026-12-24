@@ -21,7 +21,6 @@ export class PsychoscriptStore extends BoundedJsonStore {
 
 	hydrate(entries: Readonly<Record<string, string>>): void {
 		this.restore(entries);
-		this.dirtyValue = false;
 	}
 	override set(key: string, json?: string): void {
 		const previous = this.get(key);

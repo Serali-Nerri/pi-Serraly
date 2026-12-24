@@ -89,7 +89,7 @@ function notebookSetting(config: CodexConversionConfig): ConfigSetting {
 			...current,
 			notebook: { ...current.notebook, enabled },
 		}),
-		"Share ready-made scripts and values with the agent in .pi/notebook.ts. store() keeps its values there too. Edit it with /notebook. Only loads in trusted projects.",
+		"In trusted projects, share scripts in .pi/notebook.ts and store() values in .pi/notebook.json. Edit scripts with /notebook. When off, store() uses separate values for this chat.",
 	);
 }
 

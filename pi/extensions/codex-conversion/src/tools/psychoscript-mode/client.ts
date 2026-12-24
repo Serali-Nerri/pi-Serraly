@@ -1,5 +1,8 @@
 import { formatCellDiagnostic } from "../../shared/cell-diagnostic.ts";
-import { LoadedNotebook } from "../../shared/notebook-session.ts";
+import {
+	LoadedNotebook,
+	type NotebookFiles,
+} from "../../shared/notebook-session.ts";
 import { notebookFiles } from "../../notebook/files.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -56,7 +59,9 @@ const AUTO_TRIM_IDLE_CELLS = 2;
  */
 export class PsychoscriptCodeClient implements CodeModeExecutionClient {
 	private readonly delegate: CodeModeDelegateRuntime;
-	private readonly store = new VmStore();
+	private readonly sessionStore = new VmStore();
+	private readonly projectStore = new VmStore();
+	private store = this.sessionStore;
 	private readonly slots = new Map<string, PsychoscriptCellSlot>();
 	private readonly commandOutputs = new Map<string, boolean>();
 	private readonly runtime: Runtime.Runtime;
@@ -91,7 +96,7 @@ export class PsychoscriptCodeClient implements CodeModeExecutionClient {
 			{
 				slots: this.slots,
 				delegate: this.delegate,
-				store: this.store,
+				currentStore: () => this.store,
 				currentTools: () => this.cachedCatalog,
 			},
 			{ typescript: true, commandOutputs: this.commandOutputs },
@@ -121,6 +126,8 @@ export class PsychoscriptCodeClient implements CodeModeExecutionClient {
 				"An exec cell is still running; wait for it or terminate it",
 			);
 		}
+		const files = this.projectNotebook(context);
+		this.store = files ? this.projectStore : this.sessionStore;
 		if (/^\/\/\s*@exec:\s*\{\s*"reset"\s*:\s*true\s*\}$/.test(source.trim())) {
 			return this.restart();
 		}
@@ -149,7 +156,7 @@ export class PsychoscriptCodeClient implements CodeModeExecutionClient {
 			cell.context,
 			new Map(tools.map((tool) => [tool.name, tool])),
 		);
-		execution.done = this.run(execution);
+		execution.done = this.run(execution, files);
 		return this.observeWithAbort(
 			execution,
 			directToolYieldTime(parsed.code, tools) ??
@@ -317,7 +324,10 @@ export class PsychoscriptCodeClient implements CodeModeExecutionClient {
 		return this.session;
 	}
 
-	private async run(execution: Execution): Promise<void> {
+	private async run(
+		execution: Execution,
+		files: NotebookFiles | undefined,
+	): Promise<void> {
 		const { slot } = execution;
 		const { cell } = slot;
 		try {
@@ -325,7 +335,6 @@ export class PsychoscriptCodeClient implements CodeModeExecutionClient {
 			await this.trimming;
 			cell.controller.signal.throwIfAborted();
 			const session = this.ensureSession();
-			const files = this.projectNotebook(cell.context);
 			const notebook = files && (this.notebook ??= new LoadedNotebook());
 			const refresh = () =>
 				notebook?.refresh(session, this.store, files!, cell.controller.signal);
@@ -453,7 +462,8 @@ export class PsychoscriptCodeClient implements CodeModeExecutionClient {
 
 	private async drop(): Promise<void> {
 		await this.trimming;
-		this.store.clear();
+		this.sessionStore.clear();
+		this.projectStore.clear();
 		this.commandOutputs.clear();
 		this.usedAllTools = false;
 		this.pendingExecutions.clear();

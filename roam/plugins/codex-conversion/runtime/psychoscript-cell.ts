@@ -174,7 +174,7 @@ export const waitForCell = async (
 // not the cell that created the closure. Concurrent evaluations use call.key.
 export function cellRuntime(
 	typescript: boolean,
-	store: PsychoscriptStore,
+	currentStore: () => PsychoscriptStore,
 	resolved: Map<string, string>,
 	current: (key?: string) => ActiveCell | undefined,
 ) {
@@ -214,14 +214,14 @@ export function cellRuntime(
 						"store(key, value) requires a non-empty key",
 					);
 				if (callArgs.length < 2 || callArgs[1] === undefined) {
-					store.set(key, undefined);
+					currentStore().set(key, undefined);
 					return;
 				}
-				store.set(key, JSON.stringify(callArgs[1]));
+				currentStore().set(key, JSON.stringify(callArgs[1]));
 			}),
 			load: Host.fn((callArgs: readonly unknown[]) => {
 				const key = String(callArgs[0] ?? "");
-				const raw = store.get(key);
+				const raw = currentStore().get(key);
 				return raw === undefined ? undefined : JSON.parse(raw);
 			}),
 
