@@ -44,6 +44,9 @@ import {
 } from "../polling/schedule.ts";
 
 const plugin = join(import.meta.dirname, "..");
+// Pi Roam's SSH host cannot start on Windows. Backup still needs Radius.
+const leaveOut = ["ssh"];
+
 test(
 	"a lost terminal receipt is deduplicated by Durable and the server restores pending feedback before polling",
 	{ timeout: 90000 },
@@ -63,6 +66,7 @@ test(
 		let server = await testServer(
 			{
 				plugins: [plugin, offline, TEST_MODEL_PROVIDER],
+				leaveOut,
 			},
 			ctx,
 		);
@@ -402,7 +406,7 @@ test(
 			join(import.meta.dirname, "version-four.mjs"),
 			join(fixture, "server.ts"),
 		);
-		server = await testServer({ plugins: [fixture] }, ctx);
+		server = await testServer({ plugins: [fixture], leaveOut }, ctx);
 		const previous = await server.host.get(Previous, {}, ctx);
 		const pin = { machine: "machine", account: "original" };
 		const snapshot = {
