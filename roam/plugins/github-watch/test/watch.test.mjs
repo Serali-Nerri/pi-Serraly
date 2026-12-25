@@ -63,7 +63,6 @@ test(
 		let server = await testServer(
 			{
 				plugins: [plugin, offline, TEST_MODEL_PROVIDER],
-				leaveOut: ["radius", "ssh"],
 			},
 			ctx,
 		);
@@ -403,10 +402,7 @@ test(
 			join(import.meta.dirname, "version-four.mjs"),
 			join(fixture, "server.ts"),
 		);
-		server = await testServer(
-			{ plugins: [fixture], leaveOut: ["radius", "ssh"] },
-			ctx,
-		);
+		server = await testServer({ plugins: [fixture] }, ctx);
 		const previous = await server.host.get(Previous, {}, ctx);
 		const pin = { machine: "machine", account: "original" };
 		const snapshot = {

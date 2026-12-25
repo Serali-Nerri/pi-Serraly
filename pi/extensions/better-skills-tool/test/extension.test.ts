@@ -74,6 +74,8 @@ async function offlineSkillSession(
 		retryOnce?: boolean;
 	} = {},
 ) {
+	const cleanup = new AsyncDisposableStack();
+	t.after(() => cleanup.disposeAsync());
 	const root = isolatedDirectory(t);
 	const cwd = join(root, "workspace");
 	const agentDir = join(root, "agent");
@@ -152,6 +154,7 @@ async function offlineSkillSession(
 		allowModelNetwork: false,
 		refreshOnCreate: false,
 	});
+	cleanup.defer(() => modelRuntime.dispose());
 	const model: Model<"openai-completions"> = {
 		id: "offline-skills",
 		name: "Offline test model",
@@ -238,7 +241,13 @@ async function offlineSkillSession(
 		resourceLoader,
 		sessionManager,
 	});
-	t.after(() => session.dispose());
+	cleanup.defer(() => session.dispose());
+	cleanup.defer(async () => {
+		await session.extensionRunner.emit({
+			type: "session_shutdown",
+			reason: "quit",
+		});
+	});
 
 	const commands = resourceLoader
 		.getSkills()
