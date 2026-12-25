@@ -46,7 +46,7 @@ Pi tool allowlists and exclusions still apply. Codex tools need `exec` and `wait
 While `exec` and `wait` are active, use the cell catalogue instead of Pi’s native `codemode` and built-in `tool_search`. MCP server summaries use the corresponding `exec` bindings. Pi retains the selection for model changes, reloads and tree navigation.
 
 - `exec_command` replaces `read`, `bash`, `find`, `grep` and `ls`. Its shell receives `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL` and `PI_REASONING_LEVEL` from the current session, omitting missing values.
-- `apply_patch` independently replaces `edit` and `write`. A move to the same file, including a case-only rename on a case-insensitive volume, is rejected before writing. Omit `Move to:` to edit in place.
+- `apply_patch` independently replaces `edit` and `write`. `Move to: ./note.txt` on `note.txt` edits the file in place. A patch can change a regular file’s name from `note.txt` to `Note.txt`. Moves between a file and a symlink to it are rejected before writing.
 - If a replacement is unavailable, only the corresponding selected Pi tools remain available in `exec`. A failed call does not trigger a retry through another tool.
 
 Pi, PCC and Better Skills share one `<skills>` section chosen at render time. PCC does not insert or rewrite a skills directory in a full prompt override.

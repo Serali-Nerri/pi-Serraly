@@ -23,6 +23,10 @@ export interface PatchEnvironment {
 	fileInfo(path: string): Promise<PatchFileResult<{ readonly kind: string }>>;
 	readBinaryFile(path: string): Promise<PatchFileResult<Uint8Array>>;
 	writeFile(path: string, contents: string): Promise<PatchFileResult<unknown>>;
+	renameFile(
+		source: string,
+		destination: string,
+	): Promise<PatchFileResult<void>>;
 	/** Creates missing parents too. */
 	createDir(path: string): Promise<PatchFileResult<unknown>>;
 	/** Removes one file, link or empty folder. */

@@ -17,6 +17,8 @@ export function patchEnvironment(
 		fileInfo: (path) => env.fileInfo(path, context),
 		readBinaryFile: (path) => env.readBinaryFile(path, context),
 		writeFile: (path, contents) => env.writeFile(path, contents, context),
+		renameFile: (source, destination) =>
+			env.renameFile(source, destination, context),
 		createDir: (path) => env.createDir(path, { recursive: true }, context),
 		remove: (path) =>
 			env.remove(path, { recursive: false, force: false }, context),

@@ -2,7 +2,7 @@
 
 A TypeScript translation of the `apply-patch` crate in [OpenAI Codex](https://github.com/openai/codex) at `83086188ae0614bd882818ff1aa23f3194962012`, from `codex-rs/apply-patch/src/`: `parser.rs`, `streaming_parser.rs`, `file_update.rs`, `text_file.rs`, `seek_sequence.rs` and `lib.rs`.
 
-Changes: numbered headers such as `@@ -5,6 +5,7 @@` inside Codex patches, one section per source file, files reached through the host's own access, and errors that show the lines found nearby.
+Changes: numbered headers such as `@@ -5,6 +5,7 @@` inside Codex patches, one section per source file, same-file move handling and case-only renames, files reached through the host's own access, and errors that show the lines found nearby.
 
 OpenAI Codex, Copyright 2025 OpenAI, is licensed under the Apache License 2.0:
 

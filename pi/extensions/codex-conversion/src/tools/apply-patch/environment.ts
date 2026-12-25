@@ -3,6 +3,7 @@ import {
 	mkdir,
 	readFile,
 	realpath,
+	rename,
 	rmdir,
 	unlink,
 	writeFile,
@@ -68,6 +69,8 @@ export function patchEnvironment(
 			}),
 		readBinaryFile: (path) => attempt(() => readFile(path)),
 		writeFile: (path, contents) => attempt(() => writeFile(path, contents)),
+		renameFile: (source, destination) =>
+			attempt(() => rename(source, destination)),
 		createDir: (path) => attempt(() => mkdir(path, { recursive: true })),
 		remove: (path) =>
 			attempt(async () =>

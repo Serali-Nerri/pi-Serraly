@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import {
-	existsSync,
+	lstatSync,
+	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -120,8 +123,20 @@ test(
 	},
 );
 
+function movePatch(source: string, destination: string) {
+	return [
+		"*** Begin Patch",
+		"*** Update File: " + source,
+		"*** Move to: " + destination,
+		"@@",
+		"-" + before,
+		"+" + after,
+		"*** End Patch",
+	].join("\n");
+}
+
 test(
-	"moves reject aliases of their source without writing or waiting on their own queue",
+	"an equivalent move edits in place and a chained rename changes the filename's case",
 	{ timeout: 10_000 },
 	async (t) => {
 		const cwd = temporaryDirectory(t);
@@ -129,29 +144,17 @@ test(
 		writeFileSync(source, before + "\n");
 		const tool = createApplyPatchTool();
 		const ctx = { cwd } as Parameters<typeof tool.execute>[4];
-		const move = (destination: string) =>
-			tool.execute(
-				"move-" + destination,
-				{
-					input: [
-						"*** Begin Patch",
-						"*** Update File: note.txt",
-						"*** Move to: " + destination,
-						"@@",
-						"-" + before,
-						"+" + after,
-						"*** End Patch",
-					].join("\n"),
-				},
-				t.signal,
-				undefined,
-				ctx,
-			);
-
-		await assert.rejects(move("./note.txt"), /same file/);
-		const caseInsensitive = existsSync(join(cwd, "Note.txt"));
-		if (caseInsensitive) await assert.rejects(move("Note.txt"), /same file/);
-		assert.equal(readFileSync(source, "utf8"), before + "\n");
+		const edited = await tool.execute(
+			"edit",
+			{ input: movePatch("note.txt", "./note.txt") },
+			t.signal,
+			undefined,
+			ctx,
+		);
+		assert.equal(edited.details.status, "success");
+		assert.deepEqual(edited.details.result.changedFiles, ["note.txt"]);
+		assert.deepEqual(edited.details.result.movedFiles, []);
+		assert.equal(readFileSync(source, "utf8"), after + "\n");
 
 		const chained = await tool.execute(
 			"move-twice",
@@ -161,12 +164,12 @@ test(
 					"*** Update File: note.txt",
 					"*** Move to: tmp.txt",
 					"@@",
-					"-" + before,
-					"+" + after,
+					"-" + after,
+					"+intermediate",
 					"*** Update File: tmp.txt",
 					"*** Move to: Tmp.txt",
 					"@@",
-					"-" + after,
+					"-intermediate",
 					"+final",
 					"*** End Patch",
 				].join("\n"),
@@ -175,14 +178,40 @@ test(
 			undefined,
 			ctx,
 		);
-		assert.equal(existsSync(source), false);
-		assert.equal(
-			chained.details.status,
-			caseInsensitive ? "partial_failure" : "success",
-		);
-		assert.equal(
-			readFileSync(join(cwd, "Tmp.txt"), "utf8"),
-			caseInsensitive ? after + "\n" : "final\n",
-		);
+		assert.equal(chained.details.status, "success");
+		assert.deepEqual(chained.details.result.movedFiles, [
+			"note.txt -> tmp.txt",
+			"tmp.txt -> Tmp.txt",
+		]);
+		assert.deepEqual(readdirSync(cwd), ["Tmp.txt"]);
+		assert.equal(readFileSync(join(cwd, "Tmp.txt"), "utf8"), "final\n");
+	},
+);
+
+test(
+	"moving between a file and a symlink alias in either direction leaves both intact",
+	{ timeout: 10_000 },
+	async (t) => {
+		const cwd = temporaryDirectory(t);
+		const tool = createApplyPatchTool();
+		const ctx = { cwd } as Parameters<typeof tool.execute>[4];
+		const source = "data/note.txt";
+		mkdirSync(join(cwd, "data"));
+		writeFileSync(join(cwd, source), before + "\n");
+		const directoryLink = process.platform === "win32";
+		const alias = directoryLink ? "alias/note.txt" : "alias";
+		if (directoryLink)
+			symlinkSync(join(cwd, "data"), join(cwd, "alias"), "junction");
+		else symlinkSync(source, join(cwd, "alias"));
+
+		for (const input of [movePatch(source, alias), movePatch(alias, source)]) {
+			await assert.rejects(
+				tool.execute("alias", { input }, t.signal, undefined, ctx),
+				/same file/,
+			);
+			assert.ok(lstatSync(join(cwd, "alias")).isSymbolicLink());
+			assert.equal(readFileSync(join(cwd, source), "utf8"), before + "\n");
+			assert.equal(readFileSync(join(cwd, alias), "utf8"), before + "\n");
+		}
 	},
 );

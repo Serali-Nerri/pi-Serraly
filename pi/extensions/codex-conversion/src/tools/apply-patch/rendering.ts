@@ -4,7 +4,7 @@ import {
 	type FilePreview,
 	type PreviewLine,
 } from "./patch-preview.ts";
-import { isAbsolute, relative } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { renderDiff } from "@earendil-works/pi-coding-agent";
 import { parsePatchActions } from "../../patch/parser.ts";
 import type { ParsedPatchAction } from "../../patch/types.ts";
@@ -237,7 +237,7 @@ export function formatPatchTarget(
 	cwd: string,
 ): string {
 	const from = displayPath(path, cwd);
-	if (!movePath) {
+	if (!movePath || resolve(cwd, path) === resolve(cwd, movePath)) {
 		return from;
 	}
 	return `${from} → ${displayPath(movePath, cwd)}`;

@@ -29,16 +29,48 @@ async function resolveActions(
 	const resolved: ResolvedAction[] = [];
 	for (const action of actions) {
 		const path = getOrThrow(await env.absolutePath(action.path));
+		const movePath =
+			action.type === "update" && action.movePath !== undefined
+				? getOrThrow(await env.absolutePath(action.movePath))
+				: undefined;
 		resolved.push({
 			action,
 			path,
-			movePath:
-				action.type === "update" && action.movePath !== undefined
-					? getOrThrow(await env.absolutePath(action.movePath))
-					: undefined,
+			movePath: movePath === path ? undefined : movePath,
 		});
 	}
 	return resolved;
+}
+
+// Resolve at execution time: an earlier move can create either name.
+async function moveStrategy(
+	env: PatchEnvironment,
+	path: string,
+	movePath: string,
+): Promise<"write" | "rename"> {
+	const target = await env.canonicalPath(movePath);
+	if (!target.ok) {
+		if (target.error.code === "not_found") return "write";
+		throw target.error;
+	}
+	const source = getOrThrow(await env.canonicalPath(path));
+	if (pathIdentity(source) !== pathIdentity(target.value)) return "write";
+
+	// A rename changes a directory entry, not the file a symlink points to.
+	const parent = path.slice(
+		0,
+		Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1,
+	);
+	if (
+		movePath.startsWith(parent) &&
+		path.toLowerCase() === movePath.toLowerCase() &&
+		getOrThrow(await env.fileInfo(path)).kind === "file" &&
+		getOrThrow(await env.fileInfo(movePath)).kind === "file"
+	)
+		return "rename";
+	throw new Error(
+		"Both paths refer to the same file. Omit Move to: to edit in place.",
+	);
 }
 
 async function applyActions(
@@ -70,54 +102,44 @@ async function applyActions(
 				await files.remove(path, content, "Failed to delete file");
 				if (content !== null) changes.push({ path, kind: "delete", content });
 			} else {
-				await files.noteSupport(path);
 				const read = await files.read(path);
 				if (!read.ok)
 					throw new Error(
 						`Failed to read file to update ${path}: ${read.error.message}`,
 					);
 				const newContent = updateContents(read.value, path, action.chunks);
-				if (movePath !== undefined) {
-					// An earlier action may have created the destination or one of its aliases.
-					const target = await env.canonicalPath(movePath);
-					if (!target.ok && target.error.code !== "not_found")
-						throw target.error;
-					if (target.ok) {
-						const source = getOrThrow(await env.canonicalPath(path));
-						if (pathIdentity(source) === pathIdentity(target.value))
-							throw new Error(
-								"Both paths refer to the same file. Omit Move to: to edit in place.",
-							);
-					}
-					const overwrittenMoveContent = await files.optionalRead(movePath);
+				const update: FileChange = {
+					path,
+					kind: "update",
+					movePath: movePath ?? null,
+					oldContent: read.value,
+					newContent,
+					overwrittenMoveContent: null,
+				};
+				const index = changes.length;
+				if (movePath === undefined) {
+					await files.noteSupport(path);
+					await files.write(path, newContent, false);
+				} else if ((await moveStrategy(env, path, movePath)) === "rename") {
+					checkAbort(env.signal);
+					getOrThrow(await env.renameFile(path, movePath));
+					// Report the completed rename even if the content edit fails.
+					changes.push({ ...update, newContent: read.value });
+					if (newContent !== read.value)
+						await files.write(movePath, newContent, false);
+				} else {
+					await files.noteSupport(path);
+					update.overwrittenMoveContent = await files.optionalRead(movePath);
 					await files.write(movePath, newContent, true);
-					const writeIndex = changes.length;
 					changes.push({
 						path: movePath,
 						kind: "add",
 						content: newContent,
-						overwrittenContent: overwrittenMoveContent,
+						overwrittenContent: update.overwrittenMoveContent,
 					});
 					await files.remove(path, read.value, "Failed to remove original");
-					changes[writeIndex] = {
-						path,
-						kind: "update",
-						movePath,
-						oldContent: read.value,
-						overwrittenMoveContent,
-						newContent,
-					};
-				} else {
-					await files.write(path, newContent, false);
-					changes.push({
-						path,
-						kind: "update",
-						movePath: null,
-						oldContent: read.value,
-						overwrittenMoveContent: null,
-						newContent,
-					});
 				}
+				changes[index] = update;
 			}
 			checkAbort(env.signal);
 		}
