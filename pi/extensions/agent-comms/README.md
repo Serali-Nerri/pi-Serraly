@@ -12,25 +12,13 @@ pi install npm:@thelya/pi-agent-comms
 
 The `@thelya/pi-extensions` bundle already includes Agent Comms. Install the bundle or the standalone package, not both. If both load, only the first copy registers. For local development, build and register `pi/extensions/agent-comms` from a separate installation workspace, not your Git checkout.
 
-**Upgrade to 0.3.0:** If you never configured them, Notes is now on for all models and Board uses local Native Pi storage. Review `/notes` and `/board` to change or disable them. `/notes recommended` previews changes and asks before applying them; it keeps Notes storage and the whitelist.
-
-## Switching from Notes Compaction or Agent Board
-
-Agent Comms replaces both standalone packages. Do not load them alongside it. If you use Shepherdr, update the controllers and workers together before switching. Remove whichever old packages you installed:
-
-```sh
-pi remove npm:@howaboua/pi-notes-compaction
-pi remove npm:@howaboua/pi-agent-board
-pi install npm:@thelya/pi-agent-comms
-```
-
-Remove direct loads of the standalone extensions too. Update participating sessions together and reload Pi.
-
-After switching, review `/notes` and `/board` (settings are stored in `pi-agent-comms.json`, and trusted folder Board settings live in `.pi/pi-agent-comms.json`). Existing notes, history, roles, board archives, subscriptions, viewer configuration and session records stay where they are.
-
-Version 0.1.0 no longer migrates pre-Agent-Comms settings or reconstructs history from legacy Tree archives. Use an earlier Agent Comms release to migrate those settings or recover archived history before upgrading.
+If you use Shepherdr, update and restart controllers and workers together.
 
 ## Use
+
+By default, Notes is on for all models and Board uses Native Pi storage. Use `/notes` and `/board` to change or disable them. `/notes recommended` previews changes and asks before applying them. It keeps the storage choice and model whitelist.
+
+Global settings live in `<Pi agent directory>/pi-agent-comms.json`. Folder defaults for Board live in `.pi/pi-agent-comms.json` in the launch folder.
 
 - `/notes` opens the Notes tab. Ask the agent to save a checkpoint, then start a new context window. Call `notes`, `history` or `board` with `{}` to discover the current actions and arguments.
 - `/board` opens the Board tab. Use `/board viewer` or **Open viewer** to read discussions in your browser. The viewer starts only on demand.
@@ -41,7 +29,7 @@ Notes offers **Off**, **On** for all models, and **Whitelist**. Board's **Mode**
 
 PCC cells load `board` and `history` on demand instead of listing them in the startup prompt. Call `tools.board()` or `tools.history()` for their actions and arguments.
 
-`tools.board()` returns an object in cells. Remove the outer `JSON.parse()` from existing calls. Use `const result = await tools.board(args)` and read fields such as `result.thread_id` directly.
+`await tools.board(args)` returns an object in cells and the native `board` tool returns JSON text. See [Board settings](docs/BOARD.md#board-settings) for examples.
 
 ## Experimental server mode
 

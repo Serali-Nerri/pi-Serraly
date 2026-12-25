@@ -6,7 +6,7 @@ Part of [Pi Agent Comms](../README.md).
 
 ## Install
 
-See the [requirements and replacement steps](../README.md#install).
+See the [installation instructions](../README.md#install).
 
 Reload Pi, then ask the agent to save a checkpoint and start a new context window. It can read those notes and search earlier session history to continue.
 
@@ -80,7 +80,7 @@ Create the parent directory and file if missing. Use an available Pi provider
 and exact model ID. Role IDs start with a lowercase letter and contain only
 lowercase letters, numbers and hyphens. Reasoning accepts `off`, `minimal`,
 `low`, `medium`, `high`, `xhigh` or `max`. Roles have no shipped model assignments.
-Changes apply on the next turn or when reopening the list. A host such as Shepherdr can override a role's provider, model and reasoning or restrict which roles are available without changing this file. `/roles` shows the active mode. The old `enabled` property is ignored.
+Changes apply on the next turn or when reopening the list. A host such as Shepherdr can override a role's provider, model and reasoning or restrict which roles are available without changing this file. `/roles` shows the active mode.
 
 The agent sees its selected role and the available role descriptions, not
 the model or reasoning settings. After saving a checkpoint, it can pass a
@@ -108,7 +108,7 @@ If `notes` already exists, explicit choices remain in effect. Omitted fields for
 - **Idle rollover** selects the interval or disables it.
 - **Prune missing sessions** removes local notes and history index entries for missing session files after confirmation. Unknown paths, permission errors and the active session are retained.
 
-Local notes are stored as plaintext in `<Pi agent directory>/notes-compaction/notes.sqlite`, honoring `PI_CODING_AGENT_DIR`. Saved session snapshots preserve notes across forks and branch navigation, including after database pruning. Existing plaintext PCC notes remain readable without an import. Legacy PCC continuity settings are no longer migrated automatically; configure the feature in `/notes`.
+Local notes are stored as plaintext in `<Pi agent directory>/notes-compaction/notes.sqlite`, honoring `PI_CODING_AGENT_DIR`. Saved session snapshots preserve notes across forks and branch navigation, including after database pruning.
 
 The whitelist lives under `notes` in the global `pi-agent-comms.json`:
 

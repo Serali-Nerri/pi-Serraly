@@ -24,13 +24,13 @@ Install the 17 terminal extensions below as one optional Pi package. Each has an
 | `@thelya/pi-auto-trees` | The `/marker`, prime and `/end` session workflow. |
 | `@thelya/pi-shepherdr` | Herdr multi-agent orchestration and `/swarm`. |
 | `@thelya/pi-github-watch` | Opt-in issue, PR and Actions notifications in the current session. |
-| `@howaboua/pi-reactions` | Feedback buttons. On new installs Push and Verify start a turn when idle. |
+| `@howaboua/pi-reactions` | Feedback buttons. By default, Push and Verify start a turn when idle. |
 | `@thelya/pi-ui` | Thinking, footer, completion timing, sticky messages and opt-in session naming. |
 | `@thelya/pi-session-recap` | Manual and idle session recaps. |
 | `@thelya/pi-schedule` | Same-session timers, cron notifications and task management. |
 | `@howaboua/pi-suggestions` | Editable next-message drafts and `/suggestions`. |
 
-**Defaults that affect usage:** Suggestions and idle Recap can make extra model requests. Unconfigured Suggestions now starts enabled and follows the current model. A prediction can replay the previous request including tool results, even with a fixed model matching the current provider and model. Disable it in `/suggestions`. Codex Provider can redeem expiring Reset Credits 15 minutes before expiry while Pi runs; change that in `/openai-codex`.
+**Defaults that affect usage:** Suggestions and idle Recap can make extra model requests. Suggestions is on by default and follows the current model. A prediction can replay the previous request including tool results, even with a fixed model matching the current provider and model. Disable it in `/suggestions`. Codex Provider can redeem expiring Reset Credits 15 minutes before expiry while Pi runs; change that in `/openai-codex`.
 
 ## Dependency versus activation
 

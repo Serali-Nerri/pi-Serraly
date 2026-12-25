@@ -10,7 +10,7 @@ pi install npm:@thelya/pi-shepherdr
 
 For local installation, register `pi/extensions/shepherdr` from the separate installation workspace described in the repository's `docs/development.md`. Do not also load the aggregate bundle.
 
-Use Pi 1.11.0+, Node.js 24+ and Herdr Core 0.1.21+ on the controller and every target. Run Pi in a Core terminal, through `hc` or a connected Herdr app. Delegation, supervision, messages, focus and orchestration work without Agent Comms or Pi Codex Conversion.
+Use Pi 1.11.0+, Node.js 24+ and Herdr Core 0.1.21+ on the controller and every target. Update and restart controllers and workers together. Run Pi in a Core terminal, through `hc` or a connected Herdr app. Delegation, supervision, messages, focus and orchestration work without Agent Comms or Pi Codex Conversion.
 
 ## Use
 
@@ -78,7 +78,7 @@ A `main` or `all` target also updates the default provider, model and thinking l
 
 ## Notes and Board
 
-Install `@thelya/pi-agent-comms` 0.3.0+ in each participating Pi session and reload. New installs enable local Board, Notes and subagent sharing by default. Check `/board` and `/notes` if you have existing settings.
+Install `@thelya/pi-agent-comms` 0.3.0+ in each participating Pi session and reload. Local Board, Notes and subagent sharing are on by default. Configure them in `/board` and `/notes`.
 
 - **Board** lets workers discuss things in threads. New workers join by themselves.
 - **Share subagent context** in `/notes` lets workers read each other's notes and history. New workers follow the setting.
@@ -104,6 +104,8 @@ Run `/swarm <task>` in the saved, idle owner session with native Board on (`/boa
 
 Open `/herdr` → **Connections** and add a machine by its SSH name. It needs Node.js, Herdr Core and Shepherdr too. After that, ask for a worker "on" that machine.
 
+Saved agent addresses are specific to a Core namespace. When switching namespaces, select the agents to watch in the new namespace.
+
 If a machine drops, open **Status** and choose **Refresh and reconnect**. If it wants a login, run `hc machine login <name>`.
 
 ## Let agents run slash commands
@@ -126,17 +128,6 @@ A project can't grant this.
 
 - [The agents tool in detail](./docs/agents-tool.md)
 - [Building on Shepherdr](./docs/integration.md)
-
-<details>
-<summary>Coming from the older Herdr TUI?</summary>
-
-Shepherdr requires Core. It does not support the legacy Herdr TUI.
-
-Update and restart controllers and workers together. The older Herdr backend, SSH bridge, machine catalogue and legacy environment overrides are no longer used. Existing Herdr TUI sessions cannot migrate to Core. Start fresh Core terminals and configure remote machines with `hc machine add` on the host running Pi.
-
-When switching from the older TUI or another Core namespace, explicitly select the agents you want to watch again. Saved addresses from the previous namespace are not transferable.
-
-</details>
 
 ## Licence
 

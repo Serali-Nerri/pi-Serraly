@@ -29,7 +29,7 @@ build 构建 `pi-codex-conversion`、`pi-agent-comms`（Board 查看器）和 `p
 
 普通 TS 构建不重新编译跨平台原生程序。
 
-执行桥使用 [PCC 原生构建脚本](../pi/extensions/codex-conversion/scripts/build-native-tool-binary.mjs)，目标与包内路径见[平台表](../pi/extensions/codex-conversion/scripts/bundled-codex-tool-binaries.mjs)。原生源码有变化时须按平台重建并核对来源，不更改助手路径来绕过验收。补丁与图片处理已改为 TypeScript，来源见 [UPSTREAM.md](../UPSTREAM.md#源码基线)。
+执行桥使用 [PCC 原生构建脚本](../pi/extensions/codex-conversion/scripts/build-native-tool-binary.mjs)，目标与包内路径见[平台表](../pi/extensions/codex-conversion/scripts/bundled-codex-tool-binaries.mjs)。原生源码有变化时须按平台重建并核对来源，不更改助手路径来绕过验收。补丁与图片处理使用 TypeScript，来源见 [UPSTREAM.md](../UPSTREAM.md#源码基线)。
 
 ## 共享代码与 Roam 检查
 
@@ -75,7 +75,7 @@ npm run publish:npm -- --dry-run --skip-registry-check
 
 发布仅使用 GitHub Actions OIDC 进行 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers)：工作流授予 `id-token: write`，无需配置 npm 发布 token secret，也不为 `actions/setup-node` 设置 `registry-url`。在 npmjs.com 上为每个包分别配置 GitHub Actions Trusted Publisher，填写本仓库的所有者和仓库名，工作流文件名填 `release.yml`。从公开仓库发布公开 npm 包时，npm 自动生成 provenance，无需传 `--provenance`。
 
-包发布后可用 `pi install npm:@thelya/pi-codex-conversion` 等命令逐包登记，或选择 `pi install npm:@thelya/pi-extensions`，两种方式不要混用同一个扩展。`@thelya/pi-pstack` 仅提供技能，需单独登记。同名 npm 包用 `pi update` 更新，换名的包见[旧版终端扩展迁移](#旧版终端扩展迁移)；从本地路径迁移时先备份设置及资源过滤，移除旧的登记，再安装 npm 包并恢复过滤。未发布的源码可继续用下述本地流程。
+终端扩展按 [README](../README.md#pi-终端) 逐包安装或使用整合包，`@thelya/pi-pstack` 单独登记。用 `pi list` 核对来源，`pi update` 更新已登记的 npm 包。本地源码按下述工作区流程安装。
 
 ## 本地安装工作区
 
@@ -138,49 +138,31 @@ node --input-type=module -e 'import Database from "better-sqlite3"; const db = n
 
 Pi 原地加载已登记的本地包，不替它安装依赖或构建。用 `pi remove <source>` 删除登记。在开发仓库更新源码后重新导出；不在安装目录执行 `git pull` 或用 `pi update` 拉取。
 
-更新前保留完整安装工作区的可恢复副本；若原目录仍带 `.git`，先核对未提交文件和未发布提交已在开发仓库保存，再移除安装目录的 Git 元数据。将已验证的源码导出到新暂存目录，准备依赖、产物并离线验收，再整体替换安装工作区，保留本地数据。整个工作区作为一个 workspace 更新，可能影响多个已登记包；不按包冻结旧产物。路径不变时无需重写设置，下一次完整启动加载更新。回滚恢复完整安装工作区；如果改过登记路径，还需恢复 settings 备份。
+更新前保留完整安装工作区的可恢复副本。将已验证的源码导出到新暂存目录，准备依赖、产物并离线验收，再整体替换安装工作区，保留本地数据。整个工作区作为一个 workspace 更新，可能影响多个已登记包；不按包冻结旧产物。路径不变时无需重写设置，下一次完整启动加载更新。回滚恢复完整安装工作区；如果改过登记路径，还需恢复 settings 备份。
 
 Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。目录改名后，在最终安装目录重新执行上述生产依赖安装命令，让 Bun 重建链接；不要手工改包导入或保留指回暂存目录的链接。所有平台都必须在最终路径按实际登记的入口及资源过滤做离线加载验证；逐包直接加载通过，不能代替整合包入口的验证。
 
-真实设置切换必须验证备份可原样恢复。旧 `packages/pi-<短名>` 路径按[工作区清单](../UPSTREAM.md#工作区包)切换到 `pi/extensions/<短名>`、`pi/bundles/extensions` 或 `skills/pstack`。Imagegen 和 Suggestions 改为 `node_modules/@howaboua/` 中的上游包；保留原资源过滤和无关设置，不能让新旧入口一起注册。若改用可选整合包（成员与限制见 [@thelya/pi-extensions README](../pi/bundles/extensions/README.md)），先备份设置并移除成员单包登记，再执行 `pi install ~/.pi/pi-Serraly/pi/bundles/extensions`，在 `pi config` 恢复所需资源过滤并完整重启。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
+修改真实设置前必须验证备份可原样恢复。若改用可选整合包（成员与限制见 [@thelya/pi-extensions README](../pi/bundles/extensions/README.md)），先备份设置并移除成员单包登记，再执行 `pi install ~/.pi/pi-Serraly/pi/bundles/extensions`，在 `pi config` 恢复所需资源过滤并完整重启。Pi 会将本地路径规范化为相对配置目录的 source；`pi config` 显示该原文，实际路径以 `pi list` 为准。验收完成后可清理不再使用的安装目录和备份。
 
 ### Roam 来源
 
 在运行中的 Pi Roam 上使用[插件清单](../roam/README.md)所列的独立 npm 来源；不要用 `pi install` 或终端整合包注册。源码包发布前，可从已构建的完整安装工作区用 `bun pm pack --ignore-scripts --destination <暂存目录>` 在相应插件目录生成 tarball。解到独立的部署目录后，在该目录用 `bun install --production --omit peer --ignore-scripts --linker hoisted` 准备运行依赖；不要把开发目录的 `node_modules` 软链接带过去。通过 `pi-roam plugin check <目录>` 后，获授权才可执行 `pi-roam plugin install <目录>`。目录来源的依赖由使用者维护，SDK 和 React 由宿主提供。升级前先核对 `pi-roam plugin sources`，避免为同一运行时名称添加两个来源。
 
-## 旧版终端扩展迁移
+## 扩展设置与用量
 
-`pi update` 不会把 `@thelya` 自动换成 `@howaboua`。先用 `pi list` 确认来源和登记范围，备份相应的设置文件、资源过滤和 Pi 代理目录中的 `imagegen.json`（如有），确认可恢复。只迁移原来启用的包。
-
-- 旧版 Imagegen 若设置过 `api.provider`、`api.baseUrl` 或自定义 `api.model`，即使选择 Codex，新包也可能在注册 `/imagegen` 前拒绝加载。保留备份，把不兼容的 `imagegen.json` 移出代理目录。重启后用 `/imagegen` 重新选择访问方式和模型，确认计费方式后再使用。不要把旧网关字段复制回来。
-- 下例适用于全局逐包登记。卸载时用 `pi list` 中的旧来源，项目范围用相同范围的命令。若只用了整合包，更新整合包即可，不另装成员。Suggestions 要在其他会写入会话的扩展之后加载。
-
-```sh
-pi remove npm:@thelya/pi-codex-imagegen
-pi remove npm:@thelya/pi-suggestions
-pi install npm:@howaboua/pi-codex-imagegen@0.0.22
-pi install npm:@howaboua/pi-suggestions@0.0.7
-```
-
-用 `pi config` 恢复资源过滤，完整重启后核对 `pi list`，确保没有新旧来源并存。回滚时恢复原登记、版本、资源过滤和配置备份。
-
-## 升级与默认值
-
-- **PCC 5.x → 6.1**：见[迁移说明](../pi/extensions/codex-conversion/README.md#upgrading-from-5x)。统一为 Cells 和项目级 PCC Notebook，不再选择 TS Notebook 等模式；支持的环境默认开启 Notebook。旧笔记本不再载入，也不删除。`/notebook convert` 仅生成待确认的迁移提示。使用过旧 Psychoscript profile 的项目，升级前记下原名，运行 `/notebook convert 原名`，大小写要一致。`view_media` 替代 `view_image`、`read_audio`，按模型能力和格式准备 `ffmpeg`；`/persistent` 需手动开启。继续使用加密 Codex V2 检查点的会话须启用 Codex Provider。
+- **PCC**：在支持 Psychoscript 的受信任项目中默认启用 [PCC Notebook](../pi/extensions/codex-conversion/README.md#pcc-notebook)。同一工作目录的会话共享 `.pi/notebook.ts` 和 `.pi/notebook.json`，普通 Cell 变量只在当前会话有效。`view_media` 按媒体类型和格式使用 `ffmpeg`；`/persistent` 需手动开启。
 - **Codex Provider**：未设置时开启智能预热，V2 压缩保留 16K 用户消息。Pi 运行时，Reset Credits 默认在到期前 15 分钟自动兑换，即使仍有额度；可在 `/openai-codex` 修改或关闭。
-- **Google Interactions**：使用 Google AI Studio 密钥或 `/login google-ai-ultra`，支持的 Gemini Interactions 模型通过 `attach_media` 读取原始媒体，接替 PCC 的 `view_media`。`/google-usage` 查看 Ultra 用量。普通 Google 模型和 Vertex AI 不因此切换接口。
-- **Imagegen**：不再维护本地网关和自定义模型逻辑。Pi 的 `/imagegen` 可选择默认 Codex OAuth 或独立计费的 OpenAI API，Roam 在插件设置选择。聊天 Provider 的扩展增强不表示图片请求也走同一路线；两种认证不自动互相回退。Pi 自定义地址使用 HTTPS，不含凭据、查询或片段。
-- **Suggestions**：未设置且无继承值时默认启用，通常跟随当前模型。沿用已有开关、模型、推理强度和指令。即使指定了固定模型，只要实际 Provider 和模型相同且满足缓存等条件，也可能重发上一请求的上下文、回答、工具结果与草稿指令；否则使用摘录。两条路径均可能消耗额外额度，未采纳也可能计费。Pi 用 `/suggestions` 关闭，Roam 使用插件设置。接受草稿仅填入编辑器；Pi 使用右方向键，Tab 不变。最后加载可避免 `pi-ui` 写入计时导致误取消，但自动命名或其他异步元数据仍可能让当轮建议失效。Roam 按对话生成；[换窗与关闭设置的边界](../roam/README.md#上游发布包)与 Pi 不同。
-- **Live Voice**：Codex Live 与 GPT Live (API) 直接向 Pi 交接请求，取消独立任务模型与推理设置，使用 Stop 结束通话。两者使用 GPT-Live 1.2；Gemini 用 `gemini-live-1` 通话、`gemini-transcribe-live-1` 听写。交接音频默认关闭。
-- **Ask、Reactions**：Ask 拒绝空问题与重复选项。新安装时 Push、Verify 可在空闲时启动回合，已有 `reactions.json` 保持不变。
+- **Google Interactions**：使用 Google AI Studio 密钥或 `/login google-ai-ultra`，支持的 Gemini Interactions 模型通过 `attach_media` 而非 `view_media` 读取原始媒体。`/google-usage` 查看 Ultra 用量。普通 Google 模型和 Vertex AI 不因此切换接口。
+- **Imagegen**：在 Pi 的 `/imagegen` 或 Roam 插件设置中选择 Codex OAuth（默认）或单独计费的 OpenAI API。两种方式不会自动切换。Pi 的 OpenAI API 请求发往 `api.openai.com`，不跟随聊天模型的网关。自定义 Codex 地址须使用 HTTPS，且不含凭据、查询参数或片段。
+- **Suggestions**：未设置且无继承值时默认启用，通常跟随当前模型。即使指定了固定模型，只要实际 Provider 和模型相同且满足缓存等条件，也可能重发上一请求的上下文、回答、工具结果与草稿指令；否则使用摘录。两条路径均可能消耗额外额度，未采纳也可能计费。Pi 用 `/suggestions` 关闭，Roam 使用插件设置。接受草稿仅填入编辑器；Pi 使用右方向键，Tab 不变。最后加载可避免 `pi-ui` 写入计时导致误取消，但自动命名或其他异步元数据仍可能让当轮建议失效。Roam 按对话生成；[换窗与关闭设置的边界](../roam/README.md#上游发布包)与 Pi 不同。
+- **Live Voice**：Codex Live 与 GPT Live (API) 直接向 Pi 交接请求，使用 Stop 结束通话。两者使用 GPT-Live 1.2；Gemini 用 `gemini-live-1` 通话、`gemini-transcribe-live-1` 听写。交接音频默认关闭。
+- **Ask、Reactions**：Ask 拒绝空问题与重复选项。Push 和 Verify 默认可在空闲时启动回合。
 
-## Agent Comms 迁移
+### Agent Comms
 
-升级到 Agent Comms 0.2.0 时，在 Code Mode 和 Notebook 中直接读取 `await tools.board(args)` 返回的对象，移除外层 `JSON.parse()`。原生 `board` 仍返回 JSON 文本。见 [Board 调用说明](../pi/extensions/agent-comms/docs/BOARD.md#board-settings)。
+[Agent Comms](../pi/extensions/agent-comms/README.md) 与 Shepherdr 使用 Pi 会话 ID 识别共享上下文的成员。主会话与参与共享的 worker 应一起更新并完整重启。
 
-Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与使用共享上下文的 worker 应一起更新并完整重启，不能混用旧协议。使用方式、配置迁移与功能说明见 [Agent Comms README](../pi/extensions/agent-comms/README.md) 和 [Notes guide](../pi/extensions/agent-comms/docs/NOTES.md)。
-
-未设置时，Notes 面向所有模型开启，Board 使用本地模式；新 Agent 默认可共享上下文，普通摘要压缩和 Board 自动摘要默认关闭。空闲换窗在下一次符合条件的输入时检查，任务完成后换窗仍需有效检查点。已有设置遵循上游的逐项回退规则。
+[Notes](../pi/extensions/agent-comms/docs/NOTES.md) 默认对所有模型开启，新 Agent 默认可共享上下文。空闲换窗在下一次符合条件的输入时检查，任务完成后换窗需要有效检查点。[Board](../pi/extensions/agent-comms/docs/BOARD.md#board-settings) 默认使用本地模式。普通摘要压缩和 Board 自动摘要默认关闭。
 
 安装和同步不得替用户开启会话裁剪保留策略（详见 [Session pruning](../pi/extensions/agent-comms/docs/NOTES.md#session-pruning)），也不得替用户创建 `notes-compaction/model-roles.json` 角色或选择账号和模型。
 
@@ -194,4 +176,4 @@ Agent Comms 与 Shepherdr 使用 Pi session ID 作为共享身份；主会话与
 4. 在根 UPSTREAM.md 更新固定来源和版本；在 `CHANGELOG.local.md` 更新仍保留的差异及原因，删除已吸收或不再保留的条目。原始 `CHANGELOG.md` 保留上游发布历史。
 5. 依赖有变更时更新 Bun 锁文件。运行相关检查和 `npm run verify`，再按[安装工作区流程](#本地安装工作区)交付。
 
-上游个人工作流不是本仓配置。各包已有配置/数据的运行行为沿用上游；工程迁移不读取或重写真实用户状态。
+上游个人工作流不是本仓配置。同步时不读取或重写真实用户状态。

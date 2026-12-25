@@ -13,7 +13,7 @@ Pi Codex Conversion (PCC) adds TypeScript cells, shell sessions, patches and med
 
 Pi keeps its sessions, project context, skills and UI. The model gets the dialect it already knows.
 
-Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
+Install [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider) for Codex transport, native compaction and OpenAI controls. Either extension works on its own. Resuming a session with an encrypted Codex V2 checkpoint requires Pi Codex Provider. Its settings are in `/openai-codex`.
 
 With both extensions installed, select **GPT-6.3 Astra** and ask it to listen to a local file, for example: "Where does the guitar come in on `demo.wav`?" The recording goes to the model and stays in the Pi session history.
 
@@ -29,19 +29,7 @@ pi install npm:@thelya/pi-codex-conversion
 
 Requires Pi 1.11.0 and Node.js 24 or newer. Psychoscript and PCC Notebook need the optional Psychoscript dependency (and Bun 1.4+ if running Pi with Bun). Without it, cells run in [VM Code](#vm-code). The native `exec_bridge` binaries for macOS, Linux and Windows are bundled for x64 and arm64.
 
-New installs start with the recommended settings: PCC Notebook, auto reasoning and hourly time reminders on, for models from every provider. Change them in `/pcc`, or run `/pcc recommended` to go back. It shows what would change and asks first.
-
-## Upgrading from 5.x
-
-Version 6 has one way to run cells. **Code**, **VM Code**, **Psychoscript Code**, **Psychoscript Notebook** and **TS Notebook** are no longer separate choices, and the `notebook` tool is gone. Startup migrates older settings. PCC Notebook defaults to on where supported; the compact prompt is now the only built-in style. Turn the notebook off in `/pcc` if you don't want it.
-
-Old notebooks are not loaded or deleted. Run `/notebook convert` in the project to get a prompt that asks the agent to move the useful parts to `.pi/notebook.ts`. If you used a Psychoscript profile, note its exact name before upgrading and run `/notebook convert MyProfile` in the original folder. The name only locates old data for conversion. Startup cannot find those folders by project path alone. Review the suggested migration before sending it. Cells can't import npm packages or use Node APIs, so helpers that did need rewriting.
-
-`view_media` replaces `view_image` and `read_audio`. Update tool allowlists, permission rules and scripts; send returned blocks with `content()`. File patches and image processing now run in TypeScript. `tools.customRustBinariesDir` only affects `exec_bridge`.
-
-Provider features that previously lived in this package now require [Pi Codex Provider](https://www.npmjs.com/package/@howaboua/pi-codex-provider). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/openai-codex` for those settings. The tools and prompts stay here.
-
-If your old settings enable Notes, install [Agent Comms](../agent-comms) or explicitly set `compaction.continuity` to `"compaction"` in the legacy settings file.
+By default, PCC applies to all providers, with auto reasoning, hourly time reminders and PCC Notebook (where supported) enabled. Change these settings in `/pcc`. Run `/pcc recommended` to preview and confirm the recommended settings.
 
 ## Reference
 
@@ -88,8 +76,6 @@ The first setting chooses **Global** or **This project**. Global settings live i
 
 Switching back to Global removes the project's overrides. Run `/reload` after editing configuration files by hand.
 
-Pi Codex upgrades older settings files on session start, including project files in trusted folders. It leaves current files and unrelated fields alone.
-
 ### Tool details
 
 **Minimal** keeps nested tool results and patch summaries visible while hiding ordinary cell output behind an expand hint. **Compact**, the default, previews up to three wrapped lines for standalone cells and hides ordinary cell output when nested tools already have cards. **Preview** also shows cell source and patch diff previews.
@@ -134,6 +120,8 @@ async function findLoosePins() {
 ```
 
 Run `/notebook` to edit it in `$VISUAL` or `$EDITOR`, or change the file any other way. Open chats pick up changes with their next cell. The agent reads each script's name, arguments and the comment above it. It can save its own scripts and repair ones that stop working. If the file has a mistake, `/notebook` and the agent both say so, and an open chat keeps the last working version.
+
+`/notebook convert` drafts a request to recover reusable helpers and values from this project's notebooks and session history. Use `/notebook convert MyProfile` to include a named Psychoscript profile (case-sensitive). Review the draft before sending it. The command itself does not run cells or change notebook files.
 
 - Write functions, `const`, `let` and `class` at the top level.
 - Loading the file only declares things. Scripts can't call tools until a cell runs them.
@@ -195,7 +183,7 @@ See the [working examples](./examples/custom-tools/) and [definition contract](.
 <summary><strong>Troubleshooting</strong></summary>
 
 - **PCC Notebook is unavailable:** run Pi under Node.js 24+ or Bun 1.4+ and reinstall Pi Codex Conversion with optional dependencies.
-- **Bundled helper cannot run:** report the platform and error. Custom builds can be selected with `tools.customRustBinariesDir`, followed by `/reload`. Do not replace system glibc.
+- **Bundled helper cannot run:** report the platform and error. Use `tools.customRustBinariesDir` to select a custom `exec_bridge` build, then run `/reload`. Do not replace system glibc.
 
 See the [changelog](./CHANGELOG.md) or [report an issue](https://github.com/Serali-Nerri/pi-Serraly/issues).
 

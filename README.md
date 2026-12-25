@@ -20,13 +20,13 @@
 | [@thelya/pi-auto-trees](pi/extensions/auto-trees/README.md) | 会话 marker、prime 与 end |
 | [@thelya/pi-shepherdr](pi/extensions/shepherdr/README.md) | Herdr 多代理编排、`/swarm` 面板与线程协作 |
 | [@thelya/pi-github-watch](pi/extensions/github-watch/README.md) | 按需监控 GitHub Issue、PR 反馈和 Actions 运行并通知当前会话 |
-| [@howaboua/pi-reactions](https://www.npmjs.com/package/@howaboua/pi-reactions/v/0.0.5) | 点选反馈；新安装的 Push 和 Verify 可在空闲时启动回合 |
+| [@howaboua/pi-reactions](https://www.npmjs.com/package/@howaboua/pi-reactions/v/0.0.5) | 点选反馈；Push 和 Verify 默认可在空闲时启动回合 |
 | [@thelya/pi-ui](pi/extensions/ui/README.md) | Thinking、Footer、完成计时、置顶消息和可选的自动会话命名 |
 | [@thelya/pi-session-recap](pi/extensions/session-recap/README.md) | `/recap` 与默认开启的空闲回顾；临时展示，不写入模型上下文 |
 | [@thelya/pi-schedule](pi/extensions/schedule/README.md) | 当前会话的计时器、cron 通知与 `/tasks` |
 | [@howaboua/pi-suggestions](https://www.npmjs.com/package/@howaboua/pi-suggestions/v/0.0.7) | 空输入框的下一条消息草稿；默认开启，`/suggestions` 可关闭 |
 
-**升级前注意**：旧版 Imagegen 和 Suggestions 用户先看[换包和配置迁移](docs/development.md#旧版终端扩展迁移)，`pi update` 不会更换包名。Suggestions 在未配置时会使用额外的模型额度；Codex Provider 默认会在 Pi 运行期间兑换即将到期的 Reset Credits。详见[升级与默认值](docs/development.md#升级与默认值)，包括旧 Notebook 迁移、请求内容和关闭入口。新版本发布前可在[独立安装工作区](docs/development.md#本地安装工作区)准备本地包。
+Suggestions 生成草稿会消耗模型额度；Codex Provider 默认在 Pi 运行期间兑换即将到期的 Reset Credits。详见[扩展设置与用量](docs/development.md#扩展设置与用量)。
 
 ### 可选扩展
 

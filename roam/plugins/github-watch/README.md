@@ -24,9 +24,9 @@ Open **+ → Watch** in a session to see its watches grouped by repository. Foll
 
 The pane requires **Manage watches** on GitHub Watch and read access to the session. With permission to send messages, you can also pause, resume or cancel a watch. Resume retries a pending update first, otherwise it checks against the saved result. Cancel discards the watch and any pending notification, not the issue, PR or run.
 
-If you override GitHub Watch settings, the pane still lists the session's earlier watches. You can cancel them there. To pause or resume them, restore the original settings first.
+In the session's **Settings → GitHub Watch**, **Override here** creates a session-specific copy of the inherited settings. Watches started under the inherited settings stay visible in **Watch**. You can cancel them there. To pause or resume them, switch back to the original settings first.
 
-You can also ask the agent to list watches, cancel one or cancel all in its conversation. After changing GitHub hosts, use the exact URL from the list to cancel a watch on the previous host. Archiving stops checks and deliveries until restoration. Removing a session deletes its watches.
+You can also ask the agent to list watches, cancel one or cancel all in its conversation. If a conversation has watches on both `github.com` and a GitHub Enterprise host, use the exact URL from the list to cancel a watch on either host. A shorthand such as `owner/repo#123` uses the current **GitHub host**. Archiving stops checks and deliveries until restoration. Removing a session deletes its watches.
 
 Temporary errors and rate limits retry silently, starting at one minute with jitter and doubling up to five minutes. A server retry or reset time can extend the wait to ten minutes. The fifth failure pauses the watch. Invalid responses retry once. Missing CLI, authentication or access failures pause immediately. The pane shows pending deliveries, next retries and redacted errors.
 
