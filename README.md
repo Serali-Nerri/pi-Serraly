@@ -1,6 +1,6 @@
 # pi-Serraly
 
-这个工作区分别维护 Pi 终端扩展、Pi Roam 插件和 Pstack 技能。开发基线为 Pi / Pi Roam 1.11.0、Node ≥26.15.1、Bun 1.5.0。`@thelya/*` 是本仓发布的包，`@howaboua/*` 使用[锁定的上游版本](UPSTREAM.md#锁定的-npm-扩展)。
+这个工作区分别维护 Pi 终端扩展、Pi Roam 插件和 Pstack 技能。开发基线为 Pi / Pi Roam 1.11.0、Node ≥26.15.1、Bun 1.5.0。`@thelya/*` 由本仓维护源码并发布，包括[跟踪上游的包、自有分叉和本地原创](UPSTREAM.md#工作区包)。`@howaboua/*` 直接使用[锁定的上游 npm 版本](UPSTREAM.md#锁定的-npm-扩展)。
 
 ## Pi 终端
 
