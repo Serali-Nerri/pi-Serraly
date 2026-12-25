@@ -69,11 +69,11 @@ pi-session-recap 无需构建，运行 `bun run check -- --package pi-session-re
 npm run publish:npm -- --dry-run --skip-registry-check
 ```
 
-脚本先检查全部清单和 tarball，再按依赖及 peer 依赖顺序处理，整合包最后。正常发布会查询 npm：已有相同版本则跳过，仅在查询返回 `E404` 时尝试发布，其余查询错误中止。离线 dry run 不查询版本，也不上传 tarball。
+脚本先检查全部清单和 tarball，再分两批发布：先发 Pi 终端扩展和技能，整合包在这批最后；再发独立的 Roam 插件。两批都遵守依赖及 peer 依赖顺序。脚本会跳过 npm 上已有的版本，只在查询返回 `E404` 时尝试发布。其他查询错误或发布失败会中止流程，修复后可直接重跑。离线 dry run 不查询版本，也不上传 tarball。
 
 [Publish npm 工作流](../.github/workflows/release.yml) 在 `main` 的发包相关文件变更后自动运行，也可手动触发并选中 `dry_run`（默认关闭）。工作流安装锁定依赖、运行完整验证及上游审计，再用 Node 26.15.1 自带的 npm（须 ≥11.5.1）发布。手动 dry run 不上传，但仍查询 npm 上的版本。
 
-发布仅使用 GitHub Actions OIDC 进行 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers)：工作流授予 `id-token: write`，无需配置 npm 发布 token secret，也不为 `actions/setup-node` 设置 `registry-url`。在 npmjs.com 上为每个包分别配置 GitHub Actions Trusted Publisher，填写本仓库的所有者和仓库名，工作流文件名填 `release.yml`。从公开仓库发布公开 npm 包时，npm 自动生成 provenance，无需传 `--provenance`。
+发布仅使用 GitHub Actions OIDC 进行 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers)：工作流授予 `id-token: write`，无需配置 npm 发布 token secret，也不为 `actions/setup-node` 设置 `registry-url`。[npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust) 要求包已存在；新包首次发布前，不能靠现有包的信任关系取得权限。在 npmjs.com 上为每个包分别配置 GitHub Actions Trusted Publisher，填写本仓库的所有者和仓库名，工作流文件名填 `release.yml`，允许 `npm publish`。从公开仓库发布公开 npm 包时，npm 自动生成 provenance，无需传 `--provenance`。
 
 终端扩展按 [README](../README.md#pi-终端) 逐包安装或使用整合包，`@thelya/pi-pstack` 单独登记。用 `pi list` 核对来源，`pi update` 更新已登记的 npm 包。本地源码按下述工作区流程安装。
 

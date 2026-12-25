@@ -12,13 +12,19 @@ import {
 
 const aggregate = "@thelya/pi-extensions";
 const timeout = 120_000;
+const isRoam = (relativeDir) => relativeDir.startsWith("roam/plugins/");
 
 function publicationOrder(workspaces) {
 	const pending = new Map(workspaces.map((pkg) => [pkg.manifest.name, pkg]));
 	const ordered = [];
 	while (pending.size) {
-		const ready = [...pending.values()].find(({ manifest }) => {
-			if (manifest.name === aggregate && pending.size > 1) return false;
+		const remaining = [...pending.values()];
+		const terminal = remaining.filter(
+			({ relativeDir }) => !isRoam(relativeDir),
+		);
+		const batch = terminal.length ? terminal : remaining;
+		const ready = batch.find(({ manifest }) => {
+			if (manifest.name === aggregate && batch.length > 1) return false;
 			return !Object.keys({
 				...manifest.dependencies,
 				...manifest.peerDependencies,
@@ -26,7 +32,7 @@ function publicationOrder(workspaces) {
 		});
 		if (!ready)
 			throw new Error(
-				`Dependency cycle or dependency on ${aggregate}: ${[...pending.keys()].join(", ")}`,
+				`Cannot satisfy publish order for ${[...pending.keys()].join(", ")}`,
 			);
 		pending.delete(ready.manifest.name);
 		ordered.push(ready);
@@ -113,8 +119,7 @@ async function main() {
 					timeout,
 				}).split(/\r?\n/);
 				const required = ["LICENSE", ...(packed.pi?.extensions ?? [])];
-				if (relativeDir.startsWith("roam/plugins/"))
-					required.push("plugin.json", "plugin.ts");
+				if (isRoam(relativeDir)) required.push("plugin.json", "plugin.ts");
 				for (const path of required)
 					if (!entries.includes(posix.join("package", path)))
 						throw new Error(`${tarball}: missing ${path}`);
