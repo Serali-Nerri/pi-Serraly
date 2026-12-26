@@ -222,7 +222,7 @@ export async function checkManifestAlignment({
 		name.startsWith("@howaboua/pi-roam-"),
 	);
 	if (
-		bundled.length !== 8 ||
+		bundled.length !== 9 ||
 		npmPlugins.length !== 15 ||
 		![...standaloneNpm].every((name) =>
 			Object.hasOwn(rootManifest.dependencies, name),
@@ -235,7 +235,7 @@ export async function checkManifestAlignment({
 		)
 	)
 		throw new Error(
-			"package.json: expected exact pins for eight bundled Pi extensions, MCP, Web Run and fifteen Roam plugins",
+			"package.json: expected exact pins for nine bundled Pi extensions, MCP, Web Run and fifteen Roam plugins",
 		);
 	const installed = new Map();
 	for (const [name, version] of pinned) {

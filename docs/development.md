@@ -2,7 +2,7 @@
 
 ## 工具链与命令
 
-Node ≥26.15.1、Bun 1.5.0、Pi / Pi Roam 1.11.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。build/check/test 不访问 registry；安装依赖和 npm 发布是独立步骤：
+Node ≥26.15.1、Bun 1.5.0、Pi 1.12.0、Pi Roam 1.11.0。静态检查使用 Oxfmt、类型感知 Oxlint 和 tsrs；Codex Conversion 使用 tsc 生成 JavaScript 和类型声明。build/check/test 不访问 registry；安装依赖和 npm 发布是独立步骤：
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -59,9 +59,9 @@ pi-session-recap 无需构建，运行 `bun run check -- --package pi-session-re
 
 公共 npm 只发布 `pi/extensions/*`、`pi/bundles/*`、`roam/plugins/*` 和 `skills/*` 下的 15 个 `@thelya/*` 包，根包保持私有。不使用 Changesets 或自动改版本的工具。发布仅含本仓改动的新版本时，按 SemVer 递增补丁号。更新包清单和 [UPSTREAM.md](../UPSTREAM.md#工作区包) 中的版本，并重新同步 `bun.lock`；跟踪上游的包若版本高于上游基线，在版本栏追加 `；上游 x.y.z`。
 
-整合包在发布时将九个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。整合包的 8 个上游扩展、独立可选的 MCP 和 Web Run、15 个上游 Roam 插件及两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
+整合包在发布时将九个 `workspace:*` 依赖写为精确版本；要让整合包采用新的成员版本，须一并更新整合包自己的版本。整合包的 9 个上游扩展、独立可选的 MCP 和 Web Run、15 个上游 Roam 插件及两个运行库仍使用 `@howaboua/*`，共享协议名不随包名变化。
 
-上游 Ask、Imagegen、Google Interactions、Reactions、MCP 和 Web Run 声明的可选 PCC peer 是 `@howaboua/pi-codex-conversion`。根工作区、终端整合包和独立 PCC 包都用 `optionalDependencies` 的 npm 别名把该导入指向同版 `@thelya/pi-codex-conversion`。这是给扩展解析公共接口用的，不要把别名再登记一次。更新 Conversion 版本时，同步三份清单的别名和内部 `devDependencies` 的精确版本。验收时在仓库外分别验证逐包和整合包安装，避免根目录的别名掩盖遗漏。
+上游 Ask、Audiogen、Imagegen、Google Interactions、Reactions、MCP 和 Web Run 声明的可选 PCC peer 是 `@howaboua/pi-codex-conversion`。根工作区、终端整合包和独立 PCC 包都用 `optionalDependencies` 的 npm 别名把该导入指向同版 `@thelya/pi-codex-conversion`。这是给扩展解析公共接口用的，不要把别名再登记一次。更新 Conversion 版本时，同步三份清单的别名和内部 `devDependencies` 的精确版本。验收时在仓库外分别验证逐包和整合包安装，避免根目录的别名掩盖遗漏。
 
 先运行 `npm run verify` 和 `bun run sync:audit`。在本地离线试打包（需要 `tar`）：
 
@@ -120,6 +120,7 @@ pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-reactions
 pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-google-interactions-provider-beta
 pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-subdir-agents
 pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-codex-imagegen
+pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-codex-audiogen
 # 始终放在同一批登记的其他会话写入者之后
 pi install ~/.pi/pi-Serraly/node_modules/@howaboua/pi-suggestions
 pi list
@@ -154,6 +155,7 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 - **Codex Provider**：未设置时开启智能预热，V2 压缩保留 16K 用户消息。Pi 运行时，Reset Credits 默认在到期前 15 分钟自动兑换，即使仍有额度；可在 `/openai-codex` 修改或关闭。
 - **Google Interactions**：使用 Google AI Studio 密钥或 `/login google-ai-ultra`，支持的 Gemini Interactions 模型通过 `attach_media` 而非 `view_media` 读取原始媒体。`/google-usage` 查看 Ultra 用量。普通 Google 模型和 Vertex AI 不因此切换接口。
 - **Imagegen**：在 Pi 的 `/imagegen` 或 Roam 插件设置中选择 Codex OAuth（默认）或单独计费的 OpenAI API。两种方式不会自动切换。Pi 的 OpenAI API 请求发往 `api.openai.com`，不跟随聊天模型的网关。自定义 Codex 地址须使用 HTTPS，且不含凭据、查询参数或片段。
+- **Audiogen**：需用付费 ChatGPT 账号通过 `/login openai-codex` 或 Codex Provider 登录。`audiogen` 默认将音频保存到 `.pi/openai-codex-audio/`，保留配套的 `.dat` 文件可继续生成。
 - **Suggestions**：未设置且无继承值时默认启用，通常跟随当前模型。即使指定了固定模型，只要实际 Provider 和模型相同且满足缓存等条件，也可能重发上一请求的上下文、回答、工具结果与草稿指令；否则使用摘录。两条路径均可能消耗额外额度，未采纳也可能计费。Pi 用 `/suggestions` 关闭，Roam 使用插件设置。接受草稿仅填入编辑器；Pi 使用右方向键，Tab 不变。最后加载可避免 `pi-ui` 写入计时导致误取消，但自动命名或其他异步元数据仍可能让当轮建议失效。Roam 按对话生成；[换窗与关闭设置的边界](../roam/README.md#上游发布包)与 Pi 不同。
 - **Live Voice**：Codex Live 与 GPT Live (API) 直接向 Pi 交接请求，使用 Stop 结束通话。两者使用 GPT-Live 1.2；Gemini 用 `gemini-live-1` 通话、`gemini-transcribe-live-1` 听写。交接音频默认关闭。
 - **Ask、Reactions**：Ask 拒绝空问题与重复选项。Push 和 Verify 默认可在空闲时启动回合。
@@ -170,10 +172,10 @@ Windows 的 Bun workspace 链接可能是指向暂存目录的绝对 junction。
 
 以[工作区包表](../UPSTREAM.md#工作区包)为准。PCC、Agent Comms、Better Skills 跟踪上游两端及共享实现，Shepherdr 只跟踪 Pi 端；Pstack 单独跟踪 Cursor Plugins。GitHub Watch 以本地设计为准，按需吸收上游新增能力。锁定 npm 的项目只更新版本并验证集成，不复制源码。
 
-1. 先运行 `bun run sync:audit`（`node scripts/sync-audit.mjs`）。从[根 UPSTREAM.md](../UPSTREAM.md)核对当前固定提交，结合包的 `CHANGELOG.local.md`，选定新提交后逐包做三方对比。
+1. 先运行 `bun run sync:audit`（`node scripts/sync-audit.mjs`）。从[根 UPSTREAM.md](../UPSTREAM.md)分别核对 Pi 和 Roam 的固定提交，结合包的 `CHANGELOG.local.md`，选定新提交后逐包做三方对比。
 2. 核对 peer/运行依赖、Pi/Node 基线、原生程序、WASM、profiles、远端脚本、许可和新增跨包引用。
 3. 手动合入所需变更，上游已覆盖的修复优先采用上游；保留未覆盖的修复、局部点击展开和生命周期约束。渲染主体及 Display 默认值跟随上游，不恢复未迁入包工作流。
-4. 在根 UPSTREAM.md 更新固定来源和版本；在 `CHANGELOG.local.md` 更新仍保留的差异及原因，删除已吸收或不再保留的条目。原始 `CHANGELOG.md` 保留上游发布历史。
+4. 在根 UPSTREAM.md 只更新本次同步的宿主基线和包版本；在 `CHANGELOG.local.md` 更新仍保留的差异及原因，删除已吸收或不再保留的条目。原始 `CHANGELOG.md` 保留上游发布历史。
 5. 依赖有变更时更新 Bun 锁文件。运行相关检查和 `npm run verify`，再按[安装工作区流程](#本地安装工作区)交付。
 
 上游个人工作流不是本仓配置。同步时不读取或重写真实用户状态。

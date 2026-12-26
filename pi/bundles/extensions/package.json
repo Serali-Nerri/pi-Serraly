@@ -1,7 +1,7 @@
 {
   "name": "@thelya/pi-extensions",
-  "version": "0.4.10",
-  "description": "Optional bundle of 17 Pi terminal extensions",
+  "version": "0.4.11",
+  "description": "Optional bundle of 18 Pi terminal extensions",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -39,6 +39,7 @@
       "./extensions/pi-subdir-agents.ts",
       "./extensions/pi-ask.ts",
       "./extensions/pi-codex-imagegen.ts",
+      "./extensions/pi-codex-audiogen.ts",
       "./extensions/pi-auto-trees.ts",
       "./extensions/pi-shepherdr.ts",
       "./extensions/pi-github-watch.ts",
@@ -58,10 +59,11 @@
   },
   "dependencies": {
     "@howaboua/pi-ask": "0.0.27",
+    "@howaboua/pi-codex-audiogen": "0.1.0",
     "@howaboua/pi-codex-imagegen": "0.0.22",
     "@howaboua/pi-codex-provider": "0.1.6",
     "@howaboua/pi-google-interactions-provider-beta": "0.1.3",
-    "@howaboua/pi-live-voice": "0.1.5",
+    "@howaboua/pi-live-voice": "0.1.6",
     "@howaboua/pi-reactions": "0.0.5",
     "@howaboua/pi-subdir-agents": "0.0.13",
     "@howaboua/pi-suggestions": "0.0.7",
@@ -79,12 +81,12 @@
     "@howaboua/pi-codex-conversion": "npm:@thelya/pi-codex-conversion@6.1.0"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.11.0",
-    "@earendil-works/pi-coding-agent": ">=1.11.0",
-    "@earendil-works/pi-tui": ">=1.11.0"
+    "@earendil-works/pi-ai": ">=1.12.0",
+    "@earendil-works/pi-coding-agent": ">=1.12.0",
+    "@earendil-works/pi-tui": ">=1.12.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.12.0",
     "@types/ws": "8.18.2"
   }
 }

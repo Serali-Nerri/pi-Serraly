@@ -27,7 +27,7 @@ Install [Pi Live Voice](https://www.npmjs.com/package/@howaboua/pi-live-voice) f
 pi install npm:@thelya/pi-codex-conversion
 ```
 
-Requires Pi 1.11.0 and Node.js 24 or newer. Psychoscript and PCC Notebook need the optional Psychoscript dependency (and Bun 1.4+ if running Pi with Bun). Without it, cells run in [VM Code](#vm-code). The native `exec_bridge` binaries for macOS, Linux and Windows are bundled for x64 and arm64.
+Requires Pi 1.12.0 and Node.js 24 or newer. Psychoscript and PCC Notebook need the optional Psychoscript dependency (and Bun 1.4+ if running Pi with Bun). Without it, cells run in [VM Code](#vm-code). The native `exec_bridge` binaries for macOS, Linux and Windows are bundled for x64 and arm64.
 
 By default, PCC applies to all providers, with auto reasoning, hourly time reminders and PCC Notebook (where supported) enabled. Change these settings in `/pcc`. Run `/pcc recommended` to preview and confirm the recommended settings.
 

@@ -16,7 +16,7 @@ Try it for one session:
 pi --no-extensions --no-skills -e ~/.pi/pi-Serraly/pi/extensions/auto-trees
 ```
 
-Requires Pi 1.11.0 or newer. The commands work with or without Pi Codex Conversion 6.1+. With an active `@howaboua/pi-live-voice` session, Auto Trees can announce the start and completion of `/end`.
+Requires Pi 1.12.0 or newer. The commands work with or without Pi Codex Conversion 6.1+. With an active `@howaboua/pi-live-voice` session, Auto Trees can announce the start and completion of `/end`.
 
 ## Usage
 

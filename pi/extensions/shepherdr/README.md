@@ -10,7 +10,7 @@ pi install npm:@thelya/pi-shepherdr
 
 For local installation, register `pi/extensions/shepherdr` from the separate installation workspace described in the repository's `docs/development.md`. Do not also load the aggregate bundle.
 
-Use Pi 1.11.0+, Node.js 24+ and Herdr Core 0.1.21+ on the controller and every target. Update and restart controllers and workers together. Run Pi in a Core terminal, through `hc` or a connected Herdr app. Delegation, supervision, messages, focus and orchestration work without Agent Comms or Pi Codex Conversion.
+Use Pi 1.12.0+, Node.js 24+ and Herdr Core 0.1.21+ on the controller and every target. Update and restart controllers and workers together. Run Pi in a Core terminal, through `hc` or a connected Herdr app. Delegation, supervision, messages, focus and orchestration work without Agent Comms or Pi Codex Conversion.
 
 ## Use
 

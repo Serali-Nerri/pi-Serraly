@@ -12,6 +12,7 @@ const expectedTools = [
 	"apply_patch",
 	"ask",
 	"attach_media",
+	"audiogen",
 	"board",
 	"change_reasoning",
 	"exec",
@@ -57,6 +58,7 @@ const expectedCommands = [
 
 const extensionEntries = [
 	"node_modules/@howaboua/pi-ask/index.js",
+	"node_modules/@howaboua/pi-codex-audiogen/index.js",
 	"node_modules/@howaboua/pi-codex-imagegen/index.js",
 	"node_modules/@howaboua/pi-codex-provider/dist/index.js",
 	"node_modules/@howaboua/pi-google-interactions-provider-beta/dist/index.js",
@@ -96,6 +98,7 @@ test(
 		);
 		assert.deepEqual(report.packageDirectories, [
 			"node_modules/@howaboua/pi-ask",
+			"node_modules/@howaboua/pi-codex-audiogen",
 			"node_modules/@howaboua/pi-codex-imagegen",
 			"node_modules/@howaboua/pi-codex-provider",
 			"node_modules/@howaboua/pi-google-interactions-provider-beta",
@@ -120,6 +123,7 @@ test(
 			].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
 			[
 				"@howaboua/pi-ask",
+				"@howaboua/pi-codex-audiogen",
 				"@howaboua/pi-codex-imagegen",
 				"@howaboua/pi-codex-provider",
 				"@howaboua/pi-google-interactions-provider-beta",
@@ -212,17 +216,18 @@ test(
 			configFile: "pi-live-voice.json",
 			scope: "Global",
 		});
-		assert.ok(
-			report.optionalIntegrations.codeMode.deferredEmptyCalls.includes(
-				"schedule",
-			),
-			"schedule should support no-argument discovery while deferred",
-		);
-		assert.equal(report.optionalIntegrations.codeMode.providers, 9);
+		for (const name of ["audiogen", "schedule"]) {
+			assert.ok(
+				report.optionalIntegrations.codeMode.deferredEmptyCalls.includes(name),
+				name + " should support no-argument discovery while deferred",
+			);
+		}
+		assert.equal(report.optionalIntegrations.codeMode.providers, 10);
 		assert.deepEqual(report.optionalIntegrations.codeMode.allToolNames, [
 			"agents",
 			"ask",
 			"attach_media",
+			"audiogen",
 			"board",
 			"github_watch",
 			"history",
@@ -235,6 +240,7 @@ test(
 		assert.deepEqual(report.optionalIntegrations.codeMode.activeToolNames, [
 			"agents",
 			"ask",
+			"audiogen",
 			"github_watch",
 			"imagegen",
 			"schedule",
@@ -255,6 +261,7 @@ test(
 			"pi/bundles/extensions/extensions/pi-ask.ts",
 			"pi/bundles/extensions/extensions/pi-auto-trees.ts",
 			"pi/bundles/extensions/extensions/pi-better-skills-tool.ts",
+			"pi/bundles/extensions/extensions/pi-codex-audiogen.ts",
 			"pi/bundles/extensions/extensions/pi-codex-conversion.ts",
 			"pi/bundles/extensions/extensions/pi-codex-imagegen.ts",
 			"pi/bundles/extensions/extensions/pi-codex-provider.ts",
@@ -289,7 +296,13 @@ test(
 		assert.deepEqual(report.tools, expectedTools);
 		assert.deepEqual(report.commands, expectedCommands);
 		assert.ok(report.optionalIntegrations.codeMode.providers > 0);
-		for (const name of ["ask", "github_watch", "schedule", "skills"]) {
+		for (const name of [
+			"ask",
+			"audiogen",
+			"github_watch",
+			"schedule",
+			"skills",
+		]) {
 			assert.ok(
 				report.optionalIntegrations.codeMode.activeToolNames.includes(name),
 			);

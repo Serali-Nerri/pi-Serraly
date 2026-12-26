@@ -99,22 +99,22 @@
     "sync:shared": "node ../../../scripts/sync-shared.mjs"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.11.0",
-    "@earendil-works/pi-coding-agent": ">=1.11.0",
-    "@earendil-works/pi-tui": ">=1.11.0"
+    "@earendil-works/pi-ai": ">=1.12.0",
+    "@earendil-works/pi-coding-agent": ">=1.12.0",
+    "@earendil-works/pi-tui": ">=1.12.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-agent-core": "1.11.0",
-    "@earendil-works/pi-ai": "1.11.0",
-    "@earendil-works/pi-coding-agent": "1.11.0",
-    "@earendil-works/pi-tui": "1.11.0",
+    "@earendil-works/pi-agent-core": "1.12.0",
+    "@earendil-works/pi-ai": "1.12.0",
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@earendil-works/pi-tui": "1.12.0",
     "@types/node": "26.6.12",
     "tsrs": "7.1.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.11.0",
+    "@earendil-works/pi-schema": "1.12.0",
     "@howaboua/pi-codex-wire": "0.2.1",
     "acorn": "8.19.2",
     "smol-toml": "1.9.1",

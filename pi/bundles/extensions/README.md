@@ -1,12 +1,13 @@
 # @thelya/pi-extensions
 
-Install the 17 terminal extensions below as one optional Pi package. Each has an independent switch in `pi config`. Register either the bundle or its members, never both. The skills-only `@thelya/pi-pstack`, Pi MCP, Codex Web Run and all Pi Roam plugins are separate installs.
+Install the 18 terminal extensions below as one optional Pi package. Each has an independent switch in `pi config`. Register either the bundle or its members, never both. The skills-only `@thelya/pi-pstack`, Pi MCP, Codex Web Run and all Pi Roam plugins are separate installs.
 
 ## Requirements
 
-- Pi 1.11.0 or newer, Node.js 24 or newer.
+- Pi 1.12.0 or newer, Node.js 24 or newer.
 - Agent orchestration needs [Herdr](../../extensions/shepherdr/README.md#install). GitHub watches need [authenticated `gh`](../../extensions/github-watch/README.md#install).
 - Google Interactions needs a Google AI Studio key or `/login google-ai-ultra`. Imagegen uses Codex OAuth or OpenAI API billing independently of your chat model.
+- Audiogen requires a paid ChatGPT account signed in via Codex OAuth (`/login openai-codex` or Codex Provider). It saves WAV files and matching `.dat` files for continuation in `.pi/openai-codex-audio/` by default.
 
 ## Included packages
 
@@ -21,6 +22,7 @@ Install the 17 terminal extensions below as one optional Pi package. Each has an
 | `@howaboua/pi-subdir-agents` | Nested `AGENTS.md` instructions as the agent explores a directory. |
 | `@howaboua/pi-ask` | Interactive questions, review triage and human handoff. |
 | `@howaboua/pi-codex-imagegen` | Image generation and editing. |
+| `@howaboua/pi-codex-audiogen` | Generate and extend audio, search and preview voices with `audiogen`. |
 | `@thelya/pi-auto-trees` | The `/marker`, prime and `/end` session workflow. |
 | `@thelya/pi-shepherdr` | Herdr multi-agent orchestration and `/swarm`. |
 | `@thelya/pi-github-watch` | Opt-in issue, PR and Actions notifications in the current session. |
@@ -34,7 +36,7 @@ Install the 17 terminal extensions below as one optional Pi package. Each has an
 
 ## Dependency versus activation
 
-Nine local members use `workspace:*` in source and exact versions in the published package. The eight `@howaboua/*` members are pinned npm releases. An optional npm alias resolves upstream consumers of PCC’s public API to `@thelya/pi-codex-conversion` without registering a second extension. Native update notices cover registered packages, not each dependency.
+Nine local members use `workspace:*` in source and exact versions in the published package. The nine `@howaboua/*` members are pinned npm releases. An optional npm alias resolves upstream consumers of PCC’s public API to `@thelya/pi-codex-conversion` without registering a second extension. Native update notices cover registered packages, not each dependency.
 
 The manifest lists one public forwarding entry per member under `extensions/`. All start enabled. Suggestions comes last so UI timing and other `agent_settled` writes happen before it snapshots the session. Keep that order for individual registrations too. A later asynchronous write, such as an automatic title, can still cancel a draft.
 
